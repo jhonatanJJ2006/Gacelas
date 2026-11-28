@@ -74,7 +74,7 @@ Capturas en `docs/capturas/admin-movil/`, generadas con Roborazzi:
 
 ## Estado en producción
 
-El 25 de octubre de 2026 se aplicaron en el proyecto las migraciones 019 a 023, 030, 031 y 032, con respaldo previo, y quedaron registradas en `supabase_migrations.schema_migrations`. El 28 de noviembre de 2026 se aplicaron la 050 y la 051 con respaldo previo y quedaron registradas igual. La 051 agrega `priority` a la vista `public.content_reports`: sin ella, `moderar_reporte()` fallaba porque la vista y la tabla ya no tenían las mismas columnas. La cuenta 2jhonatanjara2@gmail.com tiene rol `admin`.
+El 25 de octubre de 2026 se aplicaron en el proyecto las migraciones 019 a 023, 030, 031 y 032, con respaldo previo, y quedaron registradas en `supabase_migrations.schema_migrations`. El 28 de noviembre de 2026 se aplicaron la 050, la 051 y la 052 con respaldo previo y quedaron registradas igual. La 052 agrega en public las vistas de las tablas nuevas (sin permisos para anon ni authenticated), como pide la convención de la 033. La 051 agrega `priority` a la vista `public.content_reports`: sin ella, `moderar_reporte()` fallaba porque la vista y la tabla ya no tenían las mismas columnas. La cuenta 2jhonatanjara2@gmail.com tiene rol `admin`.
 
 ## Revisar el panel en desarrollo
 
