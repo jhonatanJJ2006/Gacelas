@@ -27,7 +27,10 @@ function Seccion({
   ancho?: boolean
 }) {
   return (
-    <section className="adm-card adm-pad" style={ancho ? { gridColumn: '1 / -1' } : undefined}>
+    <section
+      className="adm-card adm-pad"
+      style={{ minWidth: 0, ...(ancho ? { gridColumn: '1 / -1' } : {}) }}
+    >
       <h2 className="adm-h2" style={{ marginBottom: 12 }}>
         {titulo}
       </h2>
@@ -265,20 +268,28 @@ function Respuestas({ f }: { f: FuenteAdmin }) {
   }
   return (
     <Seccion titulo="Respuestas rápidas">
-      <ul style={{ display: 'grid', gap: 10, listStyle: 'none' }} data-testid="respuestas-rapidas">
+      <ul
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          gap: 10,
+          listStyle: 'none',
+        }}
+        data-testid="respuestas-rapidas"
+      >
         {(lista.datos ?? []).map((q) => (
           <li
             key={q.id ?? q.titulo}
             className="adm-fila"
             style={{ justifyContent: 'space-between' }}
           >
-            <span style={{ minWidth: 0 }}>
+            <span className="adm-grow">
               <b>{q.titulo}</b>
               <span className="adm-t3 adm-ell" style={{ display: 'block', fontSize: 12 }}>
                 {q.texto}
               </span>
             </span>
-            <span className="adm-fila" style={{ gap: 6 }}>
+            <span className="adm-fila" style={{ gap: 6, flexShrink: 0 }}>
               <Boton chico tipo="gho" onClick={() => setEdicion(q)}>
                 Editar
               </Boton>

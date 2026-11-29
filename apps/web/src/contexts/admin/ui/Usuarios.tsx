@@ -13,7 +13,7 @@ import {
   haceCuanto,
   useCarga,
 } from './kit'
-import { MOTIVOS, estaAbierto } from './casos'
+import { motivoDe, estaAbierto } from './casos'
 import type { AccesoUsuario, FuenteAdmin, UsuarioAdmin } from './fuente'
 
 type Filtro = 'todos' | 'reportes' | 'suspendidos'
@@ -335,7 +335,7 @@ function Ficha({
               Señal de riesgo
             </p>
             <p style={{ fontSize: 14, marginTop: 2 }}>
-              {MOTIVOS[rep.motivo] ?? rep.motivo}
+              {motivoDe({ target_type: 'usuario', reason: rep.motivo })}
               {rep.ultimo ? `: ${rep.ultimo}` : ''}
             </p>
           </div>

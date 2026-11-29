@@ -1,6 +1,23 @@
 import type { Estadisticas } from '../domain/estadisticas'
 
-/** Estadisticas de ejemplo deterministas para /admin?demo. */
+const DIA = 86_400_000
+
+/** Fecha local a [dias] de hoy y a esa hora, en ISO (como los eventos de ejemplo del panel). */
+function enDias(dias: number, hora: number, minuto = 0) {
+  const d = new Date(Date.now() + dias * DIA)
+  d.setHours(hora, minuto, 0, 0)
+  return d.toISOString()
+}
+
+/** Eventos de ejemplo con inscritos; mismos ids y fechas que fuenteDemo del panel. */
+const eventosDemo = () => [
+  { id: 'e3', titulo: 'Nocturna Puerta de la Ciudad', fecha: enDias(2, 19), inscritos: 142 },
+  { id: 'e2', titulo: 'Trail Podocarpus', fecha: enDias(6, 6, 30), inscritos: 96 },
+  { id: 'e4', titulo: 'Media Maratón de Loja', fecha: enDias(20, 6), inscritos: 274 },
+  { id: 'e1', titulo: '10K Ciudad de Loja', fecha: enDias(-14, 7), inscritos: 318 },
+]
+
+/** Estadisticas de ejemplo para /admin?demo; las fechas de los eventos son relativas a hoy. */
 export function estadisticasDemo(desde: string, hasta: string): Estadisticas {
   const ini = new Date(`${desde}T00:00:00`)
   const fin = new Date(`${hasta}T00:00:00`)
@@ -47,15 +64,12 @@ export function estadisticasDemo(desde: string, hasta: string): Estadisticas {
       corridas: Math.round(((n as number) * dias) / 30),
       corredores: Math.round(((n as number) * dias) / 30 / 2.4),
     })),
-    eventos_top: [
-      {
-        id: 'e1',
-        titulo: '10K Ciudad de Loja',
-        fecha: '2026-11-15T07:00:00-05:00',
-        inscritos: 318,
-      },
-      { id: 'e2', titulo: 'Trail Podocarpus', fecha: '2026-11-29T06:30:00-05:00', inscritos: 96 },
-    ],
+    eventos_top: eventosDemo()
+      .filter((e) => {
+        const dia = new Date(e.fecha).toLocaleDateString('en-CA')
+        return dia >= desde && dia <= hasta
+      })
+      .sort((a, b) => b.inscritos - a.inscritos),
     retencion: { previos: 1180, vuelven: 802, porcentaje: 68 },
     reportes: {
       por_estado: { pendiente: 4, en_revision: 1, resuelto: 9, descartado: 3 },

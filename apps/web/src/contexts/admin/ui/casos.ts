@@ -1,5 +1,5 @@
 import type { Tono } from './kit'
-import type { EstadoReporte, ReporteAdmin } from './fuente'
+import { definicionTipo, type EstadoReporte, type ReporteAdmin } from './fuente'
 
 /* Reglas de presentacion de la cola de moderacion (sin dependencias de React). */
 
@@ -14,11 +14,20 @@ export const MOTIVOS: Record<string, string> = {
   spam: 'Spam o publicidad',
   ofensivo: 'Contenido ofensivo',
   acoso: 'Acoso',
-  falso: 'Carrera falsa',
+  falso: 'Falso o engañoso',
   suplantacion: 'Suplantación',
   peligroso: 'Peligroso',
   otro: 'Otro',
 }
+
+/**
+ * Motivo de un caso con el texto de su tipo (un "falso" es "Evento falso o estafa" en un evento e
+ * "Incidente falso o exagerado" en un incidente). Si el tipo no lo define, el texto general.
+ */
+export const motivoDe = (r: Pick<ReporteAdmin, 'target_type' | 'reason'>) =>
+  definicionTipo(r.target_type).motivos.find(([m]) => m === r.reason)?.[1] ??
+  MOTIVOS[r.reason] ??
+  r.reason
 
 export const tonoEstado = (e: EstadoReporte): Tono =>
   ({ pendiente: 'warn', en_revision: 'info', resuelto: 'ok', descartado: 'neu' })[e] as Tono
