@@ -283,8 +283,14 @@ fun CorrerScreen(onCerrar: () -> Unit, onEmpezar: () -> Unit, onRuta: (String) -
             scopeGps.launch { consentimientos.registrar(com.gacelas.legal.TipoConsentimiento.GpsCarrera, true); iniciar() }
         },
     )
+    // Al terminar la cuenta la capa sigue visible hasta que entra la carrera: antes se quitaba primero
+    // (cuenta = null) y durante la transicion asomaba un cuadro de "¿Listo para correr?". [arrancada]
+    // evita arrancar dos veces si se toca "Empezar ya" justo cuando la cuenta llega a cero.
+    var arrancada by remember { mutableStateOf(false) }
     cuenta?.let { total ->
-        CuentaRegresivaC2(total, onTerminar = { cuenta = null; empezarCarrera(context, tracker); onEmpezar() })
+        CuentaRegresivaC2(total, onTerminar = {
+            if (!arrancada) { arrancada = true; empezarCarrera(context, tracker); onEmpezar() }
+        })
         return
     }
     val pedirPermisoOEmpezar = {
@@ -617,6 +623,25 @@ private fun ListoParaCorrer(
     }
 }
 
+/** Tipografia de la cuenta regresiva: numeros a 120 sp y "¡YA!" a 72 sp, con alto de linea holgado. */
+internal object CuentaRegresivaTexto {
+    const val TAMANO_NUMERO = 120f
+    const val TAMANO_YA = 72f
+    /** Alto de linea relativo al tamano: Anton es alta y con menos de ~1,2 el glifo sale de su caja. */
+    const val ALTO_LINEA = 1.25f
+    val MARGEN_CURSIVA = 12.dp
+
+    fun tamano(n: Int) = if (n > 0) TAMANO_NUMERO else TAMANO_YA
+
+    fun estilo(n: Int): androidx.compose.ui.text.TextStyle {
+        val t = tamano(n)
+        return GType.headlineLg.copy(
+            fontSize = androidx.compose.ui.unit.TextUnit(t, androidx.compose.ui.unit.TextUnitType.Sp),
+            lineHeight = androidx.compose.ui.unit.TextUnit(t * ALTO_LINEA, androidx.compose.ui.unit.TextUnitType.Sp),
+        )
+    }
+}
+
 /**
  * Cuenta regresiva 3, 2, 1, ¡YA!: cada numero entra grande y transparente y se asienta, sobre un
  * anillo que se vacia en un segundo; vibra en cada numero. Con animaciones desactivadas no anima.
@@ -653,11 +678,17 @@ private fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
                     style = androidx.compose.ui.graphics.drawscope.Stroke(grosor, cap = androidx.compose.ui.graphics.StrokeCap.Round),
                 )
             }
+            // El numero ocupa todo el ancho del anillo y su alto de linea va con el tamano de letra: la cursiva
+            // sintetica de Anton sobresale del ancho medido del glifo y antes se recortaba por la derecha
+            // (y el alto de linea de 36 sp no alcanzaba para 120 sp). Ver CuentaRegresivaTexto.
             Text(
                 if (n > 0) "$n" else "¡YA!",
-                style = GType.headlineLg.copy(fontSize = androidx.compose.ui.unit.TextUnit(if (n > 0) 120f else 72f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                style = CuentaRegresivaTexto.estilo(n),
                 color = if (n > 0) GColors.TextPrimary else GColors.C2Menta,
-                modifier = Modifier.graphicsLayer { val p = entrada.value; alpha = p; scaleX = 1.6f - 0.6f * p; scaleY = scaleX }.testTag("cuenta-regresiva"),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = CuentaRegresivaTexto.MARGEN_CURSIVA)
+                    .graphicsLayer { val p = entrada.value; alpha = p; scaleX = 1.6f - 0.6f * p; scaleY = scaleX }.testTag("cuenta-regresiva"),
             )
         }
         TextButton(onClick = onTerminar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) {

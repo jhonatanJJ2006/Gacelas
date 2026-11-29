@@ -91,4 +91,16 @@ class EncuadreMapaTest {
         assertEquals(500f, p.abajo)
         assertEquals(100f, p.izquierda)
     }
+
+    @Test fun conDensidadElZoomVaEnPuntosLogicos() {
+        // MapLibre nativo mide el zoom en dp: con densidad 2 la misma vista en px es la mitad de grande.
+        val pad = PaddingPx(200f, 120f, 600f, 120f)
+        val px = assertNotNull(EncuadreMapa.camaraParaPuntos(ruta, ancho, alto, pad))
+        val dp = assertNotNull(EncuadreMapa.camaraParaPuntos(ruta, ancho, alto, pad, densidad = 2f))
+        assertTrue(abs((px.zoom - dp.zoom) - 1.0) < 1e-6, "px=${px.zoom} dp=${dp.zoom}")
+        val mitad = assertNotNull(EncuadreMapa.camaraParaPuntos(ruta, ancho / 2, alto / 2, PaddingPx(100f, 60f, 300f, 60f)))
+        assertEquals(mitad.zoom, dp.zoom, 1e-9)
+        assertEquals(mitad.centro.lat, dp.centro.lat, 1e-9)
+        assertEquals(mitad.centro.lng, dp.centro.lng, 1e-9)
+    }
 }

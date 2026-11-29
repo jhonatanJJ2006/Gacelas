@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -98,17 +100,33 @@ fun ChipEstadoC2(texto: String, modifier: Modifier = Modifier, punto: Color? = n
 @Composable
 fun SelectorSegmentadoC2(opciones: List<String>, seleccion: Int, onSeleccion: (Int) -> Unit, modifier: Modifier = Modifier, tag: String = "segmentado") {
     val forma = RoundedCornerShape(10.dp)
-    Row(modifier.fillMaxWidth().clip(forma).background(GColors.C2Card).border(1.dp, GColors.C2Linea, forma).padding(3.dp).testTag(tag)) {
-        opciones.forEachIndexed { i, o ->
-            val activa = i == seleccion
+    val n = opciones.size.coerceAtLeast(1)
+    // El resaltado se desliza a la opcion elegida con el mismo salto que la burbuja de la barra del panel
+    // de administracion (MovimientoC2.Salto). Solo se anima la posicion (graphicsLayer), sin relayout.
+    val posicion by androidx.compose.animation.core.animateFloatAsState(
+        seleccion.coerceIn(0, n - 1).toFloat(),
+        com.gacelas.ui.movimiento.MovimientoC2.spec(com.gacelas.ui.movimiento.MovimientoC2.LARGO, com.gacelas.ui.movimiento.Mov.escala, com.gacelas.ui.movimiento.MovimientoC2.Salto),
+        label = "segmentado",
+    )
+    Box(modifier.fillMaxWidth().clip(forma).background(GColors.C2Card).border(1.dp, GColors.C2Linea, forma).padding(3.dp).testTag(tag)) {
+        if (seleccion in opciones.indices) Box(Modifier.matchParentSize()) {
             Box(
-                Modifier.weight(1f).heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
-                    .then(if (activa) Modifier.background(GradienteC2) else Modifier)
-                    .clickable(role = Role.Tab) { onSeleccion(i) }.semantics { selected = activa }.testTag("$tag-$i"),
-                contentAlignment = Alignment.Center,
-            ) {
-                TextoAjustableC2(o, GType.labelLg.copy(fontWeight = FontWeight.Bold), if (activa) GColors.OnPrimary else GColors.C2Muted,
-                    Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+                Modifier.fillMaxWidth(1f / n).fillMaxHeight()
+                    .graphicsLayer { translationX = posicion * size.width }
+                    .clip(RoundedCornerShape(8.dp)).background(GradienteC2).testTag("$tag-resaltado"),
+            )
+        }
+        Row(Modifier.fillMaxWidth()) {
+            opciones.forEachIndexed { i, o ->
+                val activa = i == seleccion
+                val color by androidx.compose.animation.animateColorAsState(if (activa) GColors.OnPrimary else GColors.C2Muted, com.gacelas.ui.movimiento.Mov.corto(), label = "segmentado-texto")
+                Box(
+                    Modifier.weight(1f).heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Tab) { onSeleccion(i) }.semantics { selected = activa }.testTag("$tag-$i"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TextoAjustableC2(o, GType.labelLg.copy(fontWeight = FontWeight.Bold), color, Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+                }
             }
         }
     }
@@ -204,8 +222,14 @@ fun TarjetaSeccionC2(
 /** Barra de progreso fina con gradiente. */
 @Composable
 fun BarraProgresoC2(progreso: Float, modifier: Modifier = Modifier, alto: Dp = 6.dp, color: Brush = GradienteC2) {
+    // Se llena desde 0 al aparecer y anima los cambios, como BarraLlenadoC2.
+    val escala = com.gacelas.ui.movimiento.Mov.escala
+    val valor = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (escala <= 0f) progreso.coerceIn(0f, 1f) else 0f) }
+    androidx.compose.runtime.LaunchedEffect(progreso) {
+        valor.animateTo(progreso.coerceIn(0f, 1f), com.gacelas.ui.movimiento.MovimientoC2.spec(com.gacelas.ui.movimiento.MovimientoC2.CONTEO, escala, com.gacelas.ui.movimiento.MovimientoC2.Estandar, com.gacelas.ui.movimiento.MovimientoC2.CORTO))
+    }
     Box(modifier.fillMaxWidth().height(alto).clip(CircleShape).background(GColors.C2S2)) {
-        Box(Modifier.fillMaxWidth(progreso.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(color))
+        Box(Modifier.fillMaxWidth(valor.value).fillMaxHeight().clip(CircleShape).background(color))
     }
 }
 
@@ -275,11 +299,15 @@ fun MiniTrazoC2(puntos: List<Pair<Double, Double>>, modifier: Modifier = Modifie
 @Composable
 fun BarrasC2(valores: List<Float>, modifier: Modifier = Modifier, etiquetas: List<String> = emptyList(), resaltada: Int? = null, alto: Dp = 72.dp, color: Color = GColors.C2Morado) {
     val max = (valores.maxOrNull() ?: 0f).coerceAtLeast(0.0001f)
+    // Las barras crecen desde la base al aparecer (escala vertical en graphicsLayer, sin relayout).
+    val crecer by com.gacelas.ui.movimiento.progresoEntrada()
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(alto), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
             valores.forEachIndexed { i, v ->
                 val f = (v / max).coerceIn(0f, 1f)
-                Box(Modifier.weight(1f).fillMaxHeight(if (v > 0f) f.coerceAtLeast(0.06f) else 0.04f).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                Box(Modifier.weight(1f).fillMaxHeight(if (v > 0f) f.coerceAtLeast(0.06f) else 0.04f)
+                    .graphicsLayer { scaleY = crecer; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
+                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                     .background(if (v <= 0f) GColors.C2S2 else if (i == resaltada) GColors.C2Menta else color))
             }
         }
@@ -295,8 +323,16 @@ fun BarrasC2(valores: List<Float>, modifier: Modifier = Modifier, etiquetas: Lis
 /** Linea con area (elevacion, ritmo). */
 @Composable
 fun LineaC2(valores: List<Float>, modifier: Modifier = Modifier, color: Color = GColors.C2Cielo, invertida: Boolean = false) {
+    // La linea se dibuja de izquierda a derecha al aparecer (recorte en la fase de dibujo).
+    val trazo by com.gacelas.ui.movimiento.progresoEntrada()
     Canvas(modifier.fillMaxWidth()) {
         if (valores.size < 2) return@Canvas
+        clipRect(right = size.width * trazo) { dibujarLinea(valores, color, invertida) }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.dibujarLinea(valores: List<Float>, color: Color, invertida: Boolean) {
+    run {
         val min = valores.min(); val max = valores.max(); val r = (max - min).coerceAtLeast(0.0001f)
         val paso = size.width / (valores.size - 1)
         val pts = valores.mapIndexed { i, v ->

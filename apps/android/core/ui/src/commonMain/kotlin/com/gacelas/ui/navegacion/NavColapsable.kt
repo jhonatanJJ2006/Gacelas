@@ -1,7 +1,6 @@
 package com.gacelas.ui.navegacion
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -92,7 +91,6 @@ fun coloresNavColapsable(): ColoresNavColapsable = ColoresNavColapsable(
     sobreInsignia = Color.White,
 )
 
-private val CurvaSalto = CubicBezierEasing(0.3f, 1.3f, 0.5f, 1f)
 private val TamBurbuja = 54.dp
 private val AltoBarra = 64.dp
 
@@ -114,7 +112,7 @@ fun BarraNavColapsable(
             val ancho = maxWidth / items.size
             val x: Dp by animateDpAsState(
                 ancho * indice + (ancho - TamBurbuja) / 2,
-                MovimientoC2.spec(MovimientoC2.LARGO, Mov.escala, CurvaSalto),
+                MovimientoC2.spec(MovimientoC2.LARGO, Mov.escala, MovimientoC2.Salto),
                 label = "burbuja",
             )
             Row(

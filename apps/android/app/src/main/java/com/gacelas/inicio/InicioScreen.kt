@@ -149,6 +149,8 @@ fun InicioScreen(
         onSemana = onSemana, onRacha = { verRacha = true }, onClima = onClima, onSeguridad = onSeguridad,
         enClub = enClub, onClubes = onClubes,
         nombre = perfil?.nombre?.substringBefore(' ')?.takeIf { it.isNotBlank() },
+        onEventos = onEventos,
+        eventosProximos = todos.count { !it.yaPaso() },
     )
 }
 

@@ -84,6 +84,18 @@ fun BarraLlenadoC2(fraccion: Float, color: Color, modifier: Modifier, forma: and
 }
 
 /**
+ * Progreso de 0 a 1 al aparecer (graficas que crecen: barras, lineas). Leerlo en la fase de dibujo
+ * o de layout para no recomponer en cada cuadro. Con animaciones quitadas vale 1 desde el inicio.
+ */
+@Composable
+fun progresoEntrada(duracion: Int = MovimientoC2.CONTEO): androidx.compose.runtime.State<Float> {
+    val escala = Mov.escala
+    val p = remember { Animatable(if (escala <= 0f) 1f else 0f) }
+    LaunchedEffect(Unit) { p.animateTo(1f, MovimientoC2.spec(duracion, escala, MovimientoC2.Estandar, MovimientoC2.CORTO)) }
+    return p.asState()
+}
+
+/**
  * Cifra que cuenta hacia arriba desde 0 hasta [objetivo] (resumen de carrera). [formato] convierte
  * el valor intermedio en texto. Con animaciones quitadas muestra el valor final directamente.
  */

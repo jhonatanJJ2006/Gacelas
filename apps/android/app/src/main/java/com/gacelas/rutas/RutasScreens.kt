@@ -219,8 +219,11 @@ private fun androidx.compose.foundation.layout.BoxScope.MapaRutasTablero(elegida
                 dens, arriba = zonaLibre?.let { it.first / dens + 16f } ?: 190f, abajo = zonaLibre?.let { it.second / dens + 16f } ?: 330f,
                 izquierda = 40f, derecha = 90f,
             ),
-            clave = elegida?.id to zonaLibre?.let { (it.first / 8).toInt() to (it.second / 8).toInt() },
-            activo = principal.isNotEmpty(),
+            // Solo la ruta elegida decide cuando volar. Antes la clave incluia la franja libre medida, que
+            // cambia mientras el carrusel se desplaza a la tarjeta nueva: cada cambio reiniciaba el vuelo
+            // de la camara y se veia trabado. El padding se lee al encuadrar; se espera a tener la medida.
+            clave = elegida?.id,
+            activo = principal.isNotEmpty() && zonaLibre != null,
         )
     } else com.gacelas.ui.components.MapaEsquemaC2(
         elegida?.puntos.orEmpty(), Modifier.fillMaxSize(),
