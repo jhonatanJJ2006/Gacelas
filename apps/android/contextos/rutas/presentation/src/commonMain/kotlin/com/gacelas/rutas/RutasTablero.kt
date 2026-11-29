@@ -1,5 +1,7 @@
 package com.gacelas.rutas
 
+import com.gacelas.ui.movimiento.entradaLista
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -190,13 +192,16 @@ fun RutasTablero(
                 compacto = true, tag = "rutas-vacio",
             )
             LazyRow(state = estadoCarrusel, contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("rutas-carrusel")) {
-                itemsIndexed(visibles, key = { _, r -> r.id }) { _, r ->
+                itemsIndexed(visibles, key = { _, r -> r.id }) { indice, r ->
+                    // Entrada escalonada como en la lista de rutas (solo las primeras tarjetas).
+                    Box(Modifier.entradaLista(indice)) {
                     TarjetaCarrusel(
                         r, elegida?.id == r.id, r.id in guardadas, m, seguridad[r.id.removePrefix("ruta-")] ?: seguridad[r.id], cerca?.get(r.id),
                         onTocar = { if (elegida?.id == r.id) onRuta(r.id) else elegidaId = r.id },
                         onCorrer = { onCorrerRuta(r.id) },
                         onGuardar = { onAlternarGuardada(r.id, r.id in guardadas) },
                     )
+                    }
                 }
             }
         }
@@ -213,10 +218,14 @@ private fun TarjetaCarrusel(
     // Misma sensacion que el buscador de Inicio: la tarjeta elegida crece un poco y su borde se enciende.
     val escala by androidx.compose.animation.core.animateFloatAsState(if (elegida) 1.04f else 1f, com.gacelas.ui.movimiento.Mov.medio(), label = "escala-tarjeta")
     val borde by androidx.compose.animation.animateColorAsState(if (elegida) colorDificultad(r.dificultad) else Tablero.WidgetBorde, com.gacelas.ui.movimiento.Mov.medio(), label = "borde-tarjeta")
+    val interaccion = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pulsado by interaccion.collectIsPressedAsState()
+    // Pulsacion como en las tarjetas del panel (MovimientoC2.ESCALA_PULSADO), sumada al crecimiento de la elegida.
+    val presion by androidx.compose.animation.core.animateFloatAsState(if (pulsado) com.gacelas.ui.movimiento.MovimientoC2.ESCALA_PULSADO else 1f, com.gacelas.ui.movimiento.Mov.corto(), label = "pulsacion-tarjeta")
     Column(
-        Modifier.width(300.dp).graphicsLayer { scaleX = escala; scaleY = escala }.clip(forma).background(Tablero.FondoWidget).background(GColors.Velo)
+        Modifier.width(300.dp).graphicsLayer { scaleX = escala * presion; scaleY = escala * presion }.clip(forma).background(Tablero.FondoWidget).background(GColors.Velo)
             .border(if (elegida) 1.5.dp else 1.dp, borde, forma)
-            .clickable(onClickLabel = if (elegida) "Abrir ruta" else "Elegir ruta", onClick = onTocar).testTag("tarjeta-ruta-${r.id}").padding(12.dp),
+            .clickable(interaccion, androidx.compose.foundation.LocalIndication.current, onClickLabel = if (elegida) "Abrir ruta" else "Elegir ruta", onClick = onTocar).testTag("tarjeta-ruta-${r.id}").padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

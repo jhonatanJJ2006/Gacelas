@@ -1,5 +1,6 @@
 package com.gacelas.rutas
 
+import com.gacelas.ui.movimiento.entradaEscalonada
 import androidx.compose.material.icons.filled.Share
 import com.gacelas.rutas.domain.modelo.RutasLoja
 import androidx.compose.ui.graphics.asImageBitmap
@@ -198,16 +199,16 @@ fun DetalleRutaScreen(id: String, onAtras: () -> Unit, onCorrer: () -> Unit) {
                 }
             }
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.entradaEscalonada(0), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (ruta.oficial) com.gacelas.ui.components.ChipParalelogramo("Oficial Runcity", tag = "insignia-oficial")
                     com.gacelas.ui.components.ChipParalelogramo(ruta.dificultad.etiqueta, color = GColors.C2Menta)
                     ruta.categoria?.let { com.gacelas.ui.components.ChipParalelogramo(it.etiqueta, color = GColors.C2Cielo) }
                     ruta.superficie?.let { com.gacelas.ui.components.ChipParalelogramo(it, color = GColors.C2Muted) }
                 }
-                Text(ruta.nombre.uppercase(), style = GType.headlineLg, color = GColors.TextPrimary)
-                if (ruta.descripcion.isNotBlank()) Text(ruta.descripcion, style = GType.bodyMd, color = GColors.TextSecondary)
+                Text(ruta.nombre.uppercase(), style = GType.headlineLg, color = GColors.TextPrimary, modifier = Modifier.entradaEscalonada(1))
+                if (ruta.descripcion.isNotBlank()) Text(ruta.descripcion, style = GType.bodyMd, color = GColors.TextSecondary, modifier = Modifier.entradaEscalonada(2))
                 val mejor = tusCarreras.minByOrNull { it.segundos }
-                Column(Modifier.fillMaxWidth().testTag("cifras-ruta"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().entradaEscalonada(3).testTag("cifras-ruta"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         com.gacelas.ui.components.CeldaTablero("Distancia", Unidades.texto(ruta.distanciaKm, m, 1).replace('.', ','), Modifier.weight(1f), unidad = Unidades.etiquetaDistancia(m), color = GColors.C2Violeta, tamano = 26)
                         com.gacelas.ui.components.CeldaTablero("Desnivel", "+${ruta.elevacionM}", Modifier.weight(1f), unidad = "m", color = GColors.C2Cielo, tamano = 26)
@@ -217,8 +218,8 @@ fun DetalleRutaScreen(id: String, onAtras: () -> Unit, onCorrer: () -> Unit) {
                         com.gacelas.ui.components.CeldaTablero(if (sociales) "Corredores" else "Tus carreras", "${if (sociales) maxOf(corredores.second, tusCarreras.size) else tusCarreras.size}", Modifier.weight(1f), tamano = 26)
                     }
                 }
-                com.gacelas.seguridad.ui.TarjetaSeguridad(id)
-                if (ruta.perfilElevacion.size > 1) PerfilElevacion(ruta.perfilElevacion, ruta.distanciaKm)
+                Box(Modifier.entradaEscalonada(4)) { com.gacelas.seguridad.ui.TarjetaSeguridad(id) }
+                if (ruta.perfilElevacion.size > 1) Box(Modifier.entradaEscalonada(5)) { PerfilElevacion(ruta.perfilElevacion, ruta.distanciaKm) }
                 if (ruta.etiquetas.isNotEmpty()) Text(ruta.etiquetas.joinToString("  ") { "#" + (ETIQUETAS_RUTA[it] ?: it) }, style = GType.labelLg, color = GColors.TextPrimary)
                 ruta.fuente?.let { Text("Trazado: $it. Datos (c) colaboradores de OpenStreetMap.", style = GType.labelMd, color = GColors.C2Muted) }
                 ruta.autorNombre?.let { Text("Creada por $it", style = GType.bodySm, color = GColors.TextSecondary) }

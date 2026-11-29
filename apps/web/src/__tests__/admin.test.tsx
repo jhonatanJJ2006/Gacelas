@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest'
+import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { prepararApp, renderRuta } from '../test/utils'
 import { fuenteDemo } from '../contexts/admin/ui/fuente'
@@ -84,10 +84,17 @@ describe('panel de administración', () => {
   })
 
   it('rutas y eventos lista rutas con su trazado y los eventos proximos', async () => {
-    renderRuta('/admin/rutas?demo')
-    expect(await screen.findByText('Parque Jipiro')).toBeInTheDocument()
-    expect(await screen.findByText('Trail Podocarpus')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Crear evento' })).toBeInTheDocument()
+    // Los eventos de ejemplo tienen fecha fija: se fija el reloj antes de ellos para que sigan siendo proximos.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T12:00:00-05:00'))
+    try {
+      renderRuta('/admin/rutas?demo')
+      expect(await screen.findByText('Parque Jipiro')).toBeInTheDocument()
+      expect(await screen.findByText('Trail Podocarpus')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Crear evento' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('ajustes reune versiones, terminos y notificaciones', async () => {

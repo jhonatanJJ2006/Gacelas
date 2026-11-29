@@ -48,6 +48,12 @@ object MovimientoC2 {
     val Salir: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
     val Estandar: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
+    /**
+     * Salto con un leve rebote al llegar: la burbuja de la barra del panel de administracion y el
+     * resaltado de los selectores segmentados de la app (mismo movimiento en las dos).
+     */
+    val Salto: Easing = CubicBezierEasing(0.3f, 1.3f, 0.5f, 1f)
+
     /** Duracion efectiva segun la escala del sistema (0 si se quitaron las animaciones). */
     fun duracion(base: Int, escala: Float): Int = if (escala <= 0f) 0 else (base * escala.coerceAtMost(10f)).toInt()
 

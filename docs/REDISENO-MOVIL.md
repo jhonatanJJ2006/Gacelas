@@ -52,6 +52,8 @@ Implementación en Jetpack Compose y KMP de la propuesta aprobada de rediseño m
   - El hero no cambia.
   - Debajo: tira de 4 cifras de la semana, meta en km con anillo, ruta segura del día con su trazo y "Correr esta ruta", y semana atlética con barras de km por día.
   - El chip de clima se oculta sin dato, en lugar de mostrar "LOJA --".
+  - Entrada a Eventos sin depender de las notificaciones: chip "Eventos" en la fila de chips del hero y widget "Eventos" con el número de eventos próximos y "Ver todos". Los dos abren la lista de Eventos. La barra inferior no cambia.
+  - Los bloques entran escalonados (`entradaEscalonada`), igual que el resto de pantallas de usuario.
 - **Rutas:** pestañas segmentadas, buscador con el botón Filtros (hoja inferior), una sola fila de chips rápidos, y mini mapa del trazo y perfil de elevación en cada tarjeta.
 - **Detalle de ruta**
   - Mapa a todo el ancho con volver y compartir.
@@ -62,6 +64,7 @@ Implementación en Jetpack Compose y KMP de la propuesta aprobada de rediseño m
   - Comunidad: métricas de cada publicación en 4 celdas.
   - Eventos: el evento principal lleva cuenta regresiva y barra de cupos.
   - Clubes: cada tarjeta lleva una franja de marca y barra de cupo.
+- **Animaciones de usuario:** usan las mismas piezas que el panel de administración (`core/ui`, paquete `movimiento`). El resaltado de los selectores segmentados se desliza con la curva de salto de la burbuja del panel (`MovimientoC2.Salto`); las barras de progreso se llenan, las barras de las gráficas crecen desde la base y las líneas se dibujan de izquierda a derecha al aparecer. Las tarjetas del carrusel de Rutas se encogen al pulsarlas (`ESCALA_PULSADO`). Todo respeta las animaciones del sistema: si están apagadas, no se anima.
 - **Perfil:** selector de periodo (4 semanas, 12 semanas, Año y Todo), 4 indicadores con su tendencia frente al periodo anterior, volumen semanal de 12 semanas y mini mapa en las actividades recientes.
 - **Ajustes**
   - Tarjeta de cuenta con gradiente y tres cifras: meta semanal, versión y vista del mapa.

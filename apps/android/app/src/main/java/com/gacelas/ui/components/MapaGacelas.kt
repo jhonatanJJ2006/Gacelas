@@ -146,11 +146,18 @@ fun MapaGacelas(
             if (ultimo == null) m.animateCamera(CameraUpdateFactory.newCameraPosition(b.build()), 600)
         }
     }
+    // Ultima ruta estatica encuadrada (tamano y ultimo punto): el efecto de abajo tambien se relanza al medir el
+    // mapa (compacto) o al cambiar el rumbo, y volver a encuadrar la misma ruta reiniciaba el vuelo de la camara.
+    var encuadrada by remember { mutableStateOf<Any?>(null) }
     LaunchedEffect(mapa, puntos.size, ultimo, modo3d, siguiendo, rumbo, compacto) {
         val m = mapa ?: return@LaunchedEffect
         runCatching {
             when {
-                ultimo == null -> if (plan.isNotEmpty()) m.encuadrarRuta(context, plan, paddingEncuadre, zoomUnPunto = zoom.toDouble())
+                ultimo == null -> {
+                    val firma = Triple("plan", plan.size, plan.lastOrNull())
+                    // Se marca al arrancar el vuelo (si el efecto se cancela mientras espera el tamano, se reintenta).
+                    if (plan.isNotEmpty() && firma != encuadrada && m.encuadrarRuta(context, plan, paddingEncuadre, zoomUnPunto = zoom.toDouble())) encuadrada = firma
+                }
                 seguir && !siguiendo -> Unit
                 seguir && modo3d -> {
                     val r = (rumbo ?: m.cameraPosition.bearing.toFloat()).toDouble()
@@ -165,7 +172,10 @@ fun MapaGacelas(
                 }
                 seguir -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(ultimo).zoom(zoom.toDouble()).tilt(0.0).bearing(0.0).build()), 900)
                 // Ruta entera (un punto: centrada con el zoom pedido), animada y dentro de la franja libre.
-                else -> m.encuadrarRuta(context, puntos, paddingEncuadre, zoomUnPunto = zoom.toDouble())
+                else -> {
+                    val firma = Triple("ruta", puntos.size, ultimo)
+                    if (firma != encuadrada && m.encuadrarRuta(context, puntos, paddingEncuadre, zoomUnPunto = zoom.toDouble())) encuadrada = firma
+                }
             }
         }
     }

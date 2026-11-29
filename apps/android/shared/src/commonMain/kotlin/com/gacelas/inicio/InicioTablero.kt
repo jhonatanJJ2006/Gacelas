@@ -1,5 +1,6 @@
 package com.gacelas.inicio
 
+import com.gacelas.ui.movimiento.entradaEscalonada
 import com.gacelas.ui.movimiento.pulsacionC2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Map
@@ -144,6 +147,10 @@ fun InicioTablero(
     onClubes: () -> Unit = onComunidad,
     /** Nombre corto para el saludo del hero; null lo oculta. */
     nombre: String? = null,
+    /** Abre la lista de eventos (chip del hero y widget Eventos); null los oculta. */
+    onEventos: (() -> Unit)? = null,
+    /** Eventos proximos conocidos (con servidor o creados); null si no se sabe. */
+    eventosProximos: Int? = null,
 ) {
     val scroll = rememberScrollState()
     val alcance = rememberCoroutineScope()
@@ -160,7 +167,7 @@ fun InicioTablero(
             if (corredor3D != null) Box(Modifier.matchParentSize().padding(top = 84.dp, bottom = 92.dp).testTag("inicio-corredor")) { corredor3D() }
             // Saludo a la izquierda y dos accesos flotantes a la derecha: llenan el aire alrededor del corredor.
             Column(
-                Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 16.dp, top = 128.dp).width(150.dp),
+                Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 16.dp, top = 128.dp).width(150.dp).entradaEscalonada(1),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (nombre != null) Text("Hola, $nombre", style = GType.headlineSm, color = GColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("inicio-saludo"))
@@ -171,13 +178,13 @@ fun InicioTablero(
                 )
             }
             Column(
-                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 14.dp, top = 132.dp),
+                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 14.dp, top = 132.dp).entradaEscalonada(2),
                 verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.End,
             ) {
                 ChipFlotante(Icons.Filled.LocalFireDepartment, Color(0xFFF97316), "${racha.diaria}", if (racha.diaria == 1) "día" else "días", "Ver tu racha", onRacha, "chip-racha")
                 ChipFlotante(Icons.Filled.Map, GColors.C2Violeta, dec1(Unidades.distancia(semana.km, m)), Unidades.etiquetaDistancia(m), "Ver tu semana", onSemana, "chip-semana")
             }
-            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp).padding(top = 8.dp).entradaEscalonada(0), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         Modifier.weight(1f).height(48.dp).vidrioC2(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = "Buscar rutas", onClick = onBuscar)
@@ -198,7 +205,9 @@ fun InicioTablero(
                     }
                     BotonVidrio(Icons.Filled.Notifications, "Notificaciones", onNotificaciones, tag = "inicio-notificaciones", punto = sinLeer > 0)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Entrada fija a Eventos (antes solo se llegaba desde una notificacion).
+                    if (onEventos != null) ChipVidrio("Eventos", onClick = onEventos, icono = Icons.Filled.Event, tag = "chip-eventos")
                     if (zona != null) ChipVidrio(
                         if (zona.reportes7d == 0) "Zona tranquila" else "${zona.reportes7d} reporte${if (zona.reportes7d == 1) "" else "s"} · 7 días",
                         onClick = { alcance.launch { scroll.animateScrollTo(pos[2].toInt()) } },
@@ -207,14 +216,15 @@ fun InicioTablero(
                     if (corriendo > 0) ChipVidrio("$corriendo corriendo", onClick = onMapaVivo, icono = Icons.Filled.Groups, tag = "chip-corriendo")
                 }
             }
-            TarjetaRutaDelDia(rutaDelDia, rutaDelDiaNota, seguridadRuta, m, onRuta, onRutas, Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 8.dp))
+            TarjetaRutaDelDia(rutaDelDia, rutaDelDiaNota, seguridadRuta, m, onRuta, onRutas, Modifier.align(Alignment.BottomCenter).entradaEscalonada(3).padding(horizontal = 14.dp, vertical = 8.dp))
         }
 
         // 2. Cuadricula de widgets.
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Entrada escalonada de los widgets, igual que las listas del resto de la app (MovimientoC2).
             avisoPendientes()
-            WidgetSemana(semana, hoy, m, metaKm, kmPorDia, onSemana)
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.entradaEscalonada(4)) { WidgetSemana(semana, hoy, m, metaKm, kmPorDia, onSemana) }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).entradaEscalonada(5), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WidgetC2("Racha", Modifier.weight(1f).fillMaxHeight(), onClick = onRacha, tag = "widget-racha", descripcion = "Ver tu racha") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Filled.LocalFireDepartment, null, tint = Color(0xFFF97316), modifier = Modifier.size(26.dp))
@@ -235,14 +245,15 @@ fun InicioTablero(
             }
             val hayRitmo = ritmoSemanas.count { it != null } >= 2
             val eventoAbajo = evento != null && !clima?.horas.isNullOrEmpty()
-            if (hayRitmo || eventoAbajo) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (hayRitmo || eventoAbajo) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).entradaEscalonada(6), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (hayRitmo) WidgetRitmo(ritmoSemanas, m, onProgreso, Modifier.weight(1f).fillMaxHeight())
                 if (eventoAbajo) WidgetEvento(evento!!, inscrito, onEvento, Modifier.weight(1f).fillMaxHeight())
                 else if (!hayRitmo) Spacer(Modifier.weight(1f))
             }
-            if (zona != null) Box(marcar(2)) {
+            if (zona != null) Box(marcar(2).entradaEscalonada(7)) {
                 WidgetSeguridad(zona, onSeguridad)
             }
+            if (onEventos != null) Box(Modifier.entradaEscalonada(8)) { WidgetEventos(eventosProximos, evento != null, onEventos) }
             if (evento == null && enClub == false) WidgetC2("Comunidad", Modifier.fillMaxWidth(), tag = "widget-comunidad") {
                 com.gacelas.ui.components.EstadoVacioC2(
                     Icons.Filled.Groups, "Aún no estás en un club",
@@ -405,6 +416,39 @@ private fun WidgetRitmo(ritmos: List<Int?>, m: Boolean, onProgreso: () -> Unit, 
         }
         // Linea invertida: ritmo mas bajo (mas rapido) arriba.
         LineaC2(validos.map { it.toFloat() }, Modifier.height(54.dp), color = GColors.C2Menta, invertida = true)
+    }
+}
+
+/**
+ * Widget fijo de Eventos en Inicio: cuantos eventos proximos hay y acceso a la lista completa
+ * (carreras de Loja y salidas de clubes). Siempre visible, haya o no un evento destacado.
+ */
+@Composable
+private fun WidgetEventos(proximos: Int?, hayDestacado: Boolean, onEventos: () -> Unit) {
+    WidgetC2(
+        "Eventos", Modifier.fillMaxWidth(), onClick = onEventos, tag = "widget-eventos", descripcion = "Ver todos los eventos",
+        accion = {
+            Text("Ver todos", style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = GColors.C2Violeta, maxLines = 1)
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = GColors.C2Violeta, modifier = Modifier.padding(start = 4.dp).size(16.dp))
+        },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(GColors.C2Violeta.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Event, null, tint = GColors.C2Violeta, modifier = Modifier.size(24.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (proximos != null && proximos > 0) {
+                    CifraTablero("$proximos", if (proximos == 1) "evento próximo" else "eventos próximos", tamano = 26, tag = "eventos-proximos")
+                } else {
+                    Text("Sin eventos próximos", style = GType.titleMd.copy(fontSize = 16.sp), color = GColors.TextPrimary, maxLines = 1)
+                }
+                Text(
+                    if (hayDestacado) "Carreras de Loja y salidas de los clubes, con calendario."
+                    else "Mira el calendario de carreras de Loja y las salidas de los clubes.",
+                    style = GType.bodySm.copy(fontSize = 11.5.sp), color = GColors.TextPrimary.copy(alpha = 0.72f),
+                )
+            }
+        }
     }
 }
 

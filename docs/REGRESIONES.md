@@ -2,6 +2,34 @@
 
 Registro de fallos que ya se habian corregido y volvieron. Cada entrada dice que paso, la causa, el arreglo y como evitar que se repita.
 
+## 2026-11-29: el mapa de Rutas se traba al pasar de una ruta a otra (Android, v1.0.2)
+
+### Sintoma
+
+En Rutas, modo Mapa, al elegir otra tarjeta del carrusel la camara tardaba en moverse, daba un salto y terminaba demasiado cerca: la ruta no entraba entera en la franja libre.
+
+### Causa
+
+Tres fallos introducidos con el encuadre de rutas (PR #219):
+
+- `camaraParaPuntos` calculaba el zoom con el tamano de la vista en pixeles fisicos, pero MapLibre Android mide el zoom en dp (teselas de 512 dp). En un telefono de densidad 3 el zoom quedaba unos 1,6 niveles mas cerca de lo debido.
+- En `RutasScreens.kt` la clave de `EncuadrarRutaEfecto` incluia la franja libre medida, que cambia mientras el carrusel se desplaza: el vuelo de la camara se reiniciaba varias veces.
+- `MapaGacelas` volvia a encuadrar cuando cambiaban `compacto` o el rumbo, aunque la ruta fuera la misma.
+
+### Arreglo
+
+- `camaraParaPuntos(..., densidad)` pasa el tamano y el padding a dp antes de calcular el zoom; `encuadrarRuta` le pasa la densidad de la pantalla.
+- La clave del efecto es solo la ruta elegida.
+- `MapaGacelas` recuerda la firma de lo ya encuadrado (tipo, cantidad de puntos y ultimo punto) y no repite el vuelo.
+
+### Test de regresion
+
+`EncuadreMapaTest.conDensidadElZoomVaEnPuntosLogicos` (core/ui): con densidad 2 el zoom es un nivel menor que sin densidad y coincide con el calculo a la mitad de tamano.
+
+### Como evitarlo
+
+En Android, todo calculo de camara usa dp. Las claves de los efectos que animan la camara dependen solo de que se encuadra, no de medidas que cambian durante un desplazamiento.
+
 ## 2026-11-13: v0.9.17 no se instala encima de una app firmada con otra huella
 
 ### Que paso

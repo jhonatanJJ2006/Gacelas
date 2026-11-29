@@ -47,6 +47,11 @@ object EncuadreMapa {
      * centro compensa el padding asimetrico: la ruta queda centrada en la franja visible, por
      * ejemplo encima de un carrusel inferior. Con un solo punto (o puntos casi iguales) centra con
      * [zoomUnPunto]. Devuelve null sin puntos validos.
+     *
+     * [densidad] son los px fisicos por punto logico. El zoom de MapLibre nativo (Android e iOS) se
+     * mide en puntos logicos (una tesela de 512 pt), no en px: con medidas en px hay que pasar la
+     * densidad de la pantalla o el zoom sale log2(densidad) niveles mas cerca y la ruta no cabe
+     * (pasaba en la 1.0.2: en un telefono de densidad 3 quedaba ~1,6 niveles demasiado cerca).
      */
     fun camaraParaPuntos(
         puntos: List<Coord>,
@@ -56,9 +61,18 @@ object EncuadreMapa {
         zoomMaximo: Double = ZOOM_MAXIMO,
         zoomMinimo: Double = ZOOM_MINIMO,
         zoomUnPunto: Double = ZOOM_UN_PUNTO,
+        densidad: Float = 1f,
     ): CamaraRuta? {
         val validos = puntos.filter { it.lat.isFinite() && it.lng.isFinite() }
         if (validos.isEmpty() || anchoPx <= 0f || altoPx <= 0f) return null
+        if (densidad != 1f && densidad > 0f) {
+            val d = densidad
+            return camaraParaPuntos(
+                validos, anchoPx / d, altoPx / d,
+                PaddingPx(padding.arriba / d, padding.derecha / d, padding.abajo / d, padding.izquierda / d),
+                zoomMaximo, zoomMinimo, zoomUnPunto,
+            )
+        }
         // Si los paneles tapan casi todo el mapa se reduce el padding para dejar al menos 25 % libre.
         val sumaH = (padding.izquierda + padding.derecha).toDouble()
         val sumaV = (padding.arriba + padding.abajo).toDouble()

@@ -39,6 +39,8 @@ suspend fun MapLibreMap.encuadrarRuta(
     val camara = EncuadreMapa.camaraParaPuntos(
         puntos.map { Coord(it.latitude, it.longitude) }, width.toFloat(), height.toFloat(), padding,
         zoomMaximo = zoomMaximo, zoomUnPunto = zoomUnPunto,
+        // width/height y padding vienen en px; el zoom de MapLibre va en dp.
+        densidad = contexto.resources.displayMetrics.density,
     ) ?: return false
     val destino = CameraPosition.Builder().target(LatLng(camara.centro.lat, camara.centro.lng)).zoom(camara.zoom).bearing(0.0).tilt(inclinacion).build()
     val ms = if (animacionesApagadas(contexto)) 0 else duracionMs
