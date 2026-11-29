@@ -73,7 +73,7 @@ import kotlinx.serialization.json.contentOrNull
 val LocalRefrescoAdminMs = staticCompositionLocalOf { 30_000L }
 
 private fun km(v: Double): String = ((v * 10).toLong() / 10.0).toString()
-private fun fecha(iso: String?): String = iso?.take(10).orEmpty()
+private fun fecha(iso: String?): String = fechaLocal(iso)
 
 @Composable
 private fun <T> Marco(titulo: String, vm: SeccionViewModel<T>, onSalir: () -> Unit, eyebrow: String = "Administración", content: @Composable ColumnScope.() -> Unit) {
@@ -137,17 +137,17 @@ fun ResumenAdmin(repo: AdminRepositorio, onSalir: () -> Unit, onAtender: (String
             AtenderSiguiente(siguiente) { onAtender(siguiente?.id) }
             Mosaicos(
                 listOf(
-                    Triple(m.usuarios.toString(), "Usuarios", Esc.Violeta),
-                    Triple(m.rutas.toString(), "Rutas", Esc.Menta),
-                    Triple(m.eventosProximos.toString(), "Eventos", Esc.Ambar),
+                    Triple(cifra(m.usuarios), "Usuarios", Esc.Violeta),
+                    Triple(cifra(m.rutas), "Rutas", Esc.Menta),
+                    Triple(cifra(m.eventosProximos), "Eventos", Esc.Ambar),
                 ),
                 porFila = 3,
             )
             Mosaicos(
                 listOf(
-                    Triple(m.carreras7d.toString(), "Carreras 7 d", Esc.Texto),
-                    Triple(km(m.km7d), "Km 7 d", Esc.Texto),
-                    Triple(m.usuarios7d.toString(), "Nuevos 7 d", Esc.Texto),
+                    Triple(cifra(m.carreras7d), "Carreras 7 d", Esc.Texto),
+                    Triple(kmTexto(m.km7d), "Km 7 d", Esc.Texto),
+                    Triple(cifra(m.usuarios7d), "Nuevos 7 d", Esc.Texto),
                 ),
                 porFila = 3,
             )
@@ -225,7 +225,7 @@ fun UsuariosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
                         AvatarEsc(u.nombreVisible)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(u.nombreVisible, style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto, maxLines = 1)
-                            Text("@${u.username} · ${u.carreras} carreras · ${km(u.km)} km", style = GType.bodySm, color = Esc.Texto2, maxLines = 1)
+                            Text("@${u.username} · ${u.carreras} carreras · ${kmTexto(u.km)} km", style = GType.bodySm, color = Esc.Texto2, maxLines = 1)
                             Text(textoAcceso(u, ahora), style = GType.bodySm, color = Esc.Texto3, maxLines = 1, modifier = Modifier.testTag("acceso-${u.id}"))
                         }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -265,7 +265,7 @@ private fun DetalleUsuario(u: UsuarioAdmin, vm: UsuariosAdminViewModel, onCerrar
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("@${u.username} · alta ${fecha(u.creadoEn)}")
-                Text("${u.carreras} carreras · ${km(u.km)} km")
+                Text("${u.carreras} carreras · ${kmTexto(u.km)} km")
                 Text(textoAcceso(u, LocalAhoraAdmin.current()))
                 if (u.suspendido) Text("Suspendido desde ${fecha(u.suspendidoEn)}", color = Esc.Peligro)
                 Text("Rol")
@@ -355,7 +355,7 @@ private fun CasoModeracion(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { ChipsSla(r) }
         Text(r.resumen.ifBlank { r.objetivoId }, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, maxLines = if (activo) 4 else 1)
-        Text("Motivo: ${r.motivo.replace('_', ' ')}", style = GType.bodySm, color = Esc.Texto2)
+        Text("Motivo: ${com.gacelas.administracion.domain.etiquetaMotivo(r.tipo, r.motivo)}", style = GType.bodySm, color = Esc.Texto2)
         if (!activo) return@TarjetaEsc
         if (r.detalle.isNotBlank()) Text(r.detalle, style = GType.bodyMd, color = Esc.Texto)
         Text("${r.reportante.ifBlank { "Anónimo" }} · ${fecha(r.creadoEn)}", style = GType.bodySm, color = Esc.Texto3)
@@ -400,7 +400,7 @@ fun EstadisticasAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
         SegunCarga(carga, vm::recargar, { it.totales.isEmpty() }, "Sin datos en el rango") { e ->
             Text("Del ${e.desde} al ${e.hasta}", style = GType.bodySm, color = Esc.Texto2)
             Mosaicos(nombresEstadisticas.map { (k, n) ->
-                Triple(e.totales[k]?.let { if (k == "km") km(it) else it.toLong().toString() } ?: "0", n, if (k == "reportes") Esc.Peligro else Esc.Violeta)
+                Triple(e.totales[k]?.let { if (k == "km") kmTexto(it) else cifra(it.toLong()) } ?: "0", n, if (k == "reportes") Esc.Peligro else Esc.Violeta)
             })
             if (exportar != null) {
                 BotonEsc(
@@ -440,13 +440,15 @@ fun RutasEventosAdmin(repo: AdminRepositorio, onSalir: () -> Unit, inicial: Pest
         if (pestana == PestanaRutas.Eventos) {
             BotonEsc("Nuevo evento", { editando = EventoAdmin(null, "") }, Modifier.fillMaxWidth())
             SegunCarga(cargaEventos, eventosVm::recargar, { it.isEmpty() }, "Todavía no hay eventos") { lista ->
-                lista.forEach { e ->
+                val ahora = LocalAhoraAdmin.current()
+                ordenarEventos(lista, ahora).forEach { e ->
                     TarjetaEsc(Modifier.testTag("admin-evento-${e.id}")) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ChipEsc(if (e.publicado) "Publicado" else "Borrador", if (e.publicado) Tono.Menta else Tono.Neutro)
+                            if (eventoPasado(e, ahora)) ChipEsc("Finalizado", Tono.Neutro)
                         }
                         Text(e.titulo, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto)
-                        Text("${fecha(e.iniciaEn)} · ${e.lugar} · ${km(e.distanciaKm)} km", style = GType.bodySm, color = Esc.Texto2)
+                        Text("${fechaHoraLocal(e.iniciaEn)} · ${e.lugar} · ${kmTexto(e.distanciaKm)} km", style = GType.bodySm, color = Esc.Texto2)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             BotonEsc(if (e.publicado) "Despublicar" else "Publicar", { eventosVm.publicar(e) }, Modifier.weight(1f), TipoBoton.Secundario)
                             BotonEsc("Editar", { editando = e }, Modifier.weight(1f), TipoBoton.Secundario)
@@ -459,7 +461,7 @@ fun RutasEventosAdmin(repo: AdminRepositorio, onSalir: () -> Unit, inicial: Pest
                 if (pestana == PestanaRutas.Rutas) {
                     if (d.rutas.isEmpty()) Vacio("No hay rutas")
                     d.rutas.forEach { r ->
-                        Fila(r.nombre, "${km(r.distanciaKm)} km", r.dificultad) { borrar = Triple("ruta", r.nombre) { rutasVm.borrarRuta(r) } }
+                        Fila(r.nombre, "${kmTexto(r.distanciaKm)} km", r.dificultad) { borrar = Triple("ruta", r.nombre) { rutasVm.borrarRuta(r) } }
                     }
                 } else {
                     if (d.clubes.isEmpty()) Vacio("No hay clubes")
@@ -492,7 +494,7 @@ private fun Fila(titulo: String, detalle: String, chip: String?, onBorrar: () ->
 private fun FormularioEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit, onCancelar: () -> Unit) {
     var titulo by remember { mutableStateOf(inicial.titulo) }
     var descripcion by remember { mutableStateOf(inicial.descripcion) }
-    var inicio by remember { mutableStateOf(inicial.iniciaEn.orEmpty().take(16)) }
+    var inicio by remember { mutableStateOf(entradaEvento(inicial.iniciaEn)) }
     var lugar by remember { mutableStateOf(inicial.lugar) }
     var distancia by remember { mutableStateOf(if (inicial.distanciaKm > 0) km(inicial.distanciaKm) else "") }
     DialogoC2(

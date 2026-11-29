@@ -235,7 +235,7 @@ internal fun ImportacionesEcu(lista: List<ImportacionEcu>) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ChipEsc(if (i.ok) "Correcta" else "Con error", if (i.ok) Tono.Menta else Tono.Peligro)
                 Text("Periodo ${i.periodo}", style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, modifier = Modifier.weight(1f))
-                Text(i.fecha.take(10), style = GType.bodySm, color = Esc.Texto3)
+                Text(fechaLocal(i.fecha), style = GType.bodySm, color = Esc.Texto3)
             }
             Text(i.archivo, style = GType.bodySm, color = Esc.Texto2, maxLines = 1)
             if (i.ok) Text("${miles(i.filas)} filas leídas · ${miles(i.filasLoja)} de Loja", style = GType.bodySm, color = Esc.Texto2)
@@ -270,13 +270,13 @@ internal fun VersionesApp(op: OperacionApp) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("v${v.versionName}", style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto, modifier = Modifier.weight(1f))
                 ChipEsc(if (v.estable) "Estable" else "Prueba", if (v.estable) Tono.Menta else Tono.Neutro)
-                Text("${v.publicadaEn.take(10)} · ${megas(v.apkBytes)}", style = GType.bodySm, color = Esc.Texto2)
+                Text("${fechaLocal(v.publicadaEn)} · ${megas(v.apkBytes)}", style = GType.bodySm, color = Esc.Texto2)
             }
         }
     }
 }
 
-private fun miles(n: Long): String = n.toString().reversed().chunked(3).joinToString(".").reversed()
+private fun miles(n: Long): String = cifra(n)
 
 @Composable
 private fun EtiquetaOp(texto: String) =
