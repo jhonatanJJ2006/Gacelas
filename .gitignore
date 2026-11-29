@@ -27,6 +27,7 @@ build/
 
 # Android
 apps/android/.gradle/
+apps/android/build-logic/.gradle/
 apps/android/.idea/
 apps/android/local.properties
 apps/android/.DS_Store
