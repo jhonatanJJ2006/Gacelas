@@ -214,6 +214,14 @@ async function importacionesEcuSupabase(
   )
 }
 
+/** Rol admin de la sesion actual (RPC is_admin, user_roles). Sin Supabase o sin sesion: false. */
+export async function esAdminActual(): Promise<boolean> {
+  const sb = obtenerSupabase()
+  if (!sb) return false
+  const r = await sb.rpc('is_admin')
+  return !r.error && r.data === true
+}
+
 export function fuenteSupabase<R, A, E>(
   casos: CasosAdmin<R, A> | null,
   analitica: AnaliticaAdmin<E> | null,
@@ -223,10 +231,7 @@ export function fuenteSupabase<R, A, E>(
   if (!sb || !casos || !analitica) return null
   return {
     demo: false,
-    async esAdmin() {
-      const r = await sb.rpc('is_admin')
-      return !r.error && r.data === true
-    },
+    esAdmin: esAdminActual,
     async metricas() {
       return ok(await sb.rpc('admin_metricas')) as Metricas
     },

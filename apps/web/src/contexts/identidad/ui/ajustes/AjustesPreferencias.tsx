@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { traducir } from '../../../../shared/i18n/textos'
 import { nivelCorredor } from '../../../../shared/kernel/nivel'
@@ -7,6 +7,7 @@ import type { ModoTema } from '../../../../shared/kernel/tipos'
 import { normalizarTema } from '../../../../shared/lib/tema'
 import { BotonTexto, Dialogo, Interruptor } from '../../../../shared/ui/ui'
 import { descartarCarrera, useActividad } from '../../../actividad/api'
+import { esAdminActual } from '../../../admin/api'
 import { InsigniaNivel } from '../../../comunidad'
 import { useIdentidad } from '../../application/estado'
 import { FotoPerfil } from '../perfil/Perfil'
@@ -145,6 +146,17 @@ export function AjustesPreferencias() {
   const cerrar = () => setDialogo(null)
 
   const sesion = useIdentidad((s) => s.sesion)
+  // Como en Android: la entrada al panel solo aparece con rol admin (verificado por RLS en el servidor).
+  const [esAdmin, setEsAdmin] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    void esAdminActual()
+      .then((v) => vivo && setEsAdmin(v))
+      .catch(() => {})
+    return () => {
+      vivo = false
+    }
+  }, [sesion?.email])
   const carreras = useActividad((s) => s.carreras)
   const km = carreras.reduce((a, c) => a + c.distanciaKm, 0)
   const nombre = sesion?.nombre ?? 'Corredor'
@@ -335,6 +347,9 @@ export function AjustesPreferencias() {
       </Seccion>
 
       <Seccion titulo={t('Cuenta')} etiqueta={t('Seguridad y dispositivos')}>
+        {esAdmin && (
+          <Enlace to="/admin" icono="admin_panel_settings" texto={t('Panel de administración')} />
+        )}
         <Enlace to="/ajustes/privacidad" icono="lock" texto={t('Privacidad y ubicación')} />
         <Enlace to="/ajustes/notificaciones" icono="notifications" texto={t('Notificaciones')} />
         <Enlace to="/ajustes/mapas-offline" icono="download" texto={t('Mapas offline')} />
