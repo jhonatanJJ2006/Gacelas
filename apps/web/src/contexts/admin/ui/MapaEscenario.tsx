@@ -23,25 +23,49 @@ export function proyectar(p: PuntoGeo): { x: number; y: number } | null {
 const CALLES_V = [70, 150, 230, 300, 390, 470, 560]
 const CALLES_H = [50, 110, 170, 230, 280]
 
+/** Capa que se destaca en el mapa (las demas se atenuan). */
+export type CapaMapa = 'corredores' | 'incidentes' | 'sos'
+
+/** Punto de una alerta SOS con su id para poder elegirla desde el mapa. */
+export type PuntoSos = PuntoGeo & { id: string; titulo?: string }
+
+const coord = (p: PuntoGeo) => `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`
+
 export function MapaEscenario({
   corredores,
   incidentes,
   ruta,
   sos = [],
   etiqueta,
+  capa = null,
+  sosElegida = null,
+  onSos,
+  onIncidente,
+  onCorredor,
 }: {
   corredores: PuntoGeo[]
   incidentes: PuntoGeo[]
   /** Ultima posicion de las alertas SOS activas. */
-  sos?: PuntoGeo[]
+  sos?: PuntoSos[]
   /** Trazado a resaltar (por ejemplo, una ruta). */
   ruta?: PuntoGeo[]
   etiqueta: string
+  capa?: CapaMapa | null
+  sosElegida?: string | null
+  onSos?: (id: string) => void
+  onIncidente?: (p: PuntoGeo) => void
+  onCorredor?: (p: PuntoGeo) => void
 }) {
-  const vivos = corredores.map(proyectar).filter((p) => p !== null)
-  const alertas = incidentes.map(proyectar).filter((p) => p !== null)
+  const conXY = <T extends PuntoGeo>(lista: T[]) =>
+    lista.flatMap((p) => {
+      const xy = proyectar(p)
+      return xy ? [{ ...xy, p }] : []
+    })
+  const vivos = conXY(corredores)
+  const alertas = conXY(incidentes)
   const trazo = (ruta ?? []).map(proyectar).filter((p) => p !== null)
-  const auxilios = sos.map(proyectar).filter((p) => p !== null)
+  const auxilios = conXY(sos)
+  const opacidad = (c: CapaMapa) => (capa && capa !== c ? 0.25 : 1)
   return (
     <svg
       viewBox={`0 0 ${ANCHO} ${ALTO}`}
@@ -88,30 +112,61 @@ export function MapaEscenario({
           strokeLinecap="round"
         />
       )}
-      {alertas.map((p, i) => (
-        <rect
-          key={`a${i}`}
-          x={p.x - 5}
-          y={p.y - 5}
-          width="10"
-          height="10"
-          transform={`rotate(45 ${p.x} ${p.y})`}
-          fill="hsl(var(--advertencia))"
-          data-testid="marca-incidente"
-        />
-      ))}
-      {vivos.map((p, i) => (
-        <g key={`c${i}`} data-testid="marca-corredor">
-          <circle cx={p.x} cy={p.y} r="10" fill="hsl(var(--mapa-vivo) / 0.22)" />
-          <circle cx={p.x} cy={p.y} r="5" fill="hsl(var(--mapa-vivo))" />
-        </g>
-      ))}
-      {auxilios.map((p, i) => (
-        <g key={`s${i}`} data-testid="marca-sos">
-          <circle cx={p.x} cy={p.y} r="16" fill="hsl(var(--peligro) / 0.25)" />
-          <circle cx={p.x} cy={p.y} r="8" fill="hsl(var(--peligro))" />
-        </g>
-      ))}
+      <g opacity={opacidad('incidentes')}>
+        {alertas.map(({ x, y, p }, i) => (
+          <g
+            key={`a${i}`}
+            data-testid="marca-incidente"
+            data-clic={onIncidente ? '' : undefined}
+            onClick={onIncidente ? () => onIncidente(p) : undefined}
+          >
+            <title>{`Incidente sin verificar · ${coord(p)}`}</title>
+            <rect x={x - 11} y={y - 11} width="22" height="22" fill="transparent" />
+            <rect
+              x={x - 5}
+              y={y - 5}
+              width="10"
+              height="10"
+              transform={`rotate(45 ${x} ${y})`}
+              fill="hsl(var(--advertencia))"
+            />
+          </g>
+        ))}
+      </g>
+      <g opacity={opacidad('corredores')}>
+        {vivos.map(({ x, y, p }, i) => (
+          <g
+            key={`c${i}`}
+            data-testid="marca-corredor"
+            data-clic={onCorredor ? '' : undefined}
+            onClick={onCorredor ? () => onCorredor(p) : undefined}
+          >
+            <title>{`Corredor en vivo · ${coord(p)}`}</title>
+            <circle cx={x} cy={y} r="10" fill="hsl(var(--mapa-vivo) / 0.22)" />
+            <circle cx={x} cy={y} r="5" fill="hsl(var(--mapa-vivo))" />
+          </g>
+        ))}
+      </g>
+      <g opacity={opacidad('sos')}>
+        {auxilios.map(({ x, y, p }) => (
+          <g
+            key={p.id}
+            data-testid="marca-sos"
+            data-clic={onSos ? '' : undefined}
+            data-sel={sosElegida === p.id}
+            onClick={onSos ? () => onSos(p.id) : undefined}
+          >
+            <title>{`SOS${p.titulo ? ` de ${p.titulo}` : ''} · ${coord(p)}`}</title>
+            <circle
+              cx={x}
+              cy={y}
+              r={sosElegida === p.id ? 22 : 16}
+              fill="hsl(var(--peligro) / 0.25)"
+            />
+            <circle cx={x} cy={y} r="8" fill="hsl(var(--peligro))" />
+          </g>
+        ))}
+      </g>
     </svg>
   )
 }

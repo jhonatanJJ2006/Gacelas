@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { consultarSeguridadDeRuta, type Nivel } from '../../seguridad'
 import { TrazoRuta } from './MapaEscenario'
+import { useEnlaces, useParamUrl } from './enlaces'
 import {
+  Avatar,
   Boton,
   Cabecera,
   Chip,
   Confirmar,
   Dialogo,
   ErrorCarga,
+  Flecha,
   Vacio,
   decimal1,
   entero,
@@ -18,6 +21,20 @@ import {
 import type { ClubAdmin, EventoAdmin, FuenteAdmin, RutaAdmin } from './fuente'
 
 type Pestana = 'rutas' | 'eventos' | 'clubes'
+type FiltroEvento = 'todos' | 'proximos' | 'borradores' | 'finalizados'
+type Carga<T> = { datos: T | null; error: string | null; recargar: () => void }
+
+const PESTANAS: [Pestana, string][] = [
+  ['rutas', 'Rutas'],
+  ['eventos', 'Eventos'],
+  ['clubes', 'Clubes'],
+]
+const FILTROS_EVENTO: [FiltroEvento, string][] = [
+  ['todos', 'Todos'],
+  ['proximos', 'Próximos'],
+  ['borradores', 'Borradores'],
+  ['finalizados', 'Finalizados'],
+]
 
 const hoyISO = () => new Date().toLocaleDateString('en-CA')
 const enDias = (n: number) => {
@@ -28,39 +45,80 @@ const enDias = (n: number) => {
 const NIVEL_ORDEN: Nivel[] = ['bajo', 'medio', 'alto']
 const NIVEL_TONO: Record<Nivel, Tono> = { bajo: 'ok', medio: 'warn', alto: 'bad' }
 
-/** Contenido: rutas, eventos y clubes en pestanas (cada una con su ruta /admin/...). */
+const ms = (e: EventoAdmin) => (e.starts_at ? new Date(e.starts_at).getTime() : Infinity)
+const esProximo = (e: EventoAdmin, ahora = Date.now()) => ms(e) >= ahora
+const cumpleFiltroEvento = (e: EventoAdmin, f: FiltroEvento, ahora = Date.now()) =>
+  f === 'proximos'
+    ? e.published && esProximo(e, ahora)
+    : f === 'borradores'
+      ? !e.published
+      : f === 'finalizados'
+        ? !esProximo(e, ahora)
+        : true
+
+/**
+ * Contenido: rutas, eventos y clubes en pestanas (cada una con su ruta /admin/...). Arriba,
+ * una franja de cifras que cambia de pestana o filtra; cada ruta, evento o club abre su ficha
+ * a la derecha (en escritorio la primera ya viene abierta).
+ */
 export function RutasEventos({
   f,
   pestana,
-  sufijo,
 }: {
   f: FuenteAdmin
   pestana: Pestana
-  sufijo: string
+  sufijo?: string
 }) {
+  const [params] = useSearchParams()
+  const { href } = useEnlaces()
   const eventos = useCarga<EventoAdmin[]>(() => f.eventos(), [f])
+  const rutas = useCarga<RutaAdmin[]>(() => f.rutas(), [f])
+  const clubes = useCarga<ClubAdmin[]>(() => f.clubes(), [f])
+  // Inscritos de los eventos del ultimo ano y del proximo (analitica).
+  const inscritosRango = useCarga(() => f.estadisticas(enDias(-365), enDias(365)), [f])
   const [editando, setEditando] = useState<Partial<EventoAdmin> | null>(null)
+  const inscritos = useMemo(
+    () => new Map((inscritosRango.datos?.eventos_top ?? []).map((e) => [e.id, e.inscritos])),
+    [inscritosRango.datos]
+  )
+
+  // /admin/rutas?tab=eventos (desde el Resumen) abre la pestana con su propia ruta.
+  const tab = params.get('tab') as Pestana | null
+  if (tab && tab !== pestana && PESTANAS.some(([k]) => k === tab)) {
+    const resto = new URLSearchParams(params)
+    resto.delete('tab')
+    const q = resto.toString().replace(/(^|&)demo=(?=&|$)/, '$1demo')
+    return <Navigate to={`/admin/${tab}${q ? `?${q}` : ''}`} replace />
+  }
+
+  const lista = eventos.datos ?? []
+  const oficiales = (rutas.datos ?? []).filter((r) => r.is_official).length
+  const proximos = lista.filter((e) => cumpleFiltroEvento(e, 'proximos'))
+  const borradores = lista.filter((e) => !e.published).length
+  const inscritosProx = proximos.reduce((a, e) => a + (inscritos.get(e.id) ?? 0), 0)
+  const cuenta: Record<Pestana, number | null> = {
+    rutas: rutas.datos?.length ?? null,
+    eventos: eventos.datos?.length ?? null,
+    clubes: clubes.datos?.length ?? null,
+  }
+  const filtroActual = (params.get('filtro') as FiltroEvento | null) ?? 'todos'
+
   return (
     <>
       <Cabecera
         kicker="Contenido"
         extra={
           <>
-            {(
-              [
-                ['rutas', 'Rutas'],
-                ['eventos', 'Eventos'],
-                ['clubes', 'Clubes'],
-              ] as [Pestana, string][]
-            ).map(([k, t]) => (
+            {PESTANAS.map(([k, t]) => (
               <Link
                 key={k}
-                to={`/admin/${k}${sufijo}`}
+                to={href(k)}
                 className="adm-chip c-neu"
                 role="tab"
                 aria-selected={pestana === k}
               >
                 {t}
+                {cuenta[k] != null && <span style={{ opacity: 0.75 }}>{cuenta[k]}</span>}
               </Link>
             ))}
             <Boton tipo="pri" onClick={() => setEditando({ title: '' })}>
@@ -71,9 +129,70 @@ export function RutasEventos({
       >
         Rutas y eventos
       </Cabecera>
-      {pestana === 'rutas' && <PanelRutas f={f} eventos={eventos.datos} />}
-      {pestana === 'eventos' && <ListaEventos f={f} carga={eventos} onEditar={setEditando} />}
-      {pestana === 'clubes' && <ListaClubes f={f} />}
+
+      <div className="adm-cuatro" style={{ marginBottom: 16 }} data-testid="contenido-kpis">
+        <KpiEnlace
+          a={href('rutas')}
+          activo={pestana === 'rutas'}
+          titulo="Rutas"
+          valor={rutas.datos ? entero(rutas.datos.length) : '-'}
+          nota={
+            rutas.datos
+              ? `${entero(oficiales)} oficiales · ${entero(rutas.datos.length - oficiales)} comunitarias`
+              : ''
+          }
+        />
+        <KpiEnlace
+          a={href('eventos', { filtro: 'proximos' })}
+          activo={pestana === 'eventos' && filtroActual === 'proximos'}
+          titulo="Eventos próximos"
+          valor={eventos.datos ? entero(proximos.length) : '-'}
+          nota={inscritosRango.datos ? `${entero(inscritosProx)} inscritos` : ''}
+          tono="pri"
+        />
+        <KpiEnlace
+          a={href('eventos', { filtro: 'borradores' })}
+          activo={pestana === 'eventos' && filtroActual === 'borradores'}
+          titulo="Borradores"
+          valor={eventos.datos ? entero(borradores) : '-'}
+          nota="Eventos sin publicar"
+          tono={borradores > 0 ? 'warn' : undefined}
+        />
+        <KpiEnlace
+          a={href('clubes')}
+          activo={pestana === 'clubes'}
+          titulo="Clubes"
+          valor={clubes.datos ? entero(clubes.datos.length) : '-'}
+          nota="Grupos de la comunidad"
+        />
+      </div>
+
+      {pestana === 'rutas' && (
+        <PanelRutas
+          f={f}
+          rutas={rutas}
+          eventos={eventos.datos}
+          inscritos={inscritos}
+          buscarInicial={params.get('buscar') ?? ''}
+        />
+      )}
+      {pestana === 'eventos' && (
+        <PanelEventos
+          f={f}
+          carga={eventos}
+          inscritos={inscritos}
+          filtro={filtroActual}
+          onEditar={setEditando}
+        />
+      )}
+      {pestana === 'clubes' && (
+        <PanelClubes
+          f={f}
+          carga={clubes}
+          rutas={rutas.datos?.length ?? null}
+          proximos={eventos.datos ? proximos.length : null}
+        />
+      )}
       <EditorEvento
         f={f}
         editando={editando}
@@ -84,6 +203,53 @@ export function RutasEventos({
         }}
       />
     </>
+  )
+}
+
+function KpiEnlace({
+  a,
+  activo,
+  titulo,
+  valor,
+  nota,
+  tono,
+}: {
+  a: string
+  activo: boolean
+  titulo: string
+  valor: string
+  nota?: string
+  tono?: Tono
+}) {
+  return (
+    <Link
+      to={a}
+      className="adm-kpi adm-clic"
+      aria-current={activo ? 'page' : undefined}
+      style={
+        activo
+          ? { borderColor: 'hsl(var(--primario) / 0.7)', background: 'hsl(var(--primario) / 0.12)' }
+          : undefined
+      }
+    >
+      <span className="adm-fila" style={{ justifyContent: 'space-between' }}>
+        <span className="adm-t2" style={{ fontSize: 12 }}>
+          {titulo}
+        </span>
+        <Flecha tam={14} />
+      </span>
+      <span
+        className={`adm-num${tono ? ` c-${tono}` : ''}`}
+        style={{ fontSize: 28, display: 'block', color: tono ? 'hsl(var(--tt))' : undefined }}
+      >
+        {valor}
+      </span>
+      {nota && (
+        <span className="adm-t3" style={{ fontSize: 12, display: 'block' }}>
+          {nota}
+        </span>
+      )}
+    </Link>
   )
 }
 
@@ -136,125 +302,219 @@ function SeguridadRuta({ id, f }: { id: string; f: FuenteAdmin }) {
   )
 }
 
-function PanelRutas({ f, eventos }: { f: FuenteAdmin; eventos: EventoAdmin[] | null }) {
-  const rutas = useCarga<RutaAdmin[]>(() => f.rutas(), [f])
+function PanelRutas({
+  f,
+  rutas,
+  eventos,
+  inscritos,
+  buscarInicial,
+}: {
+  f: FuenteAdmin
+  rutas: Carga<RutaAdmin[]>
+  eventos: EventoAdmin[] | null
+  inscritos: Map<string, number>
+  buscarInicial: string
+}) {
+  const { href } = useEnlaces()
   const uso = useCarga(() => f.estadisticas(enDias(-89), hoyISO()), [f])
-  const proximos = useCarga(() => f.estadisticas(hoyISO(), enDias(180)), [f])
   const [todas, setTodas] = useState(false)
+  const [buscar, setBuscar] = useState(buscarInicial)
   const [borrar, setBorrar] = useState<RutaAdmin | null>(null)
+  const [elegida, setElegida] = useParamUrl('ruta')
 
   const usos = useMemo(
-    () => new Map((uso.datos?.rutas_top ?? []).map((r) => [r.id, r.corridas])),
+    () => new Map((uso.datos?.rutas_top ?? []).map((r) => [r.id, r] as const)),
     [uso.datos]
   )
   const ordenadas = useMemo(
     () =>
-      [...(rutas.datos ?? [])].sort(
-        (a, b) => (usos.get(b.id) ?? 0) - (usos.get(a.id) ?? 0) || a.name.localeCompare(b.name)
-      ),
-    [rutas.datos, usos]
+      [...(rutas.datos ?? [])]
+        .filter((r) => r.name.toLowerCase().includes(buscar.trim().toLowerCase()))
+        .sort(
+          (a, b) =>
+            (usos.get(b.id)?.corridas ?? 0) - (usos.get(a.id)?.corridas ?? 0) ||
+            a.name.localeCompare(b.name)
+        ),
+    [rutas.datos, usos, buscar]
   )
-  const visibles = todas ? ordenadas : ordenadas.slice(0, 4)
-  const inscritos = useMemo(
-    () => new Map((proximos.datos?.eventos_top ?? []).map((e) => [e.id, e.inscritos])),
-    [proximos.datos]
-  )
+  const LIMITE = 6
+  const elegidaIdx = ordenadas.findIndex((r) => r.id === elegida)
+  const visibles = todas || elegidaIdx >= LIMITE ? ordenadas : ordenadas.slice(0, LIMITE)
+  const actual = ordenadas.find((r) => r.id === elegida) ?? ordenadas[0] ?? null
+  // Como antes: los proximos incluyen borradores para que se vean antes de publicarlos.
   const prox = (eventos ?? [])
-    .filter((e) => e.starts_at && new Date(e.starts_at).getTime() > Date.now())
-    .sort((a, b) => new Date(a.starts_at!).getTime() - new Date(b.starts_at!).getTime())
-    .slice(0, 4)
+    .filter((e) => e.starts_at && esProximo(e))
+    .sort((a, b) => ms(a) - ms(b))
+    .slice(0, 3)
 
   return (
     <div className="adm-g2 adm-g-rut">
-      <section>
-        <div className="adm-fila" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
+      <section style={{ minWidth: 0 }}>
+        <div
+          className="adm-fila adm-envuelve"
+          style={{ justifyContent: 'space-between', marginBottom: 12 }}
+        >
           <h2 className="adm-h2">Rutas más usadas</h2>
-          {ordenadas.length > 4 && (
-            <button
-              type="button"
-              onClick={() => setTodas((x) => !x)}
-              style={{
-                background: 'none',
-                border: 0,
-                color: 'hsl(var(--exito-texto))',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {todas ? 'Ver menos' : `Ver las ${ordenadas.length}`}
-            </button>
-          )}
+          <span className="adm-fila" style={{ gap: 8 }}>
+            <input
+              aria-label="Buscar rutas"
+              value={buscar}
+              onChange={(e) => setBuscar(e.target.value)}
+              placeholder="Buscar ruta"
+              className="adm-input"
+              style={{ height: 34, width: 180 }}
+            />
+            {ordenadas.length > LIMITE && (
+              <button
+                type="button"
+                className="adm-link adm-plano"
+                onClick={() => setTodas((x) => !x)}
+              >
+                {todas ? 'Ver menos' : `Ver las ${ordenadas.length}`}
+              </button>
+            )}
+          </span>
         </div>
         <ErrorCarga mensaje={rutas.error} />
         {ordenadas.length === 0 && rutas.datos ? (
           <Vacio
-            titulo="Aún no hay rutas"
-            texto="Las rutas oficiales y las propuestas por corredores aparecerán aquí."
+            titulo={buscar ? 'Ninguna ruta coincide' : 'Aún no hay rutas'}
+            texto={
+              buscar
+                ? 'Prueba con otro nombre.'
+                : 'Las rutas oficiales y las propuestas por corredores aparecerán aquí.'
+            }
           />
         ) : (
           <div
             className="adm-tres"
-            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}
+            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))' }}
             data-testid="rutas-lista"
           >
             {visibles.map((r) => (
-              <article key={r.id} className="adm-card" style={{ overflow: 'hidden' }}>
-                {r.path.length > 1 ? (
-                  <TrazoRuta puntos={r.path} etiqueta={`Trazado de ${r.name}`} />
-                ) : (
-                  <div
-                    style={{
-                      height: 120,
-                      background: 'hsl(var(--mapa-fondo))',
-                      display: 'grid',
-                      placeItems: 'center',
-                    }}
-                    className="adm-t3"
-                  >
-                    Sin trazado guardado
-                  </div>
-                )}
-                <div className="adm-pad" style={{ display: 'grid', gap: 8, padding: 14 }}>
-                  <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
-                    <p className="adm-ell" style={{ fontWeight: 700 }}>
+              <button
+                key={r.id}
+                type="button"
+                className="adm-card adm-clic"
+                style={{ overflow: 'hidden', padding: 0 }}
+                aria-pressed={actual?.id === r.id}
+                onClick={() => setElegida(r.id)}
+                data-testid={`ruta-${r.id}`}
+              >
+                <MiniaturaRuta r={r} />
+                <span style={{ display: 'grid', gap: 6, padding: 12 }}>
+                  <span className="adm-fila" style={{ justifyContent: 'space-between' }}>
+                    <span className="adm-ell" style={{ fontWeight: 700, minWidth: 0 }}>
                       {r.name}
-                    </p>
-                    <Chip tono={r.is_official ? 'ok' : 'neu'}>
-                      {r.is_official ? 'Oficial' : 'Comunitaria'}
-                    </Chip>
-                  </div>
-                  <p className="adm-t2" style={{ fontSize: 13 }}>
-                    {decimal1(r.distance_km)} km · desnivel +{entero(r.elevation_m)} m ·{' '}
+                    </span>
+                    <span style={{ flex: 'none' }}>
+                      <Chip tono={r.is_official ? 'ok' : 'neu'}>
+                        {r.is_official ? 'Oficial' : 'Comunitaria'}
+                      </Chip>
+                    </span>
+                  </span>
+                  <span className="adm-t2" style={{ fontSize: 12.5 }}>
+                    {decimal1(r.distance_km)} km · +{entero(r.elevation_m)} m ·{' '}
                     {usos.has(r.id)
-                      ? `${entero(usos.get(r.id)!)} recorridos en 90 días`
-                      : 'sin recorridos en 90 días'}
-                  </p>
-                  <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
-                    <SeguridadRuta id={r.id} f={f} />
-                    <Boton chico aria={`Eliminar ${r.id}`} onClick={() => setBorrar(r)}>
-                      Eliminar
-                    </Boton>
-                  </div>
-                </div>
-              </article>
+                      ? `${entero(usos.get(r.id)!.corridas)} recorridos`
+                      : 'sin recorridos'}
+                  </span>
+                </span>
+              </button>
             ))}
           </div>
         )}
       </section>
-      <section>
-        <h2 className="adm-h2" style={{ marginBottom: 12 }}>
-          Próximos eventos
-        </h2>
-        {prox.length === 0 ? (
-          <Vacio titulo="Sin eventos próximos" texto="Crea uno con el botón Crear evento." />
-        ) : (
-          <div style={{ display: 'grid', gap: 10 }}>
-            {prox.map((e) => (
-              <TarjetaEvento key={e.id} e={e} inscritos={inscritos.get(e.id)} />
-            ))}
-          </div>
+      <div style={{ display: 'grid', gap: 16, alignContent: 'start', minWidth: 0 }}>
+        {actual && (
+          <aside
+            className="adm-card adm-pad adm-hero adm-cut"
+            aria-label="Ficha de la ruta"
+            data-testid="ficha-ruta"
+          >
+            <div style={{ borderRadius: 10, overflow: 'hidden', marginBottom: 12 }}>
+              <MiniaturaRuta r={actual} />
+            </div>
+            <div className="adm-fila adm-envuelve" style={{ gap: 6, marginBottom: 6 }}>
+              <Chip tono={actual.is_official ? 'ok' : 'neu'}>
+                {actual.is_official ? 'Oficial' : 'Comunitaria'}
+              </Chip>
+              {actual.difficulty && <Chip>Dificultad {actual.difficulty}</Chip>}
+            </div>
+            <h2 className="adm-disp" style={{ fontSize: 24 }}>
+              {actual.name}
+            </h2>
+            <div className="adm-ficha-datos" style={{ margin: '12px 0' }}>
+              <div>
+                <p className="adm-lbl">Distancia</p>
+                <p>{decimal1(actual.distance_km)} km</p>
+              </div>
+              <div>
+                <p className="adm-lbl">Desnivel</p>
+                <p>+{entero(actual.elevation_m)} m</p>
+              </div>
+              <div>
+                <p className="adm-lbl">Recorridos 90 d</p>
+                <p>{entero(usos.get(actual.id)?.corridas ?? 0)}</p>
+              </div>
+              <div>
+                <p className="adm-lbl">Corredores 90 d</p>
+                <p>{entero(usos.get(actual.id)?.corredores ?? 0)}</p>
+              </div>
+            </div>
+            <SeguridadRuta id={actual.id} f={f} />
+            <div className="adm-fila adm-envuelve" style={{ marginTop: 14, gap: 8 }}>
+              <Link
+                to={href('estadisticas', { rango: 90 })}
+                className="adm-btn adm-b-sec sm"
+                style={{ textDecoration: 'none' }}
+              >
+                Ver en Reportes
+              </Link>
+              <Boton
+                chico
+                tipo="bad"
+                aria={`Eliminar ${actual.id}`}
+                onClick={() => setBorrar(actual)}
+              >
+                Eliminar
+              </Boton>
+            </div>
+          </aside>
         )}
-      </section>
+        <section className="adm-card adm-pad" aria-label="Próximos eventos">
+          <div className="adm-fila" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+            <h2 className="adm-h2">Próximos eventos</h2>
+            <Link to={href('eventos')} className="adm-link">
+              Ver todos
+              <Flecha tam={14} />
+            </Link>
+          </div>
+          {prox.length === 0 ? (
+            <Vacio titulo="Sin eventos próximos" texto="Crea uno con el botón Crear evento." />
+          ) : (
+            <ul className="adm-lista">
+              {prox.map((e) => (
+                <li key={e.id} className="adm-li-clic adm-estira" data-testid="tarjeta-evento">
+                  <FechaCaja iso={e.starts_at} chica />
+                  <Link to={href('eventos', { evento: e.id })} className="adm-grow adm-estira-a">
+                    <b className="adm-ell" style={{ display: 'block', fontSize: 13.5 }}>
+                      {e.title}
+                    </b>
+                    <span className="adm-t2" style={{ fontSize: 12 }}>
+                      {e.location || 'Sin lugar'} · {decimal1(e.distance_km)} km
+                      {e.published ? '' : ' · Borrador'}
+                    </span>
+                  </Link>
+                  {inscritos.has(e.id) && (
+                    <Chip tono="pri">{entero(inscritos.get(e.id)!)} inscritos</Chip>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
       <Confirmar
         abierto={borrar != null}
         titulo="¿Eliminar la ruta?"
@@ -270,69 +530,108 @@ function PanelRutas({ f, eventos }: { f: FuenteAdmin; eventos: EventoAdmin[] | n
   )
 }
 
+function MiniaturaRuta({ r }: { r: RutaAdmin }) {
+  return r.path.length > 1 ? (
+    <TrazoRuta puntos={r.path} etiqueta={`Trazado de ${r.name}`} />
+  ) : (
+    <span
+      style={{
+        aspectRatio: '320 / 120',
+        background: 'hsl(var(--mapa-fondo))',
+        display: 'grid',
+        placeItems: 'center',
+        fontSize: 12,
+      }}
+      className="adm-t3"
+    >
+      Sin trazado guardado
+    </span>
+  )
+}
+
+/** Caja con el dia y el mes del evento. */
+function FechaCaja({ iso, chica }: { iso: string | null; chica?: boolean }) {
+  if (!iso) return null
+  const fecha = new Date(iso)
+  return (
+    <span
+      className="adm-card-el"
+      style={{
+        textAlign: 'center',
+        padding: chica ? '3px 8px' : '4px 10px',
+        background: 'hsl(var(--primario) / 0.18)',
+        flex: 'none',
+        minWidth: chica ? 42 : 48,
+      }}
+    >
+      <b style={{ display: 'block', fontSize: chica ? 16 : 20, lineHeight: 1.1 }}>
+        {fecha.getDate()}
+      </b>
+      <small
+        style={{
+          fontSize: 10.5,
+          fontWeight: 700,
+          textTransform: 'uppercase',
+          color: 'hsl(var(--primario-texto))',
+        }}
+      >
+        {fecha.toLocaleDateString('es-EC', { month: 'short' }).replace('.', '')}
+      </small>
+    </span>
+  )
+}
+
+const fechaEvento = (iso: string | null, larga = false) =>
+  iso
+    ? new Date(iso).toLocaleString('es-EC', {
+        weekday: larga ? 'long' : 'short',
+        day: 'numeric',
+        month: larga ? 'long' : 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Sin fecha'
+
+const primeraMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
 function TarjetaEvento({
   e,
   inscritos,
-  acciones,
+  elegido,
+  onClick,
 }: {
   e: EventoAdmin
   inscritos?: number
-  acciones?: ReactNode
+  elegido: boolean
+  onClick: () => void
 }) {
-  const fecha = e.starts_at ? new Date(e.starts_at) : null
+  const pasado = !esProximo(e)
   return (
-    <article className="adm-card adm-pad" style={{ padding: 14 }} data-testid="tarjeta-evento">
-      <div className="adm-fila" style={{ alignItems: 'flex-start' }}>
-        <div className="adm-grow">
-          <p style={{ fontWeight: 700 }}>{e.title}</p>
-          <p className="adm-t2" style={{ fontSize: 13 }}>
-            {fecha
-              ? fecha.toLocaleString('es-EC', {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              : 'Sin fecha'}
-          </p>
-        </div>
-        {fecha && (
-          <span
-            className="adm-card-el"
-            style={{
-              textAlign: 'center',
-              padding: '4px 10px',
-              background: 'hsl(var(--primario) / 0.18)',
-            }}
-          >
-            <b style={{ display: 'block', fontSize: 20, lineHeight: 1.1 }}>{fecha.getDate()}</b>
-            <small
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                color: 'hsl(var(--primario-texto))',
-              }}
-            >
-              {fecha.toLocaleDateString('es-EC', { month: 'short' }).replace('.', '')}
-            </small>
+    <button
+      type="button"
+      className="adm-card adm-pad adm-clic"
+      style={{ padding: 14 }}
+      aria-pressed={elegido}
+      onClick={onClick}
+      data-testid="tarjeta-evento"
+    >
+      <span className="adm-fila" style={{ alignItems: 'flex-start' }}>
+        <span className="adm-grow">
+          <span style={{ fontWeight: 700, display: 'block' }}>{e.title}</span>
+          <span className="adm-t2" style={{ fontSize: 13, display: 'block' }}>
+            {fechaEvento(e.starts_at)}
           </span>
-        )}
-      </div>
-      <div className="adm-fila adm-envuelve" style={{ marginTop: 8, gap: 6 }}>
+        </span>
+        <FechaCaja iso={e.starts_at} />
+      </span>
+      <span className="adm-fila adm-envuelve" style={{ marginTop: 8, gap: 6 }}>
         {e.location && <Chip>{e.location}</Chip>}
         <Chip>{decimal1(e.distance_km)} km</Chip>
         <Chip tono={e.published ? 'ok' : 'neu'}>{e.published ? 'Publicado' : 'Borrador'}</Chip>
-        {fecha && fecha.getTime() < Date.now() && <Chip>Finalizado</Chip>}
+        {pasado && e.starts_at && <Chip>Finalizado</Chip>}
         {inscritos != null && <Chip tono="pri">{entero(inscritos)} inscritos</Chip>}
-      </div>
-      {acciones && (
-        <div className="adm-fila adm-envuelve" style={{ marginTop: 10 }}>
-          {acciones}
-        </div>
-      )}
-    </article>
+      </span>
+    </button>
   )
 }
 
@@ -344,74 +643,258 @@ export function ordenarEventos(lista: EventoAdmin[], ahora = Date.now()): Evento
   return [...futuros, ...pasados]
 }
 
-function ListaEventos({
+function PanelEventos({
   f,
   carga,
+  inscritos,
+  filtro,
   onEditar,
 }: {
   f: FuenteAdmin
-  carga: { datos: EventoAdmin[] | null; error: string | null; recargar: () => void }
+  carga: Carga<EventoAdmin[]>
+  inscritos: Map<string, number>
+  filtro: FiltroEvento
   onEditar: (e: EventoAdmin) => void
 }) {
+  const [, setFiltro] = useParamUrl('filtro')
+  const [elegido, setElegido] = useParamUrl('evento')
+  const todos = ordenarEventos(carga.datos ?? [])
+  const lista = todos.filter((e) => cumpleFiltroEvento(e, filtro))
+  const actual = lista.find((e) => e.id === elegido) ?? lista[0] ?? null
   return (
     <>
       <ErrorCarga mensaje={carga.error} />
-      {carga.datos?.length === 0 && (
-        <Vacio titulo="Aún no hay eventos" texto="Crea el primero con el botón Crear evento." />
-      )}
       <div
-        className="adm-tres"
-        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}
+        className="adm-fila adm-envuelve"
+        role="group"
+        aria-label="Filtrar eventos"
+        style={{ gap: 6, marginBottom: 12 }}
       >
-        {ordenarEventos(carga.datos ?? []).map((e) => (
-          <TarjetaEvento
-            key={e.id}
-            e={e}
-            acciones={
-              <>
-                <Boton chico onClick={() => onEditar(e)}>
+        {FILTROS_EVENTO.map(([k, t]) => (
+          <button
+            key={k}
+            type="button"
+            className="adm-chip c-neu"
+            aria-pressed={filtro === k}
+            onClick={() => setFiltro(k === 'todos' ? null : k)}
+          >
+            {t} {todos.filter((e) => cumpleFiltroEvento(e, k)).length}
+          </button>
+        ))}
+      </div>
+      {carga.datos?.length === 0 ? (
+        <Vacio titulo="Aún no hay eventos" texto="Crea el primero con el botón Crear evento." />
+      ) : (
+        <div className="adm-g2 adm-g-rut">
+          <div
+            className="adm-tres"
+            style={{
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
+              alignContent: 'start',
+              minWidth: 0,
+            }}
+            data-testid="eventos-lista"
+          >
+            {lista.length === 0 && (
+              <Vacio titulo="Ningún evento en este filtro" texto="Elige otro filtro arriba." />
+            )}
+            {lista.map((e) => (
+              <TarjetaEvento
+                key={e.id}
+                e={e}
+                inscritos={inscritos.get(e.id)}
+                elegido={actual?.id === e.id}
+                onClick={() => setElegido(e.id)}
+              />
+            ))}
+          </div>
+          {actual && (
+            <aside
+              className="adm-card adm-pad adm-hero adm-cut adm-pegado"
+              aria-label="Ficha del evento"
+              data-testid="ficha-evento"
+              style={{ alignSelf: 'start' }}
+            >
+              <div className="adm-fila" style={{ alignItems: 'flex-start', marginBottom: 8 }}>
+                <div className="adm-grow">
+                  <div className="adm-fila adm-envuelve" style={{ gap: 6, marginBottom: 6 }}>
+                    <Chip tono={actual.published ? 'ok' : 'neu'}>
+                      {actual.published ? 'Publicado' : 'Borrador'}
+                    </Chip>
+                    {!esProximo(actual) && actual.starts_at && <Chip>Finalizado</Chip>}
+                  </div>
+                  <h2 className="adm-disp" style={{ fontSize: 24 }}>
+                    {actual.title}
+                  </h2>
+                </div>
+                <FechaCaja iso={actual.starts_at} />
+              </div>
+              <p className="adm-t2" style={{ fontSize: 13 }}>
+                {primeraMayuscula(fechaEvento(actual.starts_at, true))}
+              </p>
+              <div className="adm-ficha-datos" style={{ margin: '12px 0' }}>
+                <div>
+                  <p className="adm-lbl">Lugar</p>
+                  <p className="adm-ell">{actual.location || 'Sin lugar'}</p>
+                </div>
+                <div>
+                  <p className="adm-lbl">Distancia</p>
+                  <p>{decimal1(actual.distance_km)} km</p>
+                </div>
+                <div>
+                  <p className="adm-lbl">Inscritos</p>
+                  <p>
+                    {inscritos.has(actual.id) ? entero(inscritos.get(actual.id)!) : 'Sin registro'}
+                  </p>
+                </div>
+                <div>
+                  <p className="adm-lbl">Visible en la app</p>
+                  <p>{actual.published ? 'Sí' : 'No'}</p>
+                </div>
+              </div>
+              <p className="adm-lbl" style={{ marginBottom: 4 }}>
+                Descripción
+              </p>
+              <p className="adm-t2" style={{ fontSize: 13.5, lineHeight: 1.5 }}>
+                {actual.description || 'Sin descripción.'}
+              </p>
+              <div className="adm-fila adm-envuelve" style={{ marginTop: 14, gap: 8 }}>
+                <Boton chico onClick={() => onEditar(actual)}>
                   Editar
                 </Boton>
                 <Boton
                   chico
-                  tipo={e.published ? 'sec' : 'pri'}
+                  tipo={actual.published ? 'sec' : 'pri'}
                   onClick={() =>
-                    void f.guardarEvento({ ...e, published: !e.published }).then(carga.recargar)
+                    void f
+                      .guardarEvento({ ...actual, published: !actual.published })
+                      .then(carga.recargar)
                   }
                 >
-                  {e.published ? 'Despublicar' : 'Publicar'}
+                  {actual.published ? 'Despublicar' : 'Publicar'}
                 </Boton>
-              </>
-            }
-          />
-        ))}
-      </div>
+              </div>
+            </aside>
+          )}
+        </div>
+      )}
     </>
   )
 }
 
-function ListaClubes({ f }: { f: FuenteAdmin }) {
-  const c = useCarga<ClubAdmin[]>(() => f.clubes(), [f])
+function PanelClubes({
+  f,
+  carga,
+  rutas,
+  proximos,
+}: {
+  f: FuenteAdmin
+  carga: Carga<ClubAdmin[]>
+  rutas: number | null
+  proximos: number | null
+}) {
+  const { href } = useEnlaces()
   const [borrar, setBorrar] = useState<ClubAdmin | null>(null)
+  const [elegido, setElegido] = useParamUrl('club')
+  const lista = carga.datos ?? []
+  const actual = lista.find((c) => c.id === elegido) ?? lista[0] ?? null
   return (
     <>
-      <ErrorCarga mensaje={c.error} />
-      {c.datos?.length === 0 && <Vacio titulo="Aún no hay clubes" />}
-      <ul style={{ display: 'grid', gap: 10, listStyle: 'none' }}>
-        {(c.datos ?? []).map((x) => (
-          <li key={x.id} className="adm-card adm-pad adm-fila" style={{ padding: 14 }}>
-            <div className="adm-grow">
-              <p style={{ fontWeight: 700 }}>{x.name}</p>
-              <p className="adm-t2" style={{ fontSize: 13 }}>
-                {x.description}
-              </p>
-            </div>
-            <Boton chico aria={`Eliminar ${x.id}`} onClick={() => setBorrar(x)}>
-              Eliminar
-            </Boton>
-          </li>
-        ))}
-      </ul>
+      <ErrorCarga mensaje={carga.error} />
+      {carga.datos?.length === 0 ? (
+        <Vacio titulo="Aún no hay clubes" />
+      ) : (
+        <div className="adm-g2 adm-g-rut">
+          <ul
+            className="adm-tres"
+            style={{
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(420px, 100%), 1fr))',
+              alignContent: 'start',
+              listStyle: 'none',
+              minWidth: 0,
+            }}
+            data-testid="clubes-lista"
+          >
+            {lista.map((x) => (
+              <li key={x.id}>
+                <button
+                  type="button"
+                  className="adm-card adm-pad adm-clic adm-fila"
+                  style={{ padding: 14, alignItems: 'flex-start', height: '100%' }}
+                  aria-pressed={actual?.id === x.id}
+                  onClick={() => setElegido(x.id)}
+                >
+                  <Avatar nombre={x.name} tam={40} />
+                  <span className="adm-grow">
+                    <span style={{ fontWeight: 700, display: 'block' }}>{x.name}</span>
+                    <span className="adm-t2" style={{ fontSize: 13, display: 'block' }}>
+                      {x.description || 'Sin descripción.'}
+                    </span>
+                  </span>
+                  <Flecha tam={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div style={{ display: 'grid', gap: 16, alignContent: 'start', minWidth: 0 }}>
+            {actual && (
+              <aside
+                className="adm-card adm-pad adm-hero adm-cut"
+                aria-label="Ficha del club"
+                data-testid="ficha-club"
+              >
+                <div className="adm-fila" style={{ marginBottom: 10 }}>
+                  <Avatar nombre={actual.name} tam={52} />
+                  <div className="adm-grow">
+                    <p className="adm-lbl">Club</p>
+                    <h2 className="adm-disp" style={{ fontSize: 22 }}>
+                      {actual.name}
+                    </h2>
+                  </div>
+                </div>
+                <p className="adm-t2" style={{ fontSize: 13.5, lineHeight: 1.5 }}>
+                  {actual.description || 'Sin descripción.'}
+                </p>
+                <div style={{ marginTop: 14 }}>
+                  <Boton
+                    chico
+                    tipo="bad"
+                    aria={`Eliminar ${actual.id}`}
+                    onClick={() => setBorrar(actual)}
+                  >
+                    Eliminar club
+                  </Boton>
+                </div>
+              </aside>
+            )}
+            <section className="adm-card adm-pad" aria-label="Contenido de la comunidad">
+              <h2 className="adm-h2" style={{ marginBottom: 8 }}>
+                Contenido de la comunidad
+              </h2>
+              <ul className="adm-lista">
+                {(
+                  [
+                    ['rutas', 'Rutas publicadas', rutas],
+                    ['eventos', 'Eventos próximos', proximos],
+                    ['clubes', 'Clubes', lista.length],
+                  ] as [Pestana, string, number | null][]
+                ).map(([k, t, n]) => (
+                  <li key={k} className="adm-li-clic adm-estira">
+                    <Link
+                      to={href(k, k === 'eventos' ? { filtro: 'proximos' } : {})}
+                      className="adm-grow adm-estira-a"
+                    >
+                      {t}
+                    </Link>
+                    <b className="adm-num">{n == null ? '-' : entero(n)}</b>
+                    <Flecha tam={14} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        </div>
+      )}
       <Confirmar
         abierto={borrar != null}
         titulo="¿Eliminar el club?"
@@ -419,7 +902,7 @@ function ListaClubes({ f }: { f: FuenteAdmin }) {
         confirmar="Eliminar"
         onCerrar={() => setBorrar(null)}
         onConfirmar={() => {
-          if (borrar) void f.borrarClub(borrar.id).then(c.recargar)
+          if (borrar) void f.borrarClub(borrar.id).then(carga.recargar)
           setBorrar(null)
         }}
       />

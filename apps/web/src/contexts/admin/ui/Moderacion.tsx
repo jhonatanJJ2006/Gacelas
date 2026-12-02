@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { useEnlaces, useParamUrl } from './enlaces'
 import {
   ESTADOS,
   motivoDe,
@@ -16,11 +17,14 @@ import {
   Chip,
   Confirmar,
   ErrorCarga,
+  Flecha,
   Icono,
   Vacio,
+  entero,
   haceCuanto,
   useCarga,
 } from './kit'
+import { clicTeclado } from './teclado'
 import {
   PRIORIDADES,
   definicionTipo,
@@ -60,25 +64,71 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
   // Respuestas rapidas (050); si no cargan, la nota sigue siendo libre.
   const respuestas = useCarga<RespuestaRapida[]>(() => f.respuestasRapidas(), [f])
   const { state } = useLocation() as { state: { caso?: string } | null }
-  const [filtro, setFiltro] = useState<EstadoReporte>('pendiente')
-  const [tipo, setTipo] = useState<TipoReporte | null>(null)
-  const [elegido, setElegido] = useState<string | null>(state?.caso ?? null)
+  const [params] = useSearchParams()
+  const [casoUrl, setCasoUrl] = useParamUrl('caso')
+  const casoInicial = casoUrl ?? state?.caso ?? null
+  const estadoUrl = params.get('estado') as EstadoReporte | null
+  const [filtro, setFiltro] = useState<EstadoReporte>(
+    estadoUrl && ESTADOS.some(([s]) => s === estadoUrl) ? estadoUrl : 'pendiente'
+  )
+  const [tipo, setTipo] = useState<TipoReporte | null>(
+    (params.get('tipo') as TipoReporte | null) ?? null
+  )
+  const prioridadUrl = params.get('prioridad') as Prioridad | null
+  const [prio, setPrio] = useState<Prioridad | null>(
+    prioridadUrl && PRIORIDADES.some(([p]) => p === prioridadUrl) ? prioridadUrl : null
+  )
+  const [elegido, setElegidoLocal] = useState<string | null>(casoInicial)
   const [nota, setNota] = useState('')
   const [fallo, setFallo] = useState<string | null>(null)
   const [confirmar, setConfirmar] = useState<Pendiente | null>(null)
+  const setElegido = (id: string | null) => {
+    setElegidoLocal(id)
+    setCasoUrl(id)
+  }
 
   const todos = useMemo(() => datos ?? [], [datos])
-  const lista = todos.filter((r) => r.status === filtro && (!tipo || r.target_type === tipo))
+  const enEstado = todos.filter((r) => r.status === filtro)
+  const lista = enEstado.filter(
+    (r) => (!tipo || r.target_type === tipo) && (!prio || r.prioridad === prio)
+  )
   const tipos = [...new Set([...tiposRegistrados(), ...todos.map((r) => r.target_type)])]
   const cuenta = (s: EstadoReporte) => todos.filter((r) => r.status === s).length
+  const cuentaTipo = (t: TipoReporte | null) =>
+    enEstado.filter((r) => (!t || r.target_type === t) && (!prio || r.prioridad === prio)).length
+  const cuentaPrio = (p: Prioridad) =>
+    enEstado.filter((r) => r.prioridad === p && (!tipo || r.target_type === tipo)).length
 
-  // Si el caso llegado desde otra pantalla esta en otro estado, se abre en su lista.
+  // Si el caso llegado desde otra pantalla esta en otro estado o fuera del filtro, se abre en
+  // su lista.
   useEffect(() => {
-    const llegado = state?.caso && todos.find((r) => r.id === state.caso)
-    if (llegado) setFiltro(llegado.status)
+    const llegado = casoInicial && todos.find((r) => r.id === casoInicial)
+    if (!llegado) return
+    setFiltro(llegado.status)
+    if (tipo && llegado.target_type !== tipo) setTipo(null)
+    if (prio && llegado.prioridad !== prio) setPrio(null)
     // Solo al cargar los datos por primera vez.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [datos === null])
+
+  /** Abre un caso aunque este en otro estado o fuera de los filtros actuales. */
+  const abrir = (x: ReporteAdmin) => {
+    setFiltro(x.status)
+    if (tipo && x.target_type !== tipo) setTipo(null)
+    if (prio && x.prioridad !== prio) setPrio(null)
+    setElegido(x.id)
+  }
+
+  /** Filtra la cola desde las pastillas del detalle (tipo, estado o prioridad). */
+  const filtrar = (cambio: {
+    estado?: EstadoReporte
+    tipo?: TipoReporte
+    prioridad?: Prioridad
+  }) => {
+    if (cambio.estado) setFiltro(cambio.estado)
+    if (cambio.tipo) setTipo(cambio.tipo)
+    if (cambio.prioridad) setPrio(cambio.prioridad)
+  }
 
   const actual = lista.find((r) => r.id === elegido) ?? lista[0] ?? null
   const siguiente = useMemo(() => siguienteCaso(todos), [todos])
@@ -153,6 +203,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
             type="button"
             className="adm-chip c-neu"
             aria-pressed={tipo === t}
+            title={`${cuentaTipo(t)} en esta lista`}
             onClick={() => {
               setTipo(t)
               setElegido(null)
@@ -161,6 +212,27 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
             {t ? etiquetaTipo(t) : 'Todo'}
           </button>
         ))}
+        <span
+          aria-hidden
+          style={{ width: 1, height: 18, background: 'hsl(var(--borde-fuerte))', margin: '0 4px' }}
+        />
+        <span role="group" aria-label="Prioridad" className="adm-fila" style={{ gap: 6 }}>
+          {PRIORIDADES.map(([p, etiqueta]) => (
+            <button
+              key={p}
+              type="button"
+              className={`adm-chip c-${prio === p ? 'pri' : TONO_PRIORIDAD[p]}`}
+              aria-pressed={prio === p}
+              data-testid={`filtro-prioridad-${p}`}
+              onClick={() => {
+                setPrio((x) => (x === p ? null : p))
+                setElegido(null)
+              }}
+            >
+              {etiqueta} {cuentaPrio(p)}
+            </button>
+          ))}
+        </span>
       </div>
 
       <div className="adm-g2 adm-g-mod">
@@ -171,7 +243,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
           {lista.length === 0 ? (
             <Vacio
               titulo="No hay reportes en esta lista"
-              texto="Cambia el estado o el tipo para ver otros casos."
+              texto="Cambia el estado, el tipo o la prioridad para ver otros casos."
             />
           ) : (
             <ul
@@ -223,7 +295,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
 
         {actual ? (
           <>
-            <Detalle r={actual} />
+            <Detalle r={actual} cola={todos} filtrar={filtrar} elegir={abrir} />
             <Acciones
               r={actual}
               nota={nota}
@@ -271,8 +343,24 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
   )
 }
 
-function Detalle({ r }: { r: ReporteAdmin }) {
+function Detalle({
+  r,
+  cola,
+  filtrar,
+  elegir,
+}: {
+  r: ReporteAdmin
+  cola: ReporteAdmin[]
+  filtrar: (c: { estado?: EstadoReporte; tipo?: TipoReporte; prioridad?: Prioridad }) => void
+  elegir: (x: ReporteAdmin) => void
+}) {
   const [abierto, setAbierto] = useState(true)
+  const { href } = useEnlaces()
+  // Otros casos abiertos del mismo tipo, para saltar entre ellos sin volver a la cola.
+  const relacionados = cola
+    .filter((x) => x.id !== r.id && x.target_type === r.target_type && estaAbierto(x))
+    .slice(0, 3)
+  const sla = estadoSla(r)
   return (
     <section
       className="adm-card adm-pad"
@@ -281,11 +369,37 @@ function Detalle({ r }: { r: ReporteAdmin }) {
       data-testid="detalle-caso"
     >
       <div className="adm-fila adm-envuelve" style={{ marginBottom: 10 }}>
-        <Chip tono="pri">{etiquetaTipo(r.target_type)}</Chip>
+        <button
+          type="button"
+          className="adm-chip c-pri adm-clic"
+          title="Filtrar la cola por este tipo"
+          aria-label={`Filtrar la cola por tipo ${etiquetaTipo(r.target_type)}`}
+          onClick={() => filtrar({ tipo: r.target_type })}
+        >
+          {etiquetaTipo(r.target_type)}
+        </button>
         <Chip tono="bad">{motivoDe(r)}</Chip>
-        <Chip tono={tonoEstado(r.status)}>{nombreEstado(r.status)}</Chip>
+        <button
+          type="button"
+          className={`adm-chip c-${tonoEstado(r.status)} adm-clic`}
+          title="Ver los casos en este estado"
+          aria-label={`Ver los casos en estado ${nombreEstado(r.status)}`}
+          onClick={() => filtrar({ estado: r.status })}
+        >
+          {nombreEstado(r.status)}
+        </button>
         {r.total_reportes > 1 && <Chip tono="ok">{r.total_reportes} reportes</Chip>}
-        {r.prioridad && <Chip tono={TONO_PRIORIDAD[r.prioridad]}>Prioridad {r.prioridad}</Chip>}
+        {r.prioridad && (
+          <button
+            type="button"
+            className={`adm-chip c-${TONO_PRIORIDAD[r.prioridad]} adm-clic`}
+            title="Filtrar la cola por esta prioridad"
+            aria-label={`Filtrar la cola por prioridad ${r.prioridad}`}
+            onClick={() => r.prioridad && filtrar({ prioridad: r.prioridad })}
+          >
+            Prioridad {r.prioridad}
+          </button>
+        )}
         <ChipSla r={r} />
       </div>
       <h2 className="adm-disp" style={{ fontSize: 30 }}>
@@ -299,14 +413,69 @@ function Detalle({ r }: { r: ReporteAdmin }) {
           {r.detail ? `\u201C${r.detail}\u201D` : 'Sin detalle'}
         </p>
       </div>
-      <div className="adm-fila">
-        <Avatar nombre={r.reportante || 'Anónimo'} />
+      <div className="adm-ficha-datos" style={{ marginBottom: 14 }} data-testid="ficha-caso">
         <div>
-          <p style={{ fontWeight: 700, fontSize: 14 }}>{r.reportante || 'Sin nombre'}</p>
-          <p className="adm-t3" style={{ fontSize: 12 }}>
-            Reportó {haceCuanto(r.created_at)} · {new Date(r.created_at).toLocaleString('es-EC')}
+          <p className="adm-lbl">Caso</p>
+          <p>{idCorto(r)}</p>
+        </div>
+        <div>
+          <p className="adm-lbl">Recibido</p>
+          <p>
+            {new Date(r.created_at).toLocaleString('es-EC', {
+              dateStyle: 'short',
+              timeStyle: 'short',
+            })}
           </p>
         </div>
+        <div>
+          <p className="adm-lbl">Plazo</p>
+          <p>
+            {sla
+              ? textoSla(sla)
+              : r.vence_en
+                ? new Date(r.vence_en).toLocaleString('es-EC', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  })
+                : 'Sin plazo'}
+          </p>
+        </div>
+        <div>
+          <p className="adm-lbl">Reportes</p>
+          <p>
+            {entero(r.total_reportes)} {r.total_reportes === 1 ? 'persona' : 'personas'}
+          </p>
+        </div>
+      </div>
+      <div className="adm-fila" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <Link
+          to={href('usuarios', { buscar: r.reportante || undefined })}
+          className="adm-fila adm-li-clic"
+          style={{ color: 'inherit', textDecoration: 'none', padding: '6px 0' }}
+          title="Buscar a quien reportó en Usuarios"
+          data-testid="enlace-reportante"
+        >
+          <Avatar nombre={r.reportante || 'Anónimo'} />
+          <span>
+            <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>
+              {r.reportante || 'Sin nombre'}
+            </span>
+            <span className="adm-t3" style={{ display: 'block', fontSize: 12 }}>
+              Reportó {haceCuanto(r.created_at)}
+            </span>
+          </span>
+        </Link>
+        {r.target_type === 'usuario' && (
+          <Link
+            to={href('usuarios', { usuario: r.target_id })}
+            className="adm-btn adm-b-sec sm"
+            style={{ textDecoration: 'none' }}
+            data-testid="enlace-usuario-reportado"
+          >
+            <Icono nombre="person" tam={16} />
+            Ver ficha del usuario
+          </Link>
+        )}
       </div>
       {r.acciones.length > 0 && (
         <div style={{ marginTop: 18 }}>
@@ -352,6 +521,29 @@ function Detalle({ r }: { r: ReporteAdmin }) {
               ))}
             </ol>
           )}
+        </div>
+      )}
+      {relacionados.length > 0 && (
+        <div style={{ marginTop: 18 }} data-testid="casos-relacionados">
+          <p className="adm-lbl" style={{ marginBottom: 6 }}>
+            Otros casos abiertos de {etiquetaTipo(r.target_type).toLowerCase()}
+          </p>
+          <ul className="adm-lista">
+            {relacionados.map((x) => (
+              <li key={x.id} className="adm-li-clic" {...clicTeclado(() => elegir(x))}>
+                <span className="adm-t3" style={{ fontWeight: 700, fontSize: 12 }}>
+                  {idCorto(x)}
+                </span>
+                <span className="adm-grow adm-ell" style={{ fontSize: 13.5, fontWeight: 600 }}>
+                  {x.resumen}
+                </span>
+                <span className="adm-t3" style={{ fontSize: 12 }}>
+                  {haceCuanto(x.created_at)}
+                </span>
+                <Flecha tam={14} />
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>

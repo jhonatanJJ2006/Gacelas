@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useEnlaces, useParamUrl } from './enlaces'
 import {
   Avatar,
   Boton,
@@ -7,8 +9,10 @@ import {
   Confirmar,
   ErrorCarga,
   Icono,
+  Flecha,
   MiniBarras,
   Vacio,
+  decimal1,
   entero,
   haceCuanto,
   useCarga,
@@ -16,7 +20,7 @@ import {
 import { motivoDe, estaAbierto } from './casos'
 import type { AccesoUsuario, FuenteAdmin, UsuarioAdmin } from './fuente'
 
-type Filtro = 'todos' | 'reportes' | 'suspendidos'
+type Filtro = 'todos' | 'activos' | 'reportes' | 'suspendidos' | 'equipo'
 
 const hace = (n: number) => {
   const d = new Date()
@@ -36,14 +40,24 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
   const cola = useCarga(() => f.reportes(), [f])
   const met = useCarga(() => f.metricas(), [f])
   const serie = useCarga(() => f.estadisticas(hace(13), hace(0)), [f])
-  const [q, setQ] = useState('')
+  const [params] = useSearchParams()
+  const [usuarioUrl, setUsuarioUrl] = useParamUrl('usuario')
+  const [q, setQ] = useState(params.get('buscar') ?? '')
   const [filtro, setFiltro] = useState<Filtro>('todos')
-  const [abierto, setAbierto] = useState<string | null>(null)
+  const [abierto, setAbiertoLocal] = useState<string | null>(usuarioUrl)
+  const setAbierto = (id: string | null) => {
+    setAbiertoLocal(id)
+    setUsuarioUrl(id)
+  }
+  // Si llega otro ?usuario= (por ejemplo desde Moderacion o Ajustes), se abre su ficha.
+  useEffect(() => {
+    if (usuarioUrl) setAbiertoLocal(usuarioUrl)
+  }, [usuarioUrl])
   const [confirmar, setConfirmar] = useState(false)
 
   // Reportes abiertos contra cada usuario (casos de tipo usuario por id del perfil).
   const reportesDe = useMemo(() => {
-    const m = new Map<string, { n: number; ultimo: string; motivo: string }>()
+    const m = new Map<string, Reportes>()
     for (const r of cola.datos ?? []) {
       if (r.target_type !== 'usuario' || !estaAbierto(r)) continue
       const e = m.get(r.target_id)
@@ -51,6 +65,7 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
         n: (e?.n ?? 0) + 1,
         ultimo: e?.ultimo ?? r.detail,
         motivo: e?.motivo ?? r.reason,
+        caso: e?.caso ?? r.id,
       })
     }
     return m
@@ -64,9 +79,16 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
         ? reportesDe.has(u.id)
         : filtro === 'suspendidos'
           ? !!u.suspended_at
-          : true
+          : filtro === 'activos'
+            ? !u.suspended_at
+            : filtro === 'equipo'
+              ? !!u.role
+              : true
     )
+  // En escritorio la ficha nunca nace vacia: sin eleccion se muestra la primera fila.
   const actual = lista.find((u) => u.id === abierto) ?? lista[0] ?? null
+  const equipo = todos.filter((u) => u.role)
+  const admins = equipo.filter((u) => u.role === 'admin').length
   const dias = serie.datos?.serie ?? []
   const suspendidos = todos.filter((u) => u.suspended_at).length
 
@@ -117,42 +139,39 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
       </Cabecera>
       <ErrorCarga mensaje={us.error} />
 
-      <div className="adm-tres" style={{ marginBottom: 16 }} data-testid="usuarios-kpis">
-        <div className="adm-kpi adm-fila" style={{ justifyContent: 'space-between' }}>
-          <div>
-            <p className="adm-t2" style={{ fontSize: 12 }}>
-              Usuarios totales
-            </p>
-            <p className="adm-num" style={{ fontSize: 28 }}>
-              {met.datos ? entero(met.datos.usuarios) : '-'}
-            </p>
-            <p className="adm-t3" style={{ fontSize: 12 }}>
-              {us.datos ? `${suspendidos} suspendidos` : ''}
-            </p>
-          </div>
-        </div>
-        <div className="adm-kpi adm-fila" style={{ justifyContent: 'space-between' }}>
-          <div>
-            <p className="adm-t2" style={{ fontSize: 12 }}>
-              Altas en 7 días
-            </p>
-            <p className="adm-num" style={{ fontSize: 28 }}>
-              {met.datos ? `+${entero(met.datos.usuarios_7d)}` : '-'}
-            </p>
-          </div>
-          <MiniBarras valores={dias.map((d) => d.nuevos)} tono="ok" />
-        </div>
-        <div className="adm-kpi adm-fila" style={{ justifyContent: 'space-between' }}>
-          <div>
-            <p className="adm-t2" style={{ fontSize: 12 }}>
-              Carreras en 7 días
-            </p>
-            <p className="adm-num" style={{ fontSize: 28 }}>
-              {met.datos ? entero(met.datos.carreras_7d) : '-'}
-            </p>
-          </div>
-          <MiniBarras valores={dias.map((d) => d.carreras)} tono="warn" />
-        </div>
+      <div className="adm-cuatro" style={{ marginBottom: 16 }} data-testid="usuarios-kpis">
+        <KpiFiltro
+          activo={filtro === 'todos'}
+          onClick={() => setFiltro('todos')}
+          titulo="Usuarios totales"
+          valor={met.datos ? entero(met.datos.usuarios) : us.datos ? entero(todos.length) : '-'}
+          nota={met.datos ? `+${entero(met.datos.usuarios_7d)} en 7 días` : ''}
+          extra={<MiniBarras valores={dias.map((d) => d.nuevos)} tono="ok" />}
+        />
+        <KpiFiltro
+          activo={filtro === 'activos'}
+          onClick={() => setFiltro('activos')}
+          titulo="Activos"
+          valor={us.datos ? entero(todos.length - suspendidos) : '-'}
+          nota={met.datos ? `${entero(met.datos.carreras_7d)} carreras en 7 días` : ''}
+          extra={<MiniBarras valores={dias.map((d) => d.carreras)} tono="warn" />}
+        />
+        <KpiFiltro
+          activo={filtro === 'suspendidos'}
+          onClick={() => setFiltro('suspendidos')}
+          titulo="Suspendidos"
+          valor={us.datos ? entero(suspendidos) : '-'}
+          nota={`${entero(reportesDe.size)} con reportes abiertos`}
+          tono={suspendidos > 0 ? 'bad' : undefined}
+        />
+        <KpiFiltro
+          activo={filtro === 'equipo'}
+          onClick={() => setFiltro('equipo')}
+          titulo="Administradores y moderadores"
+          valor={us.datos ? entero(equipo.length) : '-'}
+          nota={`${entero(admins)} admin · ${entero(equipo.length - admins)} moderación`}
+          tono="info"
+        />
       </div>
 
       <div className="adm-g2 adm-g-usr">
@@ -179,6 +198,14 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
                       key={u.id}
                       aria-selected={actual?.id === u.id}
                       onClick={() => setAbierto(u.id)}
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          setAbierto(u.id)
+                        }
+                      }}
+                      data-testid={`fila-usuario-${u.id}`}
                     >
                       <td>
                         <div className="adm-fila">
@@ -278,15 +305,16 @@ function Ficha({
 }: {
   u: UsuarioAdmin
   acceso: AccesoUsuario | null
-  rep: { n: number; ultimo: string; motivo: string } | null
+  rep: Reportes | null
   f: FuenteAdmin
   recargar: () => void
   onSuspender: () => void
 }) {
   const nombre = u.full_name ?? u.username
+  const { href } = useEnlaces()
   return (
     <aside
-      className="adm-card adm-hero adm-cut"
+      className="adm-card adm-hero adm-cut adm-pegado"
       style={{ alignSelf: 'start', overflow: 'hidden' }}
       aria-label="Ficha del usuario"
       data-testid="ficha-usuario"
@@ -336,12 +364,42 @@ function Ficha({
             </p>
           </div>
         )}
-        <p className="adm-t3" style={{ fontSize: 12 }}>
-          Alta: {new Date(u.created_at).toLocaleDateString('es-EC')}
-        </p>
+        <div className="adm-ficha-datos">
+          <div>
+            <p className="adm-lbl">Alta</p>
+            <p>{new Date(u.created_at).toLocaleDateString('es-EC')}</p>
+          </div>
+          <div>
+            <p className="adm-lbl">Km por carrera</p>
+            <p>{u.carreras > 0 ? decimal1(u.km / u.carreras) : '-'}</p>
+          </div>
+          <div>
+            <p className="adm-lbl">Plataforma</p>
+            <p>
+              {acceso?.plataforma
+                ? `${PLATAFORMAS[acceso.plataforma] ?? acceso.plataforma} ${acceso.version_name ?? ''}`.trim()
+                : 'Sin registro'}
+            </p>
+          </div>
+          <div>
+            <p className="adm-lbl">Estado</p>
+            <p>{u.suspended_at ? 'Suspendida' : 'Activa'}</p>
+          </div>
+        </div>
         <p className="adm-t3" style={{ fontSize: 12 }} data-testid="ficha-ultimo-acceso">
           {textoAcceso(acceso)}
         </p>
+        {rep && (
+          <Link
+            to={href('moderacion', { caso: rep.caso })}
+            className="adm-link"
+            data-testid="ficha-ver-caso"
+          >
+            Ver {rep.n === 1 ? 'el reporte abierto' : `los ${rep.n} reportes abiertos`} en
+            Moderación
+            <Flecha tam={14} />
+          </Link>
+        )}
         <Boton tipo={u.suspended_at ? 'pri' : 'bad'} completo onClick={onSuspender}>
           {u.suspended_at ? 'Reactivar cuenta' : 'Suspender cuenta'}
         </Boton>
@@ -364,6 +422,61 @@ function Ficha({
         </label>
       </div>
     </aside>
+  )
+}
+
+interface Reportes {
+  n: number
+  ultimo: string
+  motivo: string
+  caso: string
+}
+
+/** Cifra de la franja superior que filtra la tabla al pulsarla. */
+function KpiFiltro({
+  titulo,
+  valor,
+  nota,
+  extra,
+  activo,
+  onClick,
+  tono,
+}: {
+  titulo: string
+  valor: string
+  nota?: string
+  extra?: ReactNode
+  activo: boolean
+  onClick: () => void
+  tono?: 'bad' | 'info'
+}) {
+  return (
+    <button
+      type="button"
+      className="adm-kpi adm-clic adm-fila"
+      style={{ justifyContent: 'space-between', alignItems: 'flex-end', gap: 8 }}
+      aria-pressed={activo}
+      title={`Mostrar: ${titulo.toLowerCase()}`}
+      onClick={onClick}
+    >
+      <span style={{ minWidth: 0 }}>
+        <span className="adm-t2" style={{ fontSize: 12, display: 'block' }}>
+          {titulo}
+        </span>
+        <span
+          className={`adm-num${tono ? ` c-${tono}` : ''}`}
+          style={{ fontSize: 28, display: 'block', color: tono ? 'hsl(var(--tt))' : undefined }}
+        >
+          {valor}
+        </span>
+        {nota && (
+          <span className="adm-t3" style={{ fontSize: 12, display: 'block' }}>
+            {nota}
+          </span>
+        )}
+      </span>
+      {extra}
+    </button>
   )
 }
 
