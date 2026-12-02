@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Contador } from '../../../shared/ui/Animaciones'
 import { MapaEscenario, type CapaMapa } from './MapaEscenario'
 import { useEnlaces } from './enlaces'
 import { siguienteCaso, motivoDe, idCorto } from './casos'
@@ -96,7 +97,13 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
     for (const r of pendientes) c.set(r.target_type, (c.get(r.target_type) ?? 0) + 1)
     return [...c.entries()].sort((a, b) => b[1] - a[1])
   }, [pendientes])
+  const rachas = useCarga(() => f.rachas(), [f])
   const d = m.datos
+  const mejorRacha = Math.max(
+    0,
+    ...(rachas.datos?.vigentes ?? []).map((r) => r.actual),
+    ...(rachas.datos?.en_riesgo ?? []).map((r) => r.actual)
+  )
   const ultimo = ecu.datos?.[0]
   const maxEcu = Math.max(1, ...(ecu.datos ?? []).map((e) => e.agrupaciones))
   const carga = registro.datos?.[0]
@@ -117,7 +124,7 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
   }
 
   return (
-    <>
+    <div className="adm-pulso">
       <header className="adm-cab">
         <div>
           <p className="adm-kicker">{hoy} · Loja</p>
@@ -127,6 +134,23 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
         </div>
       </header>
       <ErrorCarga mensaje={m.error} />
+      <section className="adm-anillos" aria-label="Pulso de la semana">
+        <Anillo
+          etiqueta="Km 7 días"
+          fraccion={d ? Math.min(1, d.km_7d / 10000) : 0}
+          texto={d ? <Contador valor={Math.round(d.km_7d)} formato={entero} /> : '–'}
+        />
+        <Anillo
+          etiqueta="Carreras"
+          fraccion={d ? Math.min(1, d.carreras_7d / 2000) : 0}
+          texto={d ? <Contador valor={d.carreras_7d} formato={entero} /> : '–'}
+        />
+        <Anillo
+          etiqueta="Mejor racha"
+          fraccion={rachas.datos ? Math.min(1, mejorRacha / 30) : 0}
+          texto={rachas.datos ? <Contador valor={mejorRacha} formato={entero} /> : '–'}
+        />
+      </section>
 
       <div className="adm-g2 adm-g-espejo">
         <section
@@ -579,7 +603,37 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
           Datos de ejemplo (solo desarrollo)
         </p>
       )}
-    </>
+    </div>
+  )
+}
+
+function Anillo({
+  etiqueta,
+  texto,
+  fraccion,
+}: {
+  etiqueta: string
+  texto: ReactNode
+  fraccion: number
+}) {
+  const r = 30
+  const c = 2 * Math.PI * r
+  return (
+    <div className="adm-anillo">
+      <svg viewBox="0 0 72 72" aria-hidden="true">
+        <circle className="adm-anillo-fondo" cx="36" cy="36" r={r} />
+        <circle
+          className="adm-anillo-trazo"
+          cx="36"
+          cy="36"
+          r={r}
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - fraccion)}
+        />
+      </svg>
+      <div className="adm-num">{texto}</div>
+      <p className="adm-lbl">{etiqueta}</p>
+    </div>
   )
 }
 
