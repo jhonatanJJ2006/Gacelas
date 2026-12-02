@@ -60,22 +60,53 @@ function LoginAdmin() {
   }
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col bg-c2-bg">
-      <FondoMapaC4 login />
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-md flex-col">
-        <header className="flex items-center gap-3 px-5 pt-4">
+    <div className="relative min-h-[100dvh] w-full bg-c2-bg lg:grid lg:grid-cols-2">
+      <div className="lg:hidden">
+        <FondoMapaC4 login />
+      </div>
+      <aside className="relative hidden min-h-[100dvh] lg:block">
+        <img
+          src="/images/mapa-login-c4.webp"
+          alt="Mapa de Loja con la ruta del Parque Jipiro"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/35" />
+        <div className="relative z-10 flex h-full min-h-[100dvh] flex-col justify-between p-10">
+          <MarcaC4 />
+          <div className="max-w-sm">
+            <ChipC4 texto="Administración" />
+            <p className="mt-4 font-display text-[40px] leading-none tracking-[0.015em] text-white">
+              La ciudad, en el mapa.
+            </p>
+            <div className="mt-4">
+              <IndicadorZonaC4 />
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-md flex-col lg:mx-0 lg:max-w-none lg:justify-center lg:bg-c2-bg lg:px-16">
+        <header className="flex items-center gap-3 px-5 pt-4 lg:hidden">
           <AtrasC4 onClick={() => navigate('/')} />
           <MarcaC4 />
           <span className="flex-1" />
           <ChipC4 texto="Administración" />
         </header>
-        <div className="flex min-h-0 flex-1 items-end px-5 pb-3">
+        <div className="flex min-h-0 flex-1 items-end px-5 pb-3 lg:hidden">
           <span className="short:hidden">
             <IndicadorZonaC4 />
           </span>
         </div>
-        <div className="px-5 pt-2 pb-6">
-          <TarjetaC4 alpha={0.96}>
+        <div className="px-5 pt-2 pb-6 lg:px-0 lg:pt-0 lg:pb-0">
+          <div className="mb-6 hidden lg:block">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="text-[13px] font-medium text-c2-violeta"
+            >
+              Volver a la app
+            </button>
+          </div>
+          <TarjetaC4 alpha={0.96} className="lg:max-w-[440px]">
             <h1 className="font-display text-[24px] leading-[30px] tracking-[0.015em] text-text-primary">
               Panel de administración
             </h1>
