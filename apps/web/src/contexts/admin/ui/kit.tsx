@@ -86,6 +86,15 @@ export function Avatar({
   )
 }
 
+/** Flecha sutil que indica que la tarjeta lleva a otra vista. */
+export function Flecha({ tam = 16 }: { tam?: number }) {
+  return (
+    <span className="adm-flecha" aria-hidden>
+      <Icono nombre="arrow_forward" tam={tam} />
+    </span>
+  )
+}
+
 export function Icono({ nombre, tam = 20 }: { nombre: string; tam?: number }) {
   return (
     <span className="material-symbols-outlined" style={{ fontSize: tam }} aria-hidden>
@@ -191,7 +200,14 @@ export interface PuntoBarra {
   valor: number
 }
 
-/** Barras verticales por dia. Resalta la ultima barra con el tono dado. */
+/** Cifra corta para lecturas: entera si no tiene decimales, si no con un decimal. */
+const cifra = (n: number) => (Number.isInteger(n) ? entero(n) : decimal1(n))
+
+/**
+ * Barras verticales por dia. Resalta la ultima barra (o el maximo) con el tono dado y, al pasar
+ * el cursor o tocar una barra, muestra su fecha y su valor exacto; sin seleccion muestra el pico
+ * y el promedio. Con `llenar` ocupa el alto libre de una tarjeta en columna.
+ */
 export function BarrasDia({
   datos,
   tono = 'pri',
@@ -199,6 +215,7 @@ export function BarrasDia({
   unidad = '',
   testId,
   resaltarMax = false,
+  llenar = false,
 }: {
   datos: PuntoBarra[]
   tono?: Tono
@@ -206,23 +223,58 @@ export function BarrasDia({
   unidad?: string
   testId?: string
   resaltarMax?: boolean
+  llenar?: boolean
 }) {
+  const [sel, setSel] = useState<number | null>(null)
   const max = Math.max(1, ...datos.map((d) => d.valor))
   const marca = resaltarMax ? datos.findIndex((d) => d.valor === max) : datos.length - 1
+  const pico = datos.reduce((m, d, i) => (d.valor > datos[m].valor ? i : m), 0)
+  const promedio = datos.length ? datos.reduce((a, d) => a + d.valor, 0) / datos.length : 0
   const cada = Math.max(1, Math.ceil(datos.length / 6))
+  const elegido = sel != null ? datos[sel] : null
   return (
-    <figure data-testid={testId} className={`c-${tono}`} style={{ width: '100%' }}>
+    <figure
+      data-testid={testId}
+      className={`c-${tono}`}
+      style={{
+        width: '100%',
+        ...(llenar ? { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 } : {}),
+      }}
+    >
+      {datos.length > 0 && (
+        <div className="adm-lectura" aria-live="polite" data-testid="lectura-barras">
+          {elegido ? (
+            <span>
+              <b>{elegido.etiqueta}</b> · {cifra(elegido.valor)}
+              {unidad}
+            </span>
+          ) : (
+            <span>
+              Pico <b>{datos[pico].etiqueta}</b> · {cifra(datos[pico].valor)}
+              {unidad}
+            </span>
+          )}
+          <span>
+            Promedio <b>{cifra(Math.round(promedio * 10) / 10)}</b>
+            {unidad}
+          </span>
+        </div>
+      )}
       <div
-        className="adm-bars"
-        style={{ height: alto }}
+        className="adm-bars adm-bars-int"
+        style={llenar ? { flex: 1, minHeight: alto } : { height: alto }}
         role="img"
         aria-label={datos.map((d) => `${d.etiqueta}: ${d.valor}${unidad}`).join(', ')}
+        onMouseLeave={() => setSel(null)}
       >
         {datos.map((d, i) => (
           <i
             key={`${d.etiqueta}-${i}`}
-            className={i === marca ? 'on' : ''}
+            className={[i === marca ? 'on' : '', i === sel ? 'sel' : ''].join(' ').trim()}
             title={`${d.etiqueta}: ${d.valor}${unidad}`}
+            data-testid="barra-dia"
+            onMouseEnter={() => setSel(i)}
+            onClick={() => setSel((s) => (s === i ? null : i))}
             style={{ height: `${Math.max(d.valor > 0 ? 4 : 0, (d.valor / max) * 100)}%` }}
           />
         ))}
@@ -272,7 +324,11 @@ export function Interruptor({
       role="switch"
       aria-checked={activo}
       aria-label={etiqueta}
-      onClick={onCambio}
+      onClick={(e) => {
+        // La fila entera del ajuste tambien cambia el valor: se evita el doble cambio.
+        e.stopPropagation()
+        onCambio()
+      }}
       className="adm-sw"
     >
       <span />

@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { useEnlaces } from './enlaces'
 import { VERSIONES_LEGALES } from '../../legal/api'
-import { Avatar, Boton, Cabecera, Chip, Confirmar, Interruptor, useCarga } from './kit'
+import { Avatar, Boton, Cabecera, Chip, Confirmar, Flecha, Interruptor, useCarga } from './kit'
+import { clicTeclado } from './teclado'
 import {
   CLAVE_SLA,
   PRIORIDADES,
@@ -11,6 +14,12 @@ import {
   type RespuestaRapida,
   type SlaHoras,
 } from './fuente'
+
+/** Que hace cada interruptor conocido (los demas solo muestran su nombre). */
+const AYUDA_AJUSTE: Record<string, string> = {
+  mantenimiento: 'Muestra un aviso de mantenimiento y pausa el uso de la app.',
+  registro_abierto: 'Permite que personas nuevas creen su cuenta.',
+}
 
 const etiquetaAjuste = (k: string) => {
   const t = k.replace(/_/g, ' ')
@@ -50,6 +59,7 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
   const min = (aj.datos ?? []).find((a) => a.key === 'version_minima_android')?.value as
     string | undefined
   const equipo = (us.datos ?? []).filter((u) => u.role)
+  const { href } = useEnlaces()
   return (
     <>
       <Cabecera kicker="Administración">Ajustes</Cabecera>
@@ -58,17 +68,37 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
         style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}
       >
         <Seccion titulo="Ajustes de la app">
-          <ul style={{ display: 'grid', gap: 14, listStyle: 'none' }}>
+          <ul style={{ display: 'grid', gap: 6, listStyle: 'none' }}>
             {(aj.datos ?? [])
               .filter((a) => typeof a.value === 'boolean')
               .map((a) => (
-                <li key={a.key} className="adm-fila" style={{ justifyContent: 'space-between' }}>
-                  <span style={{ fontWeight: 600 }}>{etiquetaAjuste(a.key)}</span>
-                  <Interruptor
-                    activo={a.value === true}
-                    etiqueta={a.key}
-                    onCambio={() => void f.guardarAjuste(a.key, !a.value).then(aj.recargar)}
-                  />
+                <li
+                  key={a.key}
+                  className="adm-fila adm-li-clic"
+                  style={{ justifyContent: 'space-between', padding: '8px 0' }}
+                  data-testid={`fila-ajuste-${a.key}`}
+                  onClick={() => void f.guardarAjuste(a.key, !a.value).then(aj.recargar)}
+                >
+                  <span className="adm-grow">
+                    <span style={{ fontWeight: 600, display: 'block' }}>
+                      {etiquetaAjuste(a.key)}
+                    </span>
+                    {AYUDA_AJUSTE[a.key] && (
+                      <span className="adm-t3" style={{ fontSize: 12, display: 'block' }}>
+                        {AYUDA_AJUSTE[a.key]}
+                      </span>
+                    )}
+                  </span>
+                  <span className="adm-fila" style={{ gap: 8 }}>
+                    <span className="adm-t3" style={{ fontSize: 12 }}>
+                      {a.value === true ? 'Activado' : 'Desactivado'}
+                    </span>
+                    <Interruptor
+                      activo={a.value === true}
+                      etiqueta={a.key}
+                      onCambio={() => void f.guardarAjuste(a.key, !a.value).then(aj.recargar)}
+                    />
+                  </span>
                 </li>
               ))}
           </ul>
@@ -149,23 +179,42 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
           {equipo.length === 0 ? (
             <p className="adm-t2">Sin integrantes con rol todavía.</p>
           ) : (
-            <ul style={{ display: 'grid', gap: 10, listStyle: 'none' }}>
+            <ul
+              style={{
+                display: 'grid',
+                gap: 8,
+                listStyle: 'none',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+              }}
+              data-testid="equipo"
+            >
               {equipo.map((u) => (
-                <li key={u.id} className="adm-fila">
-                  <Avatar nombre={u.full_name ?? u.username} />
-                  <div className="adm-grow">
-                    <p style={{ fontWeight: 700 }}>{u.full_name ?? u.username}</p>
-                    <p className="adm-t3" style={{ fontSize: 12 }}>
-                      @{u.username}
-                    </p>
-                  </div>
-                  <Chip tono="info">{u.role === 'admin' ? 'Administrador' : 'Moderador'}</Chip>
+                <li key={u.id}>
+                  <Link
+                    to={href('usuarios', { usuario: u.id })}
+                    className="adm-card-el adm-clic adm-fila"
+                    style={{ padding: '10px 12px' }}
+                    data-testid={`miembro-${u.id}`}
+                  >
+                    <Avatar nombre={u.full_name ?? u.username} />
+                    <span className="adm-grow">
+                      <span style={{ fontWeight: 700, display: 'block' }}>
+                        {u.full_name ?? u.username}
+                      </span>
+                      <span className="adm-t3" style={{ fontSize: 12, display: 'block' }}>
+                        @{u.username}
+                      </span>
+                    </span>
+                    <Chip tono="info">{u.role === 'admin' ? 'Administrador' : 'Moderador'}</Chip>
+                    <Flecha tam={14} />
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
           <p className="adm-t3" style={{ fontSize: 12, marginTop: 10 }}>
-            Asigna roles desde Usuarios, abriendo la ficha de cada persona.
+            Asigna roles desde Usuarios, abriendo la ficha de cada persona (pulsa un integrante para
+            ir a su ficha).
           </p>
         </Seccion>
       </div>
@@ -272,7 +321,7 @@ function Respuestas({ f }: { f: FuenteAdmin }) {
         style={{
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1fr)',
-          gap: 10,
+          gap: 2,
           listStyle: 'none',
         }}
         data-testid="respuestas-rapidas"
@@ -280,8 +329,11 @@ function Respuestas({ f }: { f: FuenteAdmin }) {
         {(lista.datos ?? []).map((q) => (
           <li
             key={q.id ?? q.titulo}
-            className="adm-fila"
-            style={{ justifyContent: 'space-between' }}
+            className="adm-fila adm-li-clic"
+            style={{ justifyContent: 'space-between', padding: '6px 0' }}
+            aria-current={edicion?.id === q.id && q.id != null}
+            title="Editar la respuesta"
+            {...clicTeclado(() => setEdicion(q))}
           >
             <span className="adm-grow">
               <b>{q.titulo}</b>
@@ -289,7 +341,12 @@ function Respuestas({ f }: { f: FuenteAdmin }) {
                 {q.texto}
               </span>
             </span>
-            <span className="adm-fila" style={{ gap: 6, flexShrink: 0 }}>
+            <span
+              className="adm-fila"
+              style={{ gap: 6, flexShrink: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
               <Boton chico tipo="gho" onClick={() => setEdicion(q)}>
                 Editar
               </Boton>
