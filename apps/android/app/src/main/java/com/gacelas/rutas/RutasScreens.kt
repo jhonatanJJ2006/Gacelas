@@ -1,5 +1,6 @@
 package com.gacelas.rutas
 
+import com.gacelas.shared.decimalEs
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.automirrored.filled.List
@@ -370,7 +371,7 @@ private fun TarjetaOpcionRuta(r: RutaNavegable, etiqueta: String?, activa: Boole
         Text((etiqueta ?: "Ruta").uppercase(), style = GType.labelMd, color = if (activa) GColors.Primary500 else if (etiqueta != null) GColors.Secondary500 else GColors.C2Muted, maxLines = 1)
         Text(r.nombre, style = GType.labelLg, color = GColors.TextPrimary, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("${"%.1f".format(r.distanciaKm).replace('.', ',')} km", style = GType.bodySm, color = GColors.TextSecondary)
+            Text("${decimalEs(r.distanciaKm)} km", style = GType.bodySm, color = GColors.TextSecondary)
             Text("${r.minutos} min", style = GType.bodySm, color = GColors.TextSecondary)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Filled.TrendingUp, null, tint = GColors.TextSecondary, modifier = Modifier.size(14.dp))

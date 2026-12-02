@@ -1,5 +1,6 @@
 package com.gacelas.comunidad.presentation.ui
 
+import com.gacelas.shared.decimalEs
 import com.gacelas.ui.movimiento.entradaLista
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -145,7 +146,7 @@ fun DetalleClubContenido(
                 ranking.forEachIndexed { i, f ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("${i + 1}. ${f.nombre}${if (f.propio) " (tú)" else ""}", style = GType.bodyMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-                        Text("${"%.1f".format(f.km)} km", style = GType.labelLg, color = GColors.TextPrimary)
+                        Text("${decimalEs(f.km)} km", style = GType.labelLg, color = GColors.TextPrimary)
                     }
                 }
             }

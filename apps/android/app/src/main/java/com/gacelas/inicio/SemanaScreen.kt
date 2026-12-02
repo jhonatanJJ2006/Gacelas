@@ -1,6 +1,7 @@
 package com.gacelas.inicio
 
 import androidx.compose.foundation.background
+import com.gacelas.shared.decimalEs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +51,6 @@ import com.gacelas.ui.components.Tarjeta
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
 
-private fun dec1(x: Double) = "%.1f".format(java.util.Locale.US, x).replace('.', ',')
 
 private val DIAS = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
 
@@ -93,7 +93,7 @@ fun SemanaScreen(onAtras: () -> Unit, onCorrer: () -> Unit, onCarrera: (String) 
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CeldaTablero("Distancia", dec1(Unidades.distancia(km, m)), Modifier.weight(1f), unidad = Unidades.etiquetaDistancia(m), color = GColors.C2Violeta, tamano = 22)
+                            CeldaTablero("Distancia", decimalEs(Unidades.distancia(km, m)), Modifier.weight(1f), unidad = Unidades.etiquetaDistancia(m), color = GColors.C2Violeta, tamano = 22)
                             CeldaTablero("Carreras", "$n", Modifier.weight(1f), tamano = 22)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,7 +123,7 @@ private fun FilaDia(d: DiaSemana, m: Boolean, onCorrer: () -> Unit, onCarrera: (
                 if (d.carreras.size > 1) Text("${d.carreras.size} carreras", style = GType.labelMd, color = GColors.C2Muted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CeldaTablero("Distancia", dec1(Unidades.distancia(d.km, m)), Modifier.weight(1f), unidad = Unidades.etiquetaDistancia(m), color = GColors.C2Violeta, tamano = 18)
+                CeldaTablero("Distancia", decimalEs(Unidades.distancia(d.km, m)), Modifier.weight(1f), unidad = Unidades.etiquetaDistancia(m), color = GColors.C2Violeta, tamano = 18)
                 CeldaTablero("Tiempo", formatearHms(d.segundos), Modifier.weight(1f), tamano = 16)
                 CeldaTablero("Ritmo", formatearRitmo(d.ritmoSegKm?.let { Unidades.ritmo(it, m) }), Modifier.weight(1f), tamano = 16)
                 CeldaTablero("Subida", "+${d.desnivelM}", Modifier.weight(1f), unidad = "m", color = GColors.C2Cielo, tamano = 16)

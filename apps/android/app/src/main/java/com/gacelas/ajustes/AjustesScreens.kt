@@ -1,5 +1,6 @@
 package com.gacelas.ajustes
 
+import com.gacelas.shared.decimalEs
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.MonitorHeart
@@ -313,7 +314,7 @@ fun ExtraNotificaciones() {
         Text("Progreso de reto mensual", style = GType.titleMd, color = GColors.TextPrimary)
         Text(reto.titulo, style = GType.bodySm, color = GColors.TextSecondary)
         Row {
-            Text("${"%.1f".format(reto.km)} de ${reto.metaKm.roundToInt()} km acumulados", style = GType.labelMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
+            Text("${decimalEs(reto.km)} de ${reto.metaKm.roundToInt()} km acumulados", style = GType.labelMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
             Text("${(pct * 100).roundToInt()}%", style = GType.labelMd, color = GColors.Primary500)
         }
         androidx.compose.material3.LinearProgressIndicator(progress = { pct.toFloat() }, modifier = Modifier.fillMaxWidth(), color = GColors.Primary, trackColor = GColors.SurfaceHigh)

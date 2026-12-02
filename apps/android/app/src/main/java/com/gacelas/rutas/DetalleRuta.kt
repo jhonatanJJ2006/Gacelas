@@ -1,5 +1,6 @@
 package com.gacelas.rutas
 
+import com.gacelas.shared.decimalEs
 import com.gacelas.ui.movimiento.entradaEscalonada
 import androidx.compose.material.icons.filled.Share
 import com.gacelas.rutas.domain.modelo.RutasLoja
@@ -88,7 +89,7 @@ fun ultimaUbicacion(context: Context): Pair<Double, Double>? {
 
 @Composable
 fun Estrellas(valor: Double, tamano: Int = 18) {
-    Row(Modifier.semantics { contentDescription = "%.1f de 5 estrellas".format(valor) }) {
+    Row(Modifier.semantics { contentDescription = "${decimalEs(valor)} de 5 estrellas" }) {
         (1..5).forEach { i -> Icon(if (valor >= i - 0.25) Icons.Filled.Star else Icons.Filled.StarBorder, null, tint = GColors.Primary400, modifier = Modifier.size(tamano.dp)) }
     }
 }
@@ -255,7 +256,7 @@ fun DetalleRutaScreen(id: String, onAtras: () -> Unit, onCorrer: () -> Unit) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Reseñas", style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-                    ruta.valoracion?.let { Estrellas(it); Text(" %.1f · %d".format(it, ruta.resenas), style = GType.labelMd, color = GColors.TextPrimary) }
+                    ruta.valoracion?.let { Estrellas(it); Text(" ${decimalEs(it)} · ${ruta.resenas}", style = GType.labelMd, color = GColors.TextPrimary) }
                 }
                 if (perfil != null) {
                     Tarjeta {
@@ -316,7 +317,7 @@ fun PerfilElevacion(alturas: List<Int>, distanciaKm: Double) {
     Tarjeta(padding = 12.dp) {
         Row {
             Text("Perfil de elevación", style = GType.labelLg, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-            Text("$min–$max m · ${"%.1f".format(distanciaKm)} km", style = GType.bodySm, color = GColors.TextSecondary)
+            Text("$min–$max m · ${decimalEs(distanciaKm)} km", style = GType.bodySm, color = GColors.TextSecondary)
         }
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(110.dp).semantics { contentDescription = "Elevación entre $min y $max metros" }) {
             val pts = alturas.mapIndexed { i, h -> androidx.compose.ui.geometry.Offset(i * size.width / (alturas.size - 1), size.height - 4f - (h - min) / rango * (size.height - 12f)) }

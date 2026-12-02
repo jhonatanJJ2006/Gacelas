@@ -1,5 +1,6 @@
 package com.gacelas.perfil
 
+import com.gacelas.shared.decimalEs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,7 +65,7 @@ fun GraficoElevacion(puntos: List<PuntoGps>, modifier: Modifier = Modifier) {
     Tarjeta(modifier.fillMaxWidth().testTag("grafico-elevacion")) {
         Row {
             Text("Elevación", style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-            Text("${min.toInt()}–${max.toInt()} m · ${"%.1f".format(total)} km", style = GType.bodySm, color = GColors.TextSecondary)
+            Text("${min.toInt()}–${max.toInt()} m · ${decimalEs(total)} km", style = GType.bodySm, color = GColors.TextSecondary)
         }
         Canvas(
             Modifier.fillMaxWidth().height(110.dp).semantics { contentDescription = "Elevación entre ${min.toInt()} y ${max.toInt()} metros" },
