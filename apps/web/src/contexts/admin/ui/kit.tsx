@@ -42,8 +42,8 @@ export function haceCuanto(iso: string | number, ahora = Date.now()): string {
 }
 
 export const entero = (n: number) => n.toLocaleString('es-EC')
-export const decimal1 = (n: number) =>
-  n.toLocaleString('es-EC', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+/** Un decimal con punto, igual que la app del corredor (toFixed). */
+export const decimal1 = (n: number) => n.toFixed(1)
 
 export function Chip({
   tono = 'neu',

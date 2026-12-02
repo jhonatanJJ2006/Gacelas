@@ -286,20 +286,16 @@ function Ficha({
   const nombre = u.full_name ?? u.username
   return (
     <aside
-      className="adm-card"
+      className="adm-card adm-hero adm-cut"
       style={{ alignSelf: 'start', overflow: 'hidden' }}
       aria-label="Ficha del usuario"
       data-testid="ficha-usuario"
     >
-      <div
-        style={{
-          background: 'hsl(var(--realce-primario))',
-          padding: '22px 18px',
-          textAlign: 'center',
-        }}
-      >
-        <Avatar nombre={nombre} tam={64} tono="warn" />
-        <h2 style={{ fontSize: 20, fontWeight: 800, marginTop: 8 }}>{nombre}</h2>
+      <div style={{ padding: '22px 18px 6px', textAlign: 'center' }}>
+        <Avatar nombre={nombre} tam={64} tono="pri" />
+        <h2 className="adm-disp" style={{ fontSize: 26, marginTop: 10 }}>
+          {nombre}
+        </h2>
         <p className="adm-t2" style={{ fontSize: 13 }}>
           @{u.username}
         </p>

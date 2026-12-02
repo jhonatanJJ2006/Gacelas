@@ -166,7 +166,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
       <div className="adm-g2 adm-g-mod">
         <section className="adm-card adm-pad" aria-label="Cola" style={{ alignSelf: 'start' }}>
           <h2 className="adm-h2" style={{ marginBottom: 12 }}>
-            Cola
+            Cola · {lista.length}
           </h2>
           {lista.length === 0 ? (
             <Vacio
@@ -288,7 +288,7 @@ function Detalle({ r }: { r: ReporteAdmin }) {
         {r.prioridad && <Chip tono={TONO_PRIORIDAD[r.prioridad]}>Prioridad {r.prioridad}</Chip>}
         <ChipSla r={r} />
       </div>
-      <h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>
+      <h2 className="adm-disp" style={{ fontSize: 30 }}>
         {r.resumen}
       </h2>
       <div className="adm-cita" style={{ margin: '16px 0' }}>
@@ -386,11 +386,16 @@ function Acciones({
   const abierto = estaAbierto(r)
   return (
     <aside
-      className="adm-card adm-pad"
+      className="adm-card adm-pad adm-hero adm-cut"
       aria-label="Acciones"
       style={{ alignSelf: 'start', display: 'flex', flexDirection: 'column', gap: 10 }}
     >
-      <h2 className="adm-h2">Acciones</h2>
+      <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
+        <h2 className="adm-h2">Decidir</h2>
+        <span className="adm-t2" style={{ fontSize: 11.5 }}>
+          Se avisa a quien reportó
+        </span>
+      </div>
       {abierto && r.prioridad && (
         <div className="adm-fila adm-envuelve" role="group" aria-label="Prioridad del caso">
           <span className="adm-lbl">Prioridad</span>

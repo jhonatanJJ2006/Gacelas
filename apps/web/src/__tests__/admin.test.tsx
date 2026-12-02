@@ -1,7 +1,8 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { prepararApp, renderRuta } from '../test/utils'
 import { fuenteDemo } from '../contexts/admin/ui/fuente'
+import { decimal1 } from '../contexts/admin/ui/kit'
 
 describe('panel de administración', () => {
   beforeEach(() => prepararApp())
@@ -63,6 +64,25 @@ describe('panel de administración', () => {
     await waitFor(() => expect(atender).toBeEnabled())
     fireEvent.click(atender)
     expect(await screen.findByTestId('detalle-caso')).toBeInTheDocument()
+  })
+
+  it('el resumen Espejo muestra el banner de casos, la cola y los kilometros por dia', async () => {
+    renderRuta('/admin?demo')
+    const banner = await screen.findByRole('region', { name: 'Casos por revisar' })
+    await waitFor(() => expect(banner).toHaveTextContent(/Tienes \d+ casos?/))
+    expect(banner).toHaveTextContent('por revisar hoy')
+    expect(within(banner).getByTestId('kpis')).toHaveTextContent('Carreras 7 días')
+    const casos = await screen.findAllByTestId('caso-resumen')
+    expect(casos.length).toBeGreaterThan(0)
+    expect(casos.length).toBeLessThanOrEqual(5)
+    const km = screen.getByRole('region', { name: 'Kilómetros por día' })
+    expect(await within(km).findByRole('img')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Importación ECU 911' })).toBeInTheDocument()
+  })
+
+  it('los decimales del panel usan punto, como la app del corredor', () => {
+    expect(decimal1(6120.44)).toBe('6120.4')
+    expect(decimal1(10)).toBe('10.0')
   })
 
   it('asignarme el siguiente caso toma el pendiente mas antiguo (en revision)', async () => {
