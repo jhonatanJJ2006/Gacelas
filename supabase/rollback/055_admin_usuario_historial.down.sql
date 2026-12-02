@@ -1,0 +1,2 @@
+-- Revierte 055. La ficha vuelve al cuerpo de 054_admin_fichas.sql (sin duracion, rutas ni eventos).
+-- Reaplica esa funcion a mano si hace falta el cuerpo anterior; no hay objetos nuevos que borrar.

@@ -139,11 +139,12 @@ describe('panel de administración', () => {
     expect(carga.periodo).toBe('2027-02')
   })
 
-  it('ajustes reune versiones, terminos y notificaciones', async () => {
+  it('ajustes reune interruptores, terminos y notificaciones', async () => {
     renderRuta('/admin/ajustes?demo')
     expect(await screen.findByTestId('push-no-disponible')).toBeInTheDocument()
     expect(await screen.findByTestId('version-terminos')).toHaveTextContent('2026-10-25')
-    expect(screen.getByLabelText('Nueva versión mínima')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'registro_abierto' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nueva versión mínima')).not.toBeInTheDocument()
   })
 
   it('muestra estadísticas con gráficos y exportación en modo demo', async () => {

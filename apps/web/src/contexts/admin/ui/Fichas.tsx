@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { nombreTipo } from '../../seguridad'
-import { TrazoRuta } from './MapaEscenario'
+import { MapaPunto, MapaTrazo } from './MapaAdmin'
 import {
   Chip,
   ErrorCarga,
@@ -18,6 +18,7 @@ import type {
   FichaRuta,
   FichaUsuario,
   FuenteAdmin,
+  PublicacionAdmin,
   PuntoGeo,
   ReporteAdmin,
 } from './fuente'
@@ -31,6 +32,7 @@ export type Seleccion =
   | { tipo: 'club'; id: string }
   | { tipo: 'caso'; reporte: ReporteAdmin }
   | { tipo: 'sos'; alerta: AlertaSos }
+  | { tipo: 'publicacion'; post: PublicacionAdmin }
   | {
       tipo: 'incidente'
       id: string
@@ -78,8 +80,7 @@ function Cifras({ celdas }: { celdas: [string, string][] }) {
 }
 
 function Trazo({ puntos, nombre }: { puntos: PuntoGeo[]; nombre: string }) {
-  if (puntos.length < 2) return null
-  return <TrazoRuta puntos={puntos} etiqueta={`Trazado de ${nombre}`} />
+  return <MapaTrazo puntos={puntos} etiqueta={`Trazado de ${nombre}`} />
 }
 
 function CuerpoUsuario({ u }: { u: FichaUsuario }) {
@@ -126,7 +127,8 @@ function CuerpoUsuario({ u }: { u: FichaUsuario }) {
               <span className="adm-grow">
                 <b style={{ fontSize: 13.5 }}>{c.titulo}</b>
                 <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
-                  {decimal1(c.km)} km · {ritmo(c.ritmo_seg)} /km · {haceCuanto(c.inicio)}
+                  {decimal1(c.km)} km · {ritmo(c.ritmo_seg)} /km
+                  {c.duracion_seg ? ` · ${Math.round(c.duracion_seg / 60)} min` : ''} · {haceCuanto(c.inicio)}
                 </span>
               </span>
             </li>
@@ -135,6 +137,45 @@ function CuerpoUsuario({ u }: { u: FichaUsuario }) {
       )}
       {u.carreras_recientes[0] && (
         <Trazo puntos={u.carreras_recientes[0].puntos} nombre={u.carreras_recientes[0].titulo} />
+      )}
+      <h3 className="adm-h2" style={{ fontSize: 15, marginTop: 14 }}>
+        Rutas
+      </h3>
+      {(u.rutas ?? []).length === 0 ? (
+        <Vacio titulo="Sin rutas" texto="No hay recorridos asociados a una ruta." />
+      ) : (
+        <ul className="adm-lista">
+          {(u.rutas ?? []).map((r) => (
+            <li key={r.id}>
+              <span>
+                <b style={{ fontSize: 13.5 }}>{r.nombre}</b>
+                <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
+                  {entero(r.veces)} veces{r.ultima ? ` · ${haceCuanto(r.ultima)}` : ''}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className="adm-h2" style={{ fontSize: 15, marginTop: 14 }}>
+        Eventos
+      </h3>
+      {(u.eventos ?? []).length === 0 ? (
+        <Vacio titulo="Sin eventos" texto="No se inscribió a ningún evento." />
+      ) : (
+        <ul className="adm-lista">
+          {(u.eventos ?? []).map((e) => (
+            <li key={e.id}>
+              <span>
+                <b style={{ fontSize: 13.5 }}>{e.titulo}</b>
+                <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
+                  {e.lugar || 'Sin lugar'}
+                  {e.inicio ? ` · ${haceCuanto(e.inicio)}` : ''}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </>
   )
@@ -335,6 +376,9 @@ function CuerpoSos({ a }: { a: AlertaSos }) {
         {entero(a.puntos)} puntos de recorrido
         {a.activa && a.lat != null ? ` · ${a.lat.toFixed(4)}, ${a.lng?.toFixed(4)}` : ''}
       </p>
+      {a.activa && a.lat != null && a.lng != null && (
+        <MapaPunto lat={a.lat} lng={a.lng} etiqueta={`SOS de ${a.nombre}`} />
+      )}
     </>
   )
 }
@@ -366,10 +410,18 @@ export function FichaPanel({
           ? `sos:${seleccion.alerta.id}`
           : seleccion.tipo === 'incidente'
             ? `inc:${seleccion.id}`
-            : `${seleccion.tipo}:${seleccion.id}`
+            : seleccion.tipo === 'publicacion'
+              ? `post:${seleccion.post.id}`
+              : `${seleccion.tipo}:${seleccion.id}`
   const carga = useCarga(async () => {
     const marca = clave
-    if (!seleccion || seleccion.tipo === 'caso' || seleccion.tipo === 'sos' || seleccion.tipo === 'incidente')
+    if (
+      !seleccion ||
+      seleccion.tipo === 'caso' ||
+      seleccion.tipo === 'sos' ||
+      seleccion.tipo === 'incidente' ||
+      seleccion.tipo === 'publicacion'
+    )
       return { marca, datos: null }
     if (seleccion.tipo === 'usuario') return { marca, datos: await f.usuarioFicha(seleccion.id) }
     if (seleccion.tipo === 'ruta') return { marca, datos: await f.rutaFicha(seleccion.id) }
@@ -385,6 +437,8 @@ export function FichaPanel({
         ? seleccion.alerta.nombre
         : seleccion?.tipo === 'incidente'
           ? nombreTipo(seleccion.tipoId ?? '')
+          : seleccion?.tipo === 'publicacion'
+            ? seleccion.post.autor
           : seleccion?.tipo === 'usuario'
             ? ((fresco as FichaUsuario | null)?.full_name ?? 'Persona')
             : seleccion?.tipo === 'ruta'
@@ -422,6 +476,27 @@ export function FichaPanel({
         fresco === null && <Vacio titulo="Sin ficha en la fuente" />}
       {seleccion?.tipo === 'caso' && <CuerpoCaso r={seleccion.reporte} />}
       {seleccion?.tipo === 'sos' && <CuerpoSos a={seleccion.alerta} />}
+      {seleccion?.tipo === 'publicacion' && (
+        <>
+          <p style={{ fontSize: 15 }}>{seleccion.post.titulo}</p>
+          <p className="adm-t2" style={{ fontSize: 13 }}>
+            {decimal1(seleccion.post.km)} km · {ritmo(seleccion.post.ritmo_seg)} /km ·{' '}
+            {entero(seleccion.post.likes)} me gusta
+          </p>
+          {seleccion.post.imagen ? (
+            <img src={seleccion.post.imagen} alt="" style={{ width: '100%', borderRadius: 10 }} />
+          ) : (
+            <Vacio titulo="Sin foto" texto="Esta publicación no tiene imagen." />
+          )}
+          <button
+            type="button"
+            className="adm-btn adm-b-sec"
+            onClick={() => onPersona?.(seleccion.post.usuario_id)}
+          >
+            Ver a {seleccion.post.autor}
+          </button>
+        </>
+      )}
       {seleccion?.tipo === 'incidente' && (
         <>
           <Chip tono="warn">{seleccion.estado === 'verificado' ? 'Verificado' : 'Pendiente'}</Chip>

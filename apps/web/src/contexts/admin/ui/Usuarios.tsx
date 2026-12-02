@@ -10,6 +10,7 @@ import {
   ErrorCarga,
   Icono,
   Flecha,
+  PanelLateral,
   MiniBarras,
   Vacio,
   decimal1,
@@ -45,7 +46,9 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
   const [q, setQ] = useState(params.get('buscar') ?? '')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [abierto, setAbiertoLocal] = useState<string | null>(usuarioUrl)
+  const [oculto, setOculto] = useState(false)
   const setAbierto = (id: string | null) => {
+    setOculto(false)
     setAbiertoLocal(id)
     setUsuarioUrl(id)
   }
@@ -271,6 +274,8 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
             f={f}
             recargar={us.recargar}
             onSuspender={() => setConfirmar(true)}
+            abierto={!oculto}
+            onCerrar={() => setOculto(true)}
           />
         )}
       </div>
@@ -302,6 +307,8 @@ function Ficha({
   f,
   recargar,
   onSuspender,
+  abierto,
+  onCerrar,
 }: {
   u: UsuarioAdmin
   acceso: AccesoUsuario | null
@@ -309,16 +316,14 @@ function Ficha({
   f: FuenteAdmin
   recargar: () => void
   onSuspender: () => void
+  abierto: boolean
+  onCerrar: () => void
 }) {
   const nombre = u.full_name ?? u.username
   const { href } = useEnlaces()
+  const ficha = useCarga(() => f.usuarioFicha(u.id), [f, u.id])
   return (
-    <aside
-      className="adm-card adm-hero adm-cut adm-pegado"
-      style={{ alignSelf: 'start', overflow: 'hidden' }}
-      aria-label="Ficha del usuario"
-      data-testid="ficha-usuario"
-    >
+    <PanelLateral abierto={abierto} titulo={nombre} onCerrar={onCerrar} testId="ficha-usuario">
       <div style={{ padding: '22px 18px 6px', textAlign: 'center' }}>
         <Avatar nombre={nombre} tam={64} tono="pri" />
         <h2 className="adm-disp" style={{ fontSize: 26, marginTop: 10 }}>
@@ -389,6 +394,7 @@ function Ficha({
         <p className="adm-t3" style={{ fontSize: 12 }} data-testid="ficha-ultimo-acceso">
           {textoAcceso(acceso)}
         </p>
+        <Historial ficha={ficha.datos} />
         {rep && (
           <Link
             to={href('moderacion', { caso: rep.caso })}
@@ -421,7 +427,68 @@ function Ficha({
           </select>
         </label>
       </div>
-    </aside>
+    </PanelLateral>
+  )
+}
+
+function Historial({ ficha }: { ficha: Awaited<ReturnType<FuenteAdmin['usuarioFicha']>> | undefined }) {
+  if (!ficha) return null
+  const bloques = [
+    {
+      titulo: 'Carreras',
+      vacio: 'Sin carreras guardadas',
+      filas: ficha.carreras_recientes.map((c) => ({
+        id: c.id,
+        titulo: c.titulo,
+        nota: `${decimal1(c.km)} km${c.duracion_seg ? ` · ${Math.round(c.duracion_seg / 60)} min` : ''}`,
+      })),
+    },
+    {
+      titulo: 'Rutas',
+      vacio: 'Sin rutas recorridas',
+      filas: (ficha.rutas ?? []).map((r) => ({
+        id: r.id,
+        titulo: r.nombre,
+        nota: `${entero(r.veces)} veces`,
+      })),
+    },
+    {
+      titulo: 'Eventos',
+      vacio: 'Sin eventos',
+      filas: (ficha.eventos ?? []).map((e) => ({
+        id: e.id,
+        titulo: e.titulo,
+        nota: e.lugar || 'Sin lugar',
+      })),
+    },
+  ]
+  return (
+    <>
+      {ficha.racha && (
+        <p className="adm-t2" style={{ fontSize: 13 }}>
+          Racha {entero(ficha.racha.actual)} días · mejor {entero(ficha.racha.mejor)}
+        </p>
+      )}
+      {bloques.map((b) => (
+        <div key={b.titulo}>
+          <h3 className="adm-h2" style={{ fontSize: 15 }}>{b.titulo}</h3>
+          {b.filas.length === 0 ? (
+            <Vacio titulo={b.vacio} />
+          ) : (
+            <ul className="adm-lista">
+              {b.filas.map((x) => (
+                <li key={x.id}>
+                  <span>
+                    <b style={{ fontSize: 13.5 }}>{x.titulo}</b>
+                    <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>{x.nota}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </>
   )
 }
 

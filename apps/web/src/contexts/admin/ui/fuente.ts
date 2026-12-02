@@ -35,6 +35,7 @@ export { estadisticasDemo } from '../../analitica/api'
 export type {
   AccesoUsuario,
   ActividadReciente,
+  PublicacionAdmin,
   AlertaSos,
   AjusteApp,
   ClubAdmin,
@@ -112,7 +113,7 @@ const vivoDemo: VivoAdmin = {
         lng: -79.235 + ((i * 53) % 100) / 1100,
       })),
       incidentes: Array.from({ length: 9 }, (_, i) => ({
-        id: `inc${i}`,
+        id: i === 1 ? 'i2' : `inc${i}`,
         tipo: ['iluminacion_deficiente', 'perros_agresivos', 'trafico_peligroso'][i % 3],
         estado: 'pendiente',
         ocurridoMs: Date.now() - (i + 1) * 3_600_000,

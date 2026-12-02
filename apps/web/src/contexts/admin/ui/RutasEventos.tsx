@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { consultarSeguridadDeRuta, type Nivel } from '../../seguridad'
-import { TrazoRuta } from './MapaEscenario'
+import { MiniMapa } from '../../../shared/ui/Visual'
+import { MapaTrazo } from './MapaAdmin'
 import { useEnlaces, useParamUrl } from './enlaces'
 import {
-  Avatar,
   Boton,
   Cabecera,
   Chip,
@@ -12,12 +12,14 @@ import {
   Dialogo,
   ErrorCarga,
   Flecha,
+  PanelLateral,
   Vacio,
   decimal1,
   entero,
   useCarga,
   type Tono,
 } from './kit'
+import { FichaPanel, type Seleccion } from './Fichas'
 import type { ClubAdmin, EventoAdmin, FuenteAdmin, RutaAdmin } from './fuente'
 
 type Pestana = 'rutas' | 'eventos' | 'clubes'
@@ -186,23 +188,7 @@ export function RutasEventos({
         />
       )}
       {pestana === 'clubes' && (
-        <>
-          <PanelClubes
-            f={f}
-            carga={clubes}
-            rutas={rutas.datos?.length ?? null}
-            proximos={eventos.datos ? proximos.length : null}
-          />
-          <div style={{ marginTop: 16 }}>
-            <PanelEventos
-              f={f}
-              carga={eventos}
-              inscritos={inscritos}
-              filtro="proximos"
-              onEditar={setEditando}
-            />
-          </div>
-        </>
+        <PanelClubes f={f} carga={clubes} eventos={eventos.datos ?? []} />
       )}
       <EditorEvento
         f={f}
@@ -332,6 +318,7 @@ function PanelRutas({
   const [buscar, setBuscar] = useState(buscarInicial)
   const [borrar, setBorrar] = useState<RutaAdmin | null>(null)
   const [elegida, setElegida] = useParamUrl('ruta')
+  const [oculto, setOculto] = useState(false)
 
   const usos = useMemo(
     () => new Map((uso.datos?.rutas_top ?? []).map((r) => [r.id, r] as const)),
@@ -409,7 +396,10 @@ function PanelRutas({
                 className="adm-card adm-clic"
                 style={{ overflow: 'hidden', padding: 0 }}
                 aria-pressed={actual?.id === r.id}
-                onClick={() => setElegida(r.id)}
+                onClick={() => {
+                  setOculto(false)
+                  setElegida(r.id)
+                }}
                 data-testid={`ruta-${r.id}`}
               >
                 <MiniaturaRuta r={r} />
@@ -438,14 +428,16 @@ function PanelRutas({
       </section>
       <div style={{ display: 'grid', gap: 16, alignContent: 'start', minWidth: 0 }}>
         {actual && (
-          <aside
-            className="adm-card adm-pad adm-hero adm-cut"
-            aria-label="Ficha de la ruta"
-            data-testid="ficha-ruta"
+          <PanelLateral
+            abierto={!oculto}
+            titulo={actual.name}
+            onCerrar={() => setOculto(true)}
+            testId="ficha-ruta"
           >
             <div style={{ borderRadius: 10, overflow: 'hidden', marginBottom: 12 }}>
-              <MiniaturaRuta r={actual} />
+              <MapaTrazo puntos={actual.path} etiqueta={`Trazado de ${actual.name}`} />
             </div>
+            <FotosRuta f={f} id={actual.id} />
             <div className="adm-fila adm-envuelve" style={{ gap: 6, marginBottom: 6 }}>
               <Chip tono={actual.is_official ? 'ok' : 'neu'}>
                 {actual.is_official ? 'Oficial' : 'Comunitaria'}
@@ -491,7 +483,7 @@ function PanelRutas({
                 Eliminar
               </Boton>
             </div>
-          </aside>
+          </PanelLateral>
         )}
         <section className="adm-card adm-pad" aria-label="Próximos eventos">
           <div className="adm-fila" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
@@ -541,9 +533,23 @@ function PanelRutas({
   )
 }
 
+function FotosRuta({ f, id }: { f: FuenteAdmin; id: string }) {
+  const carga = useCarga(() => f.rutaFicha(id), [f, id])
+  const fotos = (carga.datos?.fotos ?? []).map((x) => x.path).filter((p) => p.startsWith('http'))
+  if (fotos.length === 0)
+    return <Vacio titulo="Sin fotos" texto="Esta ruta no tiene fotos de corredores." />
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 12 }}>
+      {fotos.map((src) => (
+        <img key={src} src={src} alt="" style={{ width: '100%', borderRadius: 8, aspectRatio: '1', objectFit: 'cover' }} />
+      ))}
+    </div>
+  )
+}
+
 function MiniaturaRuta({ r }: { r: RutaAdmin }) {
   return r.path.length > 1 ? (
-    <TrazoRuta puntos={r.path} etiqueta={`Trazado de ${r.name}`} />
+    <MiniMapa puntos={r.path} alto={110} etiqueta={`Trazado de ${r.name}`} />
   ) : (
     <span
       style={{
@@ -669,6 +675,7 @@ function PanelEventos({
 }) {
   const [, setFiltro] = useParamUrl('filtro')
   const [elegido, setElegido] = useParamUrl('evento')
+  const [oculto, setOculto] = useState(false)
   const todos = ordenarEventos(carga.datos ?? [])
   const lista = todos.filter((e) => cumpleFiltroEvento(e, filtro))
   const actual = lista.find((e) => e.id === elegido) ?? lista[0] ?? null
@@ -715,16 +722,19 @@ function PanelEventos({
                 e={e}
                 inscritos={inscritos.get(e.id)}
                 elegido={actual?.id === e.id}
-                onClick={() => setElegido(e.id)}
+                onClick={() => {
+                  setOculto(false)
+                  setElegido(e.id)
+                }}
               />
             ))}
           </div>
           {actual && (
-            <aside
-              className="adm-card adm-pad adm-hero adm-cut adm-pegado"
-              aria-label="Ficha del evento"
-              data-testid="ficha-evento"
-              style={{ alignSelf: 'start' }}
+            <PanelLateral
+              abierto={!oculto}
+              titulo={actual.title}
+              onCerrar={() => setOculto(true)}
+              testId="ficha-evento"
             >
               <div className="adm-fila" style={{ alignItems: 'flex-start', marginBottom: 8 }}>
                 <div className="adm-grow">
@@ -785,7 +795,7 @@ function PanelEventos({
                   {actual.published ? 'Despublicar' : 'Publicar'}
                 </Boton>
               </div>
-            </aside>
+            </PanelLateral>
           )}
         </div>
       )}
@@ -796,19 +806,21 @@ function PanelEventos({
 function PanelClubes({
   f,
   carga,
-  rutas,
-  proximos,
+  eventos,
 }: {
   f: FuenteAdmin
   carga: Carga<ClubAdmin[]>
-  rutas: number | null
-  proximos: number | null
+  eventos: EventoAdmin[]
 }) {
-  const { href } = useEnlaces()
   const [borrar, setBorrar] = useState<ClubAdmin | null>(null)
+  const [q, setQ] = useState('')
+  const [sel, setSel] = useState<Seleccion>(null)
+  const [oculto, setOculto] = useState(true)
   const [elegido, setElegido] = useParamUrl('club')
   const lista = carga.datos ?? []
   const actual = lista.find((c) => c.id === elegido) ?? lista[0] ?? null
+  const visibles = lista.filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const delClub = actual ? eventos.filter((e) => e.club_id === actual.id) : []
   return (
     <>
       <ErrorCarga mensaje={carga.error} />
@@ -816,96 +828,89 @@ function PanelClubes({
         <Vacio titulo="Aún no hay clubes" />
       ) : (
         <div className="adm-g2 adm-g-rut">
-          <ul
-            className="adm-tres"
-            style={{
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(420px, 100%), 1fr))',
-              alignContent: 'start',
-              listStyle: 'none',
-              minWidth: 0,
-            }}
-            data-testid="clubes-lista"
-          >
-            {lista.map((x) => (
-              <li key={x.id}>
-                <button
-                  type="button"
-                  className="adm-card adm-pad adm-clic adm-fila"
-                  style={{ padding: 14, alignItems: 'flex-start', height: '100%' }}
-                  aria-pressed={actual?.id === x.id}
-                  onClick={() => setElegido(x.id)}
-                >
-                  <Avatar nombre={x.name} tam={40} />
-                  <span className="adm-grow">
-                    <span style={{ fontWeight: 700, display: 'block' }}>{x.name}</span>
-                    <span className="adm-t2" style={{ fontSize: 13, display: 'block' }}>
-                      {x.description || 'Sin descripción.'}
-                    </span>
-                  </span>
-                  <Flecha tam={14} />
+          <section className="adm-card adm-pad" aria-label="Eventos del club" data-testid="ficha-club">
+            <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
+              <h2 className="adm-h2">{actual ? `Eventos de ${actual.name}` : 'Eventos'}</h2>
+              {actual && (
+                <button type="button" className="adm-btn adm-b-sec sm" onClick={() => setOculto(false)}>
+                  Ficha
                 </button>
-              </li>
-            ))}
-          </ul>
-          <div style={{ display: 'grid', gap: 16, alignContent: 'start', minWidth: 0 }}>
-            {actual && (
-              <aside
-                className="adm-card adm-pad adm-hero adm-cut"
-                aria-label="Ficha del club"
-                data-testid="ficha-club"
-              >
-                <div className="adm-fila" style={{ marginBottom: 10 }}>
-                  <Avatar nombre={actual.name} tam={52} />
-                  <div className="adm-grow">
-                    <p className="adm-lbl">Club</p>
-                    <h2 className="adm-disp" style={{ fontSize: 22 }}>
-                      {actual.name}
-                    </h2>
-                  </div>
-                </div>
-                <p className="adm-t2" style={{ fontSize: 13.5, lineHeight: 1.5 }}>
-                  {actual.description || 'Sin descripción.'}
-                </p>
-                <div style={{ marginTop: 14 }}>
-                  <Boton
-                    chico
-                    tipo="bad"
-                    aria={`Eliminar ${actual.id}`}
-                    onClick={() => setBorrar(actual)}
-                  >
-                    Eliminar club
-                  </Boton>
-                </div>
-              </aside>
-            )}
-            <section className="adm-card adm-pad" aria-label="Contenido de la comunidad">
-              <h2 className="adm-h2" style={{ marginBottom: 8 }}>
-                Contenido de la comunidad
-              </h2>
+              )}
+            </div>
+            {delClub.length === 0 ? (
+              <Vacio titulo="Sin eventos" texto="Este club todavía no tiene eventos." />
+            ) : (
               <ul className="adm-lista">
-                {(
-                  [
-                    ['rutas', 'Rutas publicadas', rutas],
-                    ['eventos', 'Eventos próximos', proximos],
-                    ['clubes', 'Clubes', lista.length],
-                  ] as [Pestana, string, number | null][]
-                ).map(([k, t, n]) => (
-                  <li key={k} className="adm-li-clic adm-estira">
-                    <Link
-                      to={href(k, k === 'eventos' ? { filtro: 'proximos' } : {})}
-                      className="adm-grow adm-estira-a"
+                {delClub.map((e) => (
+                  <li key={e.id}>
+                    <button
+                      type="button"
+                      className="adm-fila-btn adm-grow"
+                      onClick={() => setSel({ tipo: 'evento', id: e.id })}
                     >
-                      {t}
-                    </Link>
-                    <b className="adm-num">{n == null ? '-' : entero(n)}</b>
-                    <Flecha tam={14} />
+                      <b>{e.title}</b>
+                      <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
+                        {e.location || 'Sin lugar'} · {e.published ? 'Publicado' : 'Borrador'}
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>
-            </section>
-          </div>
+            )}
+          </section>
+          <aside className="adm-card adm-pad" aria-label="Clubes">
+            <label className="adm-label">
+              Buscar
+              <input
+                aria-label="Buscar clubes"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Nombre del club"
+                className="adm-input"
+              />
+            </label>
+            {visibles.length === 0 ? (
+              <Vacio titulo="Sin clubes" texto="Ningún club coincide con la búsqueda." />
+            ) : (
+              <ul className="adm-lista" data-testid="clubes-lista">
+                {visibles.map((x) => (
+                  <li key={x.id}>
+                    <button
+                      type="button"
+                      className="adm-fila-btn adm-grow"
+                      aria-pressed={actual?.id === x.id}
+                      onClick={() => setElegido(x.id)}
+                    >
+                      <b>{x.name}</b>
+                      <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
+                        {x.description || 'Sin descripción.'}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
         </div>
       )}
+      {actual && (
+        <PanelLateral
+          abierto={!oculto}
+          titulo={actual.name}
+          onCerrar={() => setOculto(true)}
+          testId="panel-club"
+        >
+          <p className="adm-t2" style={{ fontSize: 13.5 }}>
+            {actual.description || 'Sin descripción.'}
+          </p>
+          <div style={{ marginTop: 14 }}>
+            <Boton chico tipo="bad" aria={`Eliminar ${actual.id}`} onClick={() => setBorrar(actual)}>
+              Eliminar club
+            </Boton>
+          </div>
+        </PanelLateral>
+      )}
+      <FichaPanel f={f} seleccion={sel} onCerrar={() => setSel(null)} />
       <Confirmar
         abierto={borrar != null}
         titulo="¿Eliminar el club?"

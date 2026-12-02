@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useEnlaces } from './enlaces'
 import { VERSIONES_LEGALES } from '../../legal/api'
-import { Avatar, Boton, Cabecera, Chip, Confirmar, Flecha, Interruptor, useCarga } from './kit'
+import { Avatar, Boton, Cabecera, Chip, Confirmar, Flecha, Interruptor, Vacio, useCarga } from './kit'
 import { clicTeclado } from './teclado'
 import {
   CLAVE_SLA,
@@ -54,10 +54,7 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
   const ter = useCarga<string | null>(() => f.versionTerminos(), [f])
   const us = useCarga(() => f.usuarios(), [f])
   const [nueva, setNueva] = useState('')
-  const [v, setV] = useState('')
   const [confirmar, setConfirmar] = useState(false)
-  const min = (aj.datos ?? []).find((a) => a.key === 'version_minima_android')?.value as
-    string | undefined
   const equipo = (us.datos ?? []).filter((u) => u.role)
   const { href } = useEnlaces()
   return (
@@ -101,33 +98,6 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
           </ul>
         </Seccion>
 
-        <Seccion titulo="Versión mínima de Android">
-          <p>
-            Versión actual: <strong className="adm-num">{min ?? 'sin definir'}</strong>
-          </p>
-          <p className="adm-t2" style={{ fontSize: 13, margin: '6px 0 12px' }}>
-            Los APK se publican con scripts/publicar-android.sh en el bucket app-releases
-            (android/latest.json). Las apps por debajo de la versión mínima piden actualizar.
-          </p>
-          <div className="adm-fila">
-            <input
-              aria-label="Nueva versión mínima"
-              value={v}
-              onChange={(e) => setV(e.target.value)}
-              placeholder="1.2.0"
-              className="adm-input"
-            />
-            <Boton
-              tipo="pri"
-              onClick={() => {
-                if (/^\d+\.\d+\.\d+$/.test(v))
-                  void f.guardarAjuste('version_minima_android', v).then(aj.recargar)
-              }}
-            >
-              Guardar
-            </Boton>
-          </div>
-        </Seccion>
 
         <PlazosSla
           f={f}
@@ -172,13 +142,9 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
           </div>
         </Seccion>
 
-        <Seccion titulo="Versiones en uso">
-          <Versiones f={f} />
-        </Seccion>
-
         <Seccion titulo="Equipo (admin y moderador)" ancho>
           {equipo.length === 0 ? (
-            <p className="adm-t2">Sin integrantes con rol todavía.</p>
+            <Vacio titulo="Sin equipo" texto="Nadie tiene rol de admin o moderador." />
           ) : (
             <ul
               style={{
@@ -234,28 +200,6 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
         }}
       />
     </>
-  )
-}
-
-function Versiones({ f }: { f: FuenteAdmin }) {
-  const uso = useCarga(() => f.versionesEnUso(), [f])
-  if (uso.error) return <p className="adm-t2">{uso.error}</p>
-  if (!uso.datos) return <p className="adm-t2">Leyendo versiones…</p>
-  if (uso.datos.length === 0) return <p className="adm-t2">Nadie abrió la app en los últimos 30 días.</p>
-  return (
-    <ul style={{ display: 'grid', gap: 8, listStyle: 'none' }}>
-      {uso.datos.map((v) => (
-        <li key={`${v.plataforma}-${v.version_name}`} className="adm-fila" style={{ justifyContent: 'space-between' }}>
-          <span>
-            <b>{v.version_name}</b>
-            <span className="adm-t3" style={{ display: 'block', fontSize: 12 }}>
-              {v.plataforma}
-            </span>
-          </span>
-          <Chip tono="pri">{v.usuarios}</Chip>
-        </li>
-      ))}
-    </ul>
   )
 }
 

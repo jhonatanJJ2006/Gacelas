@@ -51,6 +51,17 @@ export interface ActividadReciente {
   desnivel: number
   puntos: PuntoGeo[]
 }
+export interface PublicacionAdmin {
+  id: string
+  usuario_id: string
+  autor: string
+  titulo: string
+  inicio: string
+  km: number
+  ritmo_seg: number | null
+  likes: number
+  imagen: string | null
+}
 export interface RachaAdmin {
   id: string
   nombre: string
@@ -73,6 +84,7 @@ export interface CarreraFicha {
   desnivel: number
   publica: boolean
   puntos: PuntoGeo[]
+  duracion_seg?: number | null
 }
 export interface FichaUsuario {
   id: string
@@ -99,6 +111,8 @@ export interface FichaUsuario {
   } | null
   logros: { codigo: string; titulo: string; fecha: string }[]
   carreras_recientes: CarreraFicha[]
+  rutas: { id: string; nombre: string; veces: number; ultima: string | null }[]
+  eventos: { id: string; titulo: string; inicio: string | null; lugar: string | null }[]
 }
 export interface FichaRuta {
   id: string
@@ -154,6 +168,7 @@ export interface EventoAdmin {
   location: string
   distance_km: number
   published: boolean
+  club_id?: string | null
 }
 export interface PuntoGeo {
   lat: number
@@ -293,6 +308,7 @@ export interface FuenteAdmin<R, A, E> {
   guardarRespuestaRapida(r: RespuestaRapida): Promise<void>
   borrarRespuestaRapida(id: string): Promise<void>
   actividadReciente(): Promise<ActividadReciente[]>
+  feed(): Promise<PublicacionAdmin[]>
   rachas(): Promise<RachasAdmin>
   usuarioFicha(id: string): Promise<FichaUsuario | null>
   rutaFicha(id: string): Promise<FichaRuta | null>
@@ -379,7 +395,7 @@ export function fuenteSupabase<R, A, E>(
       return ok(
         await sb
           .from('events')
-          .select('id,title,description,starts_at,location,distance_km,published')
+          .select('id,title,description,starts_at,location,distance_km,published,club_id')
           .order('starts_at', { ascending: false })
       ) as EventoAdmin[]
     },
@@ -486,6 +502,38 @@ export function fuenteSupabase<R, A, E>(
     async actividadReciente() {
       return (ok(await sb.rpc('admin_actividad_reciente', { limite: 8 })) ??
         []) as ActividadReciente[]
+    },
+    async feed() {
+      const filas = (ok(await sb.rpc('feed_comunidad', { p_limite: 20 })) ?? []) as {
+        id: string
+        user_id: string
+        autor: string
+        title: string
+        start_time: string
+        distance_meters: number
+        duration_seconds: number
+        likes_count: number
+        images: string[] | null
+      }[]
+      return filas.map((p) => {
+        const km = Number(p.distance_meters) / 1000
+        const foto = p.images?.[0]
+        return {
+          id: p.id,
+          usuario_id: p.user_id,
+          autor: p.autor,
+          titulo: p.title,
+          inicio: p.start_time,
+          km,
+          ritmo_seg: km > 0 && p.duration_seconds ? Math.round(p.duration_seconds / km) : null,
+          likes: p.likes_count ?? 0,
+          imagen: foto
+            ? foto.startsWith('http')
+              ? foto
+              : sb.storage.from('post-images').getPublicUrl(foto).data.publicUrl
+            : null,
+        }
+      })
     },
     async rachas() {
       return (ok(await sb.rpc('admin_rachas')) ?? { vigentes: [], en_riesgo: [] }) as RachasAdmin
@@ -609,6 +657,7 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       description: 'Recorrido urbano de 5 km con luces, para todos los niveles.',
       starts_at: fechaDemo(ahora, 2, 19),
       location: 'Puerta de la Ciudad',
+      club_id: 'c1',
       distance_km: 5,
       published: true,
     },
@@ -618,6 +667,7 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       description: 'Salida grupal de montaña.',
       starts_at: fechaDemo(ahora, 6, 6, 30),
       location: 'Cajanuma',
+      club_id: 'c3',
       distance_km: 18,
       published: false,
     },
@@ -627,6 +677,7 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       description: 'Circuito por la ciudad con hidratación cada 5 km.',
       starts_at: fechaDemo(ahora, 20, 6),
       location: 'Estadio Reina del Cisne',
+      club_id: 'c1',
       distance_km: 21.1,
       published: true,
     },
@@ -758,7 +809,16 @@ export function fuenteDemo<R extends { status: string }, A, E>(
           desnivel: a.desnivel,
           publica: true,
           puntos: a.puntos,
+          duracion_seg: a.ritmo_seg ? Math.round(a.ritmo_seg * a.km) : null,
         })),
+      rutas:
+        id === 'u0'
+          ? [{ id: rutas[0].id, nombre: rutas[0].name, veces: 4, ultima: fechaDemo(ahora, 0, 7) }]
+          : [],
+      eventos:
+        id === 'u0'
+          ? [{ id: 'e3', titulo: eventos[0].title, inicio: eventos[0].starts_at, lugar: eventos[0].location }]
+          : [],
     }
   }
   const rutaFicha = (id: string): FichaRuta | null => {
@@ -999,6 +1059,20 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       if (i >= 0) respuestas.splice(i, 1)
     },
     actividadReciente: () => Promise.resolve(actividadDemo()),
+    feed: () =>
+      Promise.resolve(
+        actividadDemo().map((a, i) => ({
+          id: a.id,
+          usuario_id: a.usuario_id,
+          autor: a.nombre,
+          titulo: a.titulo,
+          inicio: a.inicio,
+          km: a.km,
+          ritmo_seg: a.ritmo_seg,
+          likes: 3 - (i % 3),
+          imagen: null,
+        }))
+      ),
     rachas: () =>
       Promise.resolve({
         vigentes: usuarios.slice(0, 4).map((u, i) => rachaDe(u, i === 1)),

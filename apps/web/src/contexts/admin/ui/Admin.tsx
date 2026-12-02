@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { estiloEscalon } from '../../../shared/lib/movimiento'
 import { useIdentidad } from '../../identidad/api'
 import { Ajustes } from './Ajustes'
 import { Estadisticas } from './Estadisticas'
@@ -123,6 +124,7 @@ export function Admin() {
 }
 
 function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: string }) {
+  const lugar = useLocation()
   const m = useCarga(() => f.metricas(), [f])
   const pendientes = m.datos?.reportes_pendientes
   const destinos: Destino[] = [
@@ -166,7 +168,7 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
         usuario={{ nombre, rol: 'Administrador' }}
         sufijo={sufijo}
       />
-      <main className="adm-main">
+      <main key={lugar.pathname} className="adm-main mov-escalon" style={estiloEscalon(0)}>
         <Routes>
           <Route index element={<Resumen f={f} nombre={nombre.split(' ')[0]} sufijo={sufijo} />} />
           <Route path="mapa" element={<MapaVivo f={f} sufijo={sufijo} />} />

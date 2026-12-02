@@ -18,12 +18,14 @@ import {
   Confirmar,
   ErrorCarga,
   Flecha,
-  Icono,
+  PanelLateral,
   Vacio,
+  Icono,
   entero,
   haceCuanto,
   useCarga,
 } from './kit'
+import { MapaPunto } from './MapaAdmin'
 import { clicTeclado } from './teclado'
 import {
   PRIORIDADES,
@@ -80,6 +82,8 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
   )
   const [elegido, setElegidoLocal] = useState<string | null>(casoInicial)
   const [nota, setNota] = useState('')
+  const [porPrioridad, setPorPrioridad] = useState(false)
+  const [oculto, setOculto] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
   const [confirmar, setConfirmar] = useState<Pendiente | null>(null)
   const setElegido = (id: string | null) => {
@@ -237,9 +241,17 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
 
       <div className="adm-g2 adm-g-mod">
         <section className="adm-card adm-pad" aria-label="Cola" style={{ alignSelf: 'start' }}>
-          <h2 className="adm-h2" style={{ marginBottom: 12 }}>
-            Cola · {lista.length}
-          </h2>
+          <div className="adm-fila" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
+            <h2 className="adm-h2">Cola · {lista.length}</h2>
+            <button
+              type="button"
+              className="adm-chip c-neu"
+              aria-pressed={porPrioridad}
+              onClick={() => setPorPrioridad((x) => !x)}
+            >
+              Por prioridad
+            </button>
+          </div>
           {lista.length === 0 ? (
             <Vacio
               titulo="No hay reportes en esta lista"
@@ -254,13 +266,24 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
                 listStyle: 'none',
               }}
             >
-              {lista.map((r) => (
+              {(porPrioridad
+                ? [...lista].sort((a, b) => prioridadOrden(a.prioridad) - prioridadOrden(b.prioridad))
+                : lista
+              ).map((r, i, arr) => (
                 <li key={r.id}>
+                  {porPrioridad && arr[i - 1]?.prioridad !== r.prioridad && (
+                    <p className="adm-lbl" style={{ marginTop: i ? 10 : 0 }}>
+                      {r.prioridad === 'alta' ? 'Alta' : r.prioridad === 'media' ? 'Media' : 'Baja'}
+                    </p>
+                  )}
                   <button
                     type="button"
                     className={`adm-caso c-${tonoEstado(r.status)}`}
                     aria-current={actual?.id === r.id}
-                    onClick={() => setElegido(r.id)}
+                    onClick={() => {
+                      setOculto(false)
+                      setElegido(r.id)
+                    }}
                     data-testid={`reporte-${r.id}`}
                   >
                     <span
@@ -294,8 +317,13 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
         </section>
 
         {actual ? (
-          <>
-            <Detalle r={actual} cola={todos} filtrar={filtrar} elegir={abrir} />
+          <PanelLateral
+            abierto={!oculto}
+            titulo={actual.resumen}
+            onCerrar={() => setOculto(true)}
+            testId="detalle-caso"
+          >
+            <Detalle r={actual} cola={todos} filtrar={filtrar} elegir={abrir} f={f} />
             <Acciones
               r={actual}
               nota={nota}
@@ -310,7 +338,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
               siguiente={siguiente}
               asignarme={asignarme}
             />
-          </>
+          </PanelLateral>
         ) : (
           <section className="adm-card adm-pad" style={{ gridColumn: 'span 2' }}>
             <Vacio
@@ -343,16 +371,20 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
   )
 }
 
+const prioridadOrden = (p: string | null | undefined) => (p === 'alta' ? 0 : p === 'media' ? 1 : 2)
+
 function Detalle({
   r,
   cola,
   filtrar,
   elegir,
+  f,
 }: {
   r: ReporteAdmin
   cola: ReporteAdmin[]
   filtrar: (c: { estado?: EstadoReporte; tipo?: TipoReporte; prioridad?: Prioridad }) => void
   elegir: (x: ReporteAdmin) => void
+  f: FuenteAdmin
 }) {
   const [abierto, setAbierto] = useState(true)
   const { href } = useEnlaces()
@@ -362,12 +394,7 @@ function Detalle({
     .slice(0, 3)
   const sla = estadoSla(r)
   return (
-    <section
-      className="adm-card adm-pad"
-      aria-label="Detalle del caso"
-      style={{ alignSelf: 'start' }}
-      data-testid="detalle-caso"
-    >
+    <section aria-label="Detalle del caso">
       <div className="adm-fila adm-envuelve" style={{ marginBottom: 10 }}>
         <button
           type="button"
@@ -546,7 +573,26 @@ function Detalle({
           </ul>
         </div>
       )}
+      <LugarReporte f={f} r={r} />
     </section>
+  )
+}
+
+function LugarReporte({ f, r }: { f: FuenteAdmin; r: ReporteAdmin }) {
+  const vivo = useCarga(() => f.enVivo(), [f])
+  if (r.target_type !== 'incidente')
+    return <Vacio titulo="Sin lugar" texto="Este reporte no trae coordenadas." />
+  const inc = vivo.datos?.incidentes.find((i) => i.id === r.target_id)
+  if (!inc) return <Vacio titulo="Sin lugar en el mapa" texto="No hay una posición para este incidente." />
+  return (
+    <div style={{ marginTop: 14, display: 'grid', gap: 8 }}>
+      {inc.foto ? (
+        <img src={inc.foto} alt="Foto del reporte" style={{ width: '100%', borderRadius: 10 }} />
+      ) : (
+        <Vacio titulo="Sin fotos" texto="El reporte no incluye fotos." />
+      )}
+      <MapaPunto lat={inc.lat} lng={inc.lng} etiqueta="Lugar del reporte" />
+    </div>
   )
 }
 

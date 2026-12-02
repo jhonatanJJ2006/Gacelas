@@ -272,6 +272,37 @@ export function MapaRutas({
   )
 }
 
+function MarcadoresSos({
+  sos,
+}: {
+  sos: { id: string; lat: number; lng: number; titulo?: string }[]
+}) {
+  const mapa = useMap()
+  const huella = sos.map((s) => s.id).join(',')
+  useEffect(() => {
+    if (!mapa) return
+    const marcas = sos.map(
+      (s) =>
+        new google.maps.Marker({
+          position: { lat: s.lat, lng: s.lng },
+          map: mapa,
+          title: s.titulo ?? 'SOS',
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 9,
+            fillColor: '#E11D48',
+            fillOpacity: 1,
+            strokeColor: '#fff',
+            strokeWeight: 2,
+          },
+        })
+    )
+    return () => marcas.forEach((m) => m.setMap(null))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapa, huella])
+  return null
+}
+
 function MarcadoresIncidentes({
   incidentes,
 }: {
@@ -354,11 +385,13 @@ export function MapaCorredores({
   corredores,
   className = '',
   incidentes = [],
+  sos = [],
 }: {
   corredores: { id: string; nombre: string; punto: Coordenada | null; trazo: Coordenada[] }[]
   className?: string
   /** Incidentes recientes (posicion ya redondeada por el servidor). */
   incidentes?: { id: string; lat: number; lng: number }[]
+  sos?: { id: string; lat: number; lng: number; titulo?: string }[]
 }) {
   const clave = claveMapas()
   const tema = useTemaResuelto()
@@ -384,6 +417,7 @@ export function MapaCorredores({
             clave={puntosDeCorredores(corredores).length}
           />
           <MarcadoresIncidentes incidentes={incidentes} />
+          <MarcadoresSos sos={sos} />
         </Map>
         <Controles />
       </APIProvider>
