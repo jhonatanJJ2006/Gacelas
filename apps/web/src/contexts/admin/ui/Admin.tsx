@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMap } from '@vis.gl/react-google-maps'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { guardarDestino } from '../../../shared/lib/destino'
 import { estiloEscalon } from '../../../shared/lib/movimiento'
+import { MapaBase } from '../../../shared/ui/mapa/MapaBase'
 import { MensajeError } from '../../../shared/ui/ui'
+import { RECUADRO_LOJA } from './MapaEscenario'
 import { useIdentidad } from '../../identidad/api'
 import {
   AtrasC4,
@@ -30,6 +33,30 @@ import { Usuarios } from './Usuarios'
 import { Boton, Icono, useCarga } from './kit'
 import { fuenteDemo, fuenteSupabase, type FuenteAdmin } from './fuente'
 import './escenario.css'
+
+/** Encuadra la ciudad entera; el tilt del panel la deja en 3D sin acercar a una calle. */
+function EncuadrarLoja() {
+  const mapa = useMap()
+  const hecho = useRef(false)
+  useEffect(() => {
+    if (!mapa || hecho.current) return
+    mapa.fitBounds(
+      new google.maps.LatLngBounds(
+        { lat: RECUADRO_LOJA.sur, lng: RECUADRO_LOJA.oeste },
+        { lat: RECUADRO_LOJA.norte, lng: RECUADRO_LOJA.este },
+      ),
+      28,
+    )
+    const aviso = mapa.addListener('idle', () => {
+      if (hecho.current) return
+      hecho.current = true
+      mapa.setTilt(55)
+      aviso.remove()
+    })
+    return () => aviso.remove()
+  }, [mapa])
+  return null
+}
 
 function Marco({ children }: { children: ReactNode }) {
   return (
@@ -64,27 +91,27 @@ function LoginAdmin() {
       <div className="lg:hidden">
         <FondoMapaC4 login />
       </div>
-      <aside className="relative hidden min-h-[100dvh] lg:block">
-        <img
-          src="/images/mapa-login-c4.webp"
-          alt="Mapa de Loja con la ruta del Parque Jipiro"
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/35" />
-        <div className="relative z-10 flex h-full min-h-[100dvh] flex-col justify-between p-10">
+      <aside className="relative hidden min-h-[100dvh] overflow-hidden lg:block">
+        <MapaBase
+          modo3d
+          zoom={13}
+          controles={false}
+          className="absolute inset-0 h-full w-full"
+          alternativa={
+            <img
+              src="/images/mapa-login-c4.webp"
+              alt="Mapa de Loja"
+              className="h-full w-full object-cover object-center"
+            />
+          }
+        >
+          <EncuadrarLoja />
+        </MapaBase>
+        <div className="pointer-events-none absolute left-8 top-8 z-10">
           <MarcaC4 />
-          <div className="max-w-sm">
-            <ChipC4 texto="Administración" />
-            <p className="mt-4 font-display text-[40px] leading-none tracking-[0.015em] text-white">
-              La ciudad, en el mapa.
-            </p>
-            <div className="mt-4">
-              <IndicadorZonaC4 />
-            </div>
-          </div>
         </div>
       </aside>
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-md flex-col lg:mx-0 lg:max-w-none lg:justify-center lg:bg-c2-bg lg:px-16">
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-md flex-col lg:mx-0 lg:max-w-none lg:items-center lg:justify-center lg:bg-c2-bg lg:px-12">
         <header className="flex items-center gap-3 px-5 pt-4 lg:hidden">
           <AtrasC4 onClick={() => navigate('/')} />
           <MarcaC4 />
@@ -96,7 +123,7 @@ function LoginAdmin() {
             <IndicadorZonaC4 />
           </span>
         </div>
-        <div className="px-5 pt-2 pb-6 lg:px-0 lg:pt-0 lg:pb-0">
+        <div className="w-full px-5 pt-2 pb-6 lg:max-w-[400px] lg:px-0 lg:pt-0 lg:pb-0">
           <div className="mb-6 hidden lg:block">
             <button
               type="button"
@@ -106,7 +133,7 @@ function LoginAdmin() {
               Volver a la app
             </button>
           </div>
-          <TarjetaC4 alpha={0.96} className="lg:max-w-[440px]">
+          <TarjetaC4 alpha={0.96}>
             <h1 className="font-display text-[24px] leading-[30px] tracking-[0.015em] text-text-primary">
               Panel de administración
             </h1>
