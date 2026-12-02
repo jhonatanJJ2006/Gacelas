@@ -385,6 +385,64 @@ export function Dialogo({
   )
 }
 
+/** Panel lateral. En escritorio ocupa 420 px; por debajo de 1024 px, la pantalla. */
+export function PanelLateral({
+  abierto,
+  titulo,
+  onCerrar,
+  children,
+  testId,
+  anclado = false,
+}: {
+  abierto: boolean
+  titulo: string
+  onCerrar: () => void
+  children: ReactNode
+  testId?: string
+  /** En el flujo de la pagina (la ficha de Usuarios), sin velo. */
+  anclado?: boolean
+}) {
+  const id = useId()
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!abierto || anclado) return
+    ref.current?.focus()
+    const alTeclear = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
+    window.addEventListener('keydown', alTeclear)
+    return () => window.removeEventListener('keydown', alTeclear)
+  }, [abierto, anclado, onCerrar])
+  if (!abierto) return null
+  const cuerpo = (
+    <aside
+      ref={ref}
+      tabIndex={-1}
+      role={anclado ? 'complementary' : 'dialog'}
+      aria-modal={anclado ? undefined : true}
+      aria-labelledby={id}
+      data-testid={testId ?? 'panel-ficha'}
+      className={anclado ? 'adm-panel adm-panel-anclado' : 'adm-panel'}
+    >
+      <div className="adm-fila" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+        <h2 id={id} className="adm-h2" style={{ margin: 0 }}>
+          {titulo}
+        </h2>
+        {!anclado && (
+          <button type="button" className="adm-btn adm-b-gho sm" onClick={onCerrar}>
+            Cerrar
+          </button>
+        )}
+      </div>
+      {children}
+    </aside>
+  )
+  if (anclado) return cuerpo
+  return (
+    <div className="adm-panel-velo" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
+      {cuerpo}
+    </div>
+  )
+}
+
 /** Confirmacion de acciones peligrosas o irreversibles. */
 export function Confirmar({
   abierto,

@@ -81,6 +81,15 @@ describe('panel de administración', () => {
     expect(screen.getByRole('region', { name: 'Importación ECU 911' })).toBeInTheDocument()
   })
 
+  it('el mapa abre la ficha de un SOS', async () => {
+    renderRuta('/admin/mapa?demo')
+    const botones = await screen.findAllByRole('button', { name: /Andrea Montaño/ })
+    const sos = botones.find((b) => /Activa/.test(b.textContent ?? ''))
+    if (!sos) throw new Error('sin sos')
+    fireEvent.click(sos)
+    expect(await screen.findByTestId('panel-ficha')).toHaveTextContent('Activa')
+  })
+
   it('los decimales del panel usan coma (es-EC), como el panel movil', () => {
     // ICU puede no agrupar los miles con 4 cifras: 6.120,4 o 6120,4.
     expect(decimal1(6120.44)).toMatch(/^6\.?120,4$/)

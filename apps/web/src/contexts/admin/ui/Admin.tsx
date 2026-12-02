@@ -5,6 +5,7 @@ import { Ajustes } from './Ajustes'
 import { Estadisticas } from './Estadisticas'
 import { Moderacion } from './Moderacion'
 import { NavegacionAdmin, type Destino } from './NavegacionAdmin'
+import { Comunidad, MapaVivo, Rachas } from './Pantallas'
 import { Resumen } from './Resumen'
 import { RutasEventos } from './RutasEventos'
 import { Usuarios } from './Usuarios'
@@ -125,28 +126,31 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
   const m = useCarga(() => f.metricas(), [f])
   const pendientes = m.datos?.reportes_pendientes
   const destinos: Destino[] = [
-    { ruta: '', etiqueta: 'Resumen', icono: 'dashboard', grupo: 'operacion' },
-    {
-      ruta: 'moderacion',
-      etiqueta: 'Moderación',
-      icono: 'shield',
-      grupo: 'operacion',
-      // Solo se muestra con el conteo real de casos abiertos de admin_metricas.
-      insignia: pendientes,
-      globo: pendientes
-        ? `Moderación · ${pendientes} ${pendientes === 1 ? 'caso' : 'casos'}`
-        : undefined,
-    },
+    { ruta: '', etiqueta: 'Pulso', etiquetaCorta: 'Pulso', icono: 'dashboard', grupo: 'operacion' },
+    { ruta: 'mapa', etiqueta: 'Mapa en vivo', etiquetaCorta: 'Mapa', icono: 'my_location', grupo: 'operacion' },
+    { ruta: 'comunidad', etiqueta: 'Comunidad', icono: 'groups', grupo: 'comunidad' },
+    { ruta: 'rutas', etiqueta: 'Rutas', icono: 'route', grupo: 'comunidad' },
+    { ruta: 'rachas', etiqueta: 'Rachas', icono: 'local_fire_department', grupo: 'comunidad' },
     { ruta: 'usuarios', etiqueta: 'Usuarios', icono: 'group', grupo: 'comunidad' },
     {
-      ruta: 'rutas',
-      etiqueta: 'Rutas y eventos',
-      etiquetaCorta: 'Rutas',
-      icono: 'map',
-      tambien: ['eventos', 'clubes'],
+      ruta: 'moderacion',
+      etiqueta: 'Guardia',
+      icono: 'shield',
+      grupo: 'operacion',
+      insignia: pendientes,
+      globo: pendientes
+        ? `Guardia · ${pendientes} ${pendientes === 1 ? 'caso' : 'casos'}`
+        : undefined,
+    },
+    {
+      ruta: 'clubes',
+      etiqueta: 'Clubes y eventos',
+      etiquetaCorta: 'Clubes',
+      icono: 'event',
+      tambien: ['eventos'],
       grupo: 'comunidad',
     },
-    { ruta: 'estadisticas', etiqueta: 'Reportes', icono: 'monitoring', grupo: 'analisis' },
+    { ruta: 'estadisticas', etiqueta: 'Estadísticas', etiquetaCorta: 'Datos', icono: 'monitoring', grupo: 'analisis' },
     {
       ruta: 'ajustes',
       etiqueta: 'Ajustes',
@@ -165,6 +169,9 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
       <main className="adm-main">
         <Routes>
           <Route index element={<Resumen f={f} nombre={nombre.split(' ')[0]} sufijo={sufijo} />} />
+          <Route path="mapa" element={<MapaVivo f={f} sufijo={sufijo} />} />
+          <Route path="comunidad" element={<Comunidad f={f} sufijo={sufijo} />} />
+          <Route path="rachas" element={<Rachas f={f} />} />
           <Route path="usuarios" element={<Usuarios f={f} />} />
           <Route path="estadisticas" element={<Estadisticas f={f} />} />
           <Route path="moderacion" element={<Moderacion f={f} />} />

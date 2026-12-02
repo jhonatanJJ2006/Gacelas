@@ -186,12 +186,23 @@ export function RutasEventos({
         />
       )}
       {pestana === 'clubes' && (
-        <PanelClubes
-          f={f}
-          carga={clubes}
-          rutas={rutas.datos?.length ?? null}
-          proximos={eventos.datos ? proximos.length : null}
-        />
+        <>
+          <PanelClubes
+            f={f}
+            carga={clubes}
+            rutas={rutas.datos?.length ?? null}
+            proximos={eventos.datos ? proximos.length : null}
+          />
+          <div style={{ marginTop: 16 }}>
+            <PanelEventos
+              f={f}
+              carga={eventos}
+              inscritos={inscritos}
+              filtro="proximos"
+              onEditar={setEditando}
+            />
+          </div>
+        </>
       )}
       <EditorEvento
         f={f}

@@ -141,10 +141,15 @@
   min-width: 0;
 }
 @media (min-width: 1024px) {
+  .adm-app {
+    height: 100vh;
+  }
   .adm-main {
-    padding: 28px 32px 64px;
-    max-width: 1280px;
+    padding: 16px 20px 24px;
+    max-width: none;
     width: 100%;
+    height: 100vh;
+    overflow: auto;
   }
 }
 
@@ -1109,6 +1114,77 @@ html:not(.tema-claro)
   stroke: hsl(var(--texto));
   stroke-width: 3;
 }
+.adm-pulso {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: calc(100vh - 40px);
+}
+.adm-anillos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.adm-anillo {
+  text-align: center;
+  background: hsl(var(--superficie));
+  border: 1px solid hsl(var(--borde));
+  border-radius: 16px;
+  padding: 8px 8px 10px;
+}
+.adm-anillo svg { width: 78px; height: 78px; }
+.adm-anillo .adm-num { margin-top: -52px; font-size: 18px; position: relative; }
+.adm-anillo .adm-lbl { margin-top: 28px; }
+.adm-anillo-fondo, .adm-anillo-trazo { fill: none; stroke-width: 6; }
+.adm-anillo-fondo { stroke: hsl(var(--borde)); }
+.adm-anillo-trazo {
+  stroke: hsl(var(--primario));
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 36px 36px;
+  animation: adm-trazo 0.9s ease;
+}
+@keyframes adm-trazo { from { stroke-dashoffset: 180; } }
+.adm-pantalla { display: flex; flex-direction: column; gap: 12px; min-height: calc(100vh - 40px); }
+.adm-mapa-lleno {
+  position: relative;
+  flex: 1;
+  min-height: 420px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid hsl(var(--borde));
+}
+.adm-mapa-flota {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: min(240px, 70%);
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  background: hsl(var(--superficie) / 0.92);
+  border: 1px solid hsl(var(--borde));
+}
+.adm-tira { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.adm-tira a { color: inherit; text-decoration: none; font-weight: 700; }
+.adm-clubes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.adm-dias { display: flex; gap: 4px; margin-top: 6px; }
+.adm-dias i {
+  width: 18px; height: 18px; border-radius: 99px; display: grid; place-items: center;
+  font-style: normal; font-size: 9px; font-weight: 700; color: hsl(var(--texto-3)); background: hsl(var(--borde));
+}
+.adm-dias i.on {
+  color: hsl(var(--sobre-primario));
+  background: linear-gradient(135deg, hsl(var(--primario-profundo)), hsl(var(--primario)));
+}
+.adm-ajustes {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  align-items: stretch;
+}
+.adm-ajustes .adm-card { height: 100%; }
 .adm-main button.adm-fila,
 .adm-main a.adm-fila {
   display: flex;

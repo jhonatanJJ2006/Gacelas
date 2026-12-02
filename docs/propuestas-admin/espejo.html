@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Propuesta B · Espejo denso</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0b1020;
+        --card: #141a2b;
+        --line: rgba(255, 255, 255, 0.08);
+        --ink: #f6f3ff;
+        --muted: #b7aec9;
+        --pri: #c084fc;
+        --deep: #3a1150;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font-family: Archivo, sans-serif; }
+      button { font: inherit; color: inherit; cursor: pointer; }
+      .app { display: grid; grid-template-columns: 88px 1fr; min-height: 100vh; }
+      nav { border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+      nav i { width: 42px; height: 42px; border-radius: 14px; background: #1c2438; display: grid; place-items: center; font-style: normal; font-size: 12px; }
+      nav i.on { background: linear-gradient(160deg, #7b1fa2, #4c1d95); }
+      main { padding: 22px 26px 48px; }
+      .kicker { color: var(--muted); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; margin: 0; }
+      h1 { font-family: Anton, sans-serif; font-weight: 400; font-style: italic; letter-spacing: 0.02em; font-size: 28px; margin: 4px 0 16px; }
+      .rejilla { display: grid; grid-template-columns: 1.3fr 0.9fr; gap: 14px; }
+      .hero {
+        background: linear-gradient(120deg, #3a1150, #24173f 50%, #191f2f);
+        border-radius: 18px 18px 18px 6px;
+        padding: 18px 18px 14px;
+      }
+      .hero h2 { font-family: Anton, sans-serif; font-style: italic; font-weight: 400; font-size: 32px; margin: 8px 0; line-height: 0.95; }
+      .hero h2 span { color: var(--pri); }
+      .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+      .kpi, .card { background: rgba(8, 10, 20, 0.35); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+      .kpi b, .anton { font-family: Anton, sans-serif; font-style: italic; font-size: 26px; display: block; }
+      .card { background: var(--card); }
+      .card h3 { margin: 0 0 8px; font-size: 15px; }
+      .hit {
+        display: flex; gap: 10px; align-items: center; width: 100%;
+        background: transparent; border: 0; border-top: 1px solid var(--line);
+        padding: 8px 0; text-align: left;
+      }
+      .mini { width: 72px; height: 44px; border-radius: 8px; flex: none;
+        background: linear-gradient(145deg, #5c3b2e, #1e3b34 60%, #2a3550); }
+      .tres { margin-top: 14px; display: grid; grid-template-columns: 1.1fr 0.9fr 0.8fr; gap: 14px; }
+      .barras { display: flex; align-items: end; gap: 3px; height: 64px; }
+      .barras i { flex: 1; background: #5b3d86; display: block; border-radius: 2px 2px 0 0; }
+      .velo { position: fixed; inset: 0; background: rgba(8, 6, 16, 0.6); display: flex; justify-content: flex-end; }
+      .velo[hidden] { display: none; }
+      .ficha { width: min(420px, 100%); height: 100%; background: #171326; padding: 22px 18px 40px; overflow: auto; border-left: 1px solid var(--line); }
+      .ficha h3 { font-family: Anton, sans-serif; font-style: italic; font-size: 32px; margin: 6px 0; }
+      .dato { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .dato div { background: #241838; border-radius: 12px; padding: 10px; }
+      .dato strong { font-family: Anton, sans-serif; font-style: italic; font-size: 22px; display: block; }
+      .cerrar { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 6px 12px; float: right; }
+      small, .muted { color: var(--muted); }
+      a { color: var(--pri); }
+      @media (max-width: 980px) {
+        .app { grid-template-columns: 1fr; }
+        nav { display: none; }
+        .rejilla, .tres, .kpis { grid-template-columns: 1fr 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <nav aria-label="Secciones">
+        <i class="on">Res</i><i>Mod</i><i>Usu</i><i>Rut</i><i>Rep</i>
+      </nav>
+      <main>
+        <p class="kicker"><a href="mesa.html">Ver la otra propuesta, Mesa de guardia</a></p>
+        <h1>Buenas tardes, Jhonatan</h1>
+        <div class="rejilla">
+          <section class="hero" aria-label="Casos por revisar">
+            <p class="kicker">6 abiertos · 3 de prioridad alta</p>
+            <h2>Tienes 6 casos<br><span>por revisar hoy</span></h2>
+            <p class="muted">El más antiguo: Zapatillas 2x1, publicación, hace 3 h.</p>
+            <p>
+              <button data-abre="caso" style="background:#7b1fa2;color:white;border:0;border-radius:999px;padding:10px 14px;font-weight:700">Atender siguiente caso</button>
+            </p>
+            <div class="kpis" data-testid="kpis">
+              <button class="kpi" data-abre="usuarios"><small>Usuarios</small><b>2.418</b><small>+126 en 7 días</small></button>
+              <div class="kpi"><small>Carreras 7 días</small><b>1.094</b></div>
+              <button class="kpi" data-abre="km"><small>Km 7 días</small><b>6.120</b></button>
+              <button class="kpi" data-abre="ruta"><small>Rutas</small><b>52</b><small>8 eventos · 14 clubes</small></button>
+            </div>
+          </section>
+          <section class="card" aria-label="Escenario de Loja">
+            <h3>Loja en vivo</h3>
+            <div class="mini" style="width:100%;height:140px"></div>
+            <button class="hit" data-abre="usuario"><span class="grow"><b>Andrea Montaño</b><br><small>Corriendo · Jipiro</small></span></button>
+            <button class="hit" data-abre="sos"><span><b>SOS activo</b><br><small>Andrea · hace 12 min</small></span></button>
+            <button class="hit" data-abre="usuario2"><span><b>Kevin Jaramillo</b><br><small>Racha de 12, en riesgo</small></span></button>
+          </section>
+        </div>
+        <section class="tres">
+          <article class="card">
+            <h3>Requiere atención</h3>
+            <button class="hit" data-abre="caso"><b>Con ese ritmo las pena…</b><br><small>Comentario · alta · hace 1,8 h</small></button>
+            <button class="hit" data-abre="caso"><b>Zapatillas 2x1</b><br><small>Publicación · hace 3 h</small></button>
+            <button class="hit" data-abre="usuario"><b>Suplantación de Valeria Celi</b><br><small>Usuario · hace 5 h</small></button>
+          </article>
+          <article class="card" aria-label="Kilómetros por día">
+            <h3>Kilómetros por día</h3>
+            <span class="anton">6.120,4</span>
+            <div class="barras"><i style="height:40%"></i><i style="height:70%"></i><i style="height:100%"></i><i style="height:55%"></i><i style="height:80%"></i><i style="height:45%"></i><i style="height:60%"></i></div>
+            <small>Retención 68%. Pico 27 nov.</small>
+          </article>
+          <article class="card" aria-label="Importación ECU 911">
+            <h3>Datos ECU 911</h3>
+            <span class="anton">843</span>
+            <small>Agrupaciones de oct 2026. Ruta del día: Jipiro, riesgo bajo.</small>
+            <button class="hit" data-abre="ruta"><span class="mini"></span><span><b>Jipiro</b><br><small>Foto, trazo y reseñas</small></span></button>
+          </article>
+        </section>
+        <p class="muted">Propuesta B. El héroe cabe en una columna. Cada tarjeta abre la misma ficha que la mesa de guardia.</p>
+      </main>
+    </div>
+    <div class="velo" id="velo" hidden>
+      <aside class="ficha" role="dialog" aria-modal="true">
+        <button class="cerrar" id="cerrar" type="button">Cerrar</button>
+        <p class="kicker" id="feye"></p>
+        <h3 id="ftit"></h3>
+        <p class="muted" id="fsub"></p>
+        <div class="dato" id="fdatos"></div>
+        <div id="fcuerpo"></div>
+      </aside>
+    </div>
+    <script>
+      const fichas = {
+        caso: ["Caso", "Comentario de acoso", "Bajo la carrera de Luis · prioridad alta", [["Alta","prioridad"],["2","reportes"],["2 h","vence"]], "<p>Texto reportado y el historial. Las acciones de moderar siguen en la cola.</p>"],
+        usuario: ["Corredora", "Andrea Montaño", "@andre.mont · racha 18 · 214 km", [["18","racha"],["214","km"],["3","logros"]], "<p>Últimas carreras con trazo, logros 5 km y 10 km, seguidores. Foto de perfil real cuando la cuenta tiene avatar.</p>"],
+        usuario2: ["En riesgo", "Kevin Jaramillo", "12 días · ayer fue la última", [["12","racha"],["2","esta semana"],["3","meta"]], "<p>Si hoy no corre, la racha se corta.</p>"],
+        sos: ["SOS", "Andrea Montaño", "Activa · señal hace 3 min", [["14","puntos"],["Activa","estado"],["Loja","zona"]], "<p>Coordenadas solo mientras la alerta sigue abierta.</p>"],
+        ruta: ["Ruta", "Parque Recreacional Jipiro", "3,2 km · foto · elevación plana", [["4,6","nota"],["128","corredores"],["bajo","riesgo"]], "<p>Fotos del bucket route-photos, reseñas y quién la corrió.</p>"],
+        km: ["Reportes", "6.120 km", "Retención 68%", [["68%","volvieron"],["14","días"],["28","pico"]], "<p>La serie completa está en Reportes.</p>"],
+        usuarios: ["Usuarios", "2.418 cuentas", "+126 en 7 días", [["126","altas"],["1","suspendida"],["7","días"]], "<p>Cada fila de Usuarios abre esta ficha.</p>"],
+      }
+      const velo = document.getElementById("velo")
+      function abrir(id) {
+        const f = fichas[id]
+        if (!f) return
+        document.getElementById("feye").textContent = f[0]
+        document.getElementById("ftit").textContent = f[1]
+        document.getElementById("fsub").textContent = f[2]
+        document.getElementById("fdatos").innerHTML = f[3].map(([v, e]) => `<div><strong>${v}</strong><small>${e}</small></div>`).join("")
+        document.getElementById("fcuerpo").innerHTML = f[4]
+        velo.hidden = false
+      }
+      document.getElementById("cerrar").onclick = () => { velo.hidden = true }
+      velo.addEventListener("mousedown", (e) => { if (e.target === velo) velo.hidden = true })
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") velo.hidden = true })
+      document.querySelectorAll("[data-abre]").forEach((n) => n.addEventListener("click", () => abrir(n.getAttribute("data-abre"))))
+    </script>
+  </body>
+</html>
