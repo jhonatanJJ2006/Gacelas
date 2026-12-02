@@ -31,6 +31,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('maplibre-gl')) return 'maplibre'
           if (id.includes('node_modules/three') || id.includes('@react-three')) return 'three'
           if (id.includes('@supabase/supabase-js')) return 'supabase'
           if (id.includes('@vis.gl/react-google-maps') || id.includes('@googlemaps')) return 'mapas'

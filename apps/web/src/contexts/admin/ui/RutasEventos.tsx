@@ -187,9 +187,7 @@ export function RutasEventos({
           onEditar={setEditando}
         />
       )}
-      {pestana === 'clubes' && (
-        <PanelClubes f={f} carga={clubes} eventos={eventos.datos ?? []} />
-      )}
+      {pestana === 'clubes' && <PanelClubes f={f} carga={clubes} eventos={eventos.datos ?? []} />}
       <EditorEvento
         f={f}
         editando={editando}
@@ -539,9 +537,16 @@ function FotosRuta({ f, id }: { f: FuenteAdmin; id: string }) {
   if (fotos.length === 0)
     return <Vacio titulo="Sin fotos" texto="Esta ruta no tiene fotos de corredores." />
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 12 }}>
+    <div
+      style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 12 }}
+    >
       {fotos.map((src) => (
-        <img key={src} src={src} alt="" style={{ width: '100%', borderRadius: 8, aspectRatio: '1', objectFit: 'cover' }} />
+        <img
+          key={src}
+          src={src}
+          alt=""
+          style={{ width: '100%', borderRadius: 8, aspectRatio: '1', objectFit: 'cover' }}
+        />
       ))}
     </div>
   )
@@ -828,11 +833,19 @@ function PanelClubes({
         <Vacio titulo="Aún no hay clubes" />
       ) : (
         <div className="adm-g2 adm-g-rut">
-          <section className="adm-card adm-pad" aria-label="Eventos del club" data-testid="ficha-club">
+          <section
+            className="adm-card adm-pad"
+            aria-label="Eventos del club"
+            data-testid="ficha-club"
+          >
             <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
               <h2 className="adm-h2">{actual ? `Eventos de ${actual.name}` : 'Eventos'}</h2>
               {actual && (
-                <button type="button" className="adm-btn adm-b-sec sm" onClick={() => setOculto(false)}>
+                <button
+                  type="button"
+                  className="adm-btn adm-b-sec sm"
+                  onClick={() => setOculto(false)}
+                >
                   Ficha
                 </button>
               )}
@@ -904,7 +917,12 @@ function PanelClubes({
             {actual.description || 'Sin descripción.'}
           </p>
           <div style={{ marginTop: 14 }}>
-            <Boton chico tipo="bad" aria={`Eliminar ${actual.id}`} onClick={() => setBorrar(actual)}>
+            <Boton
+              chico
+              tipo="bad"
+              aria={`Eliminar ${actual.id}`}
+              onClick={() => setBorrar(actual)}
+            >
               Eliminar club
             </Boton>
           </div>

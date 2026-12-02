@@ -267,7 +267,9 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
               }}
             >
               {(porPrioridad
-                ? [...lista].sort((a, b) => prioridadOrden(a.prioridad) - prioridadOrden(b.prioridad))
+                ? [...lista].sort(
+                    (a, b) => prioridadOrden(a.prioridad) - prioridadOrden(b.prioridad)
+                  )
                 : lista
               ).map((r, i, arr) => (
                 <li key={r.id}>
@@ -583,7 +585,8 @@ function LugarReporte({ f, r }: { f: FuenteAdmin; r: ReporteAdmin }) {
   if (r.target_type !== 'incidente')
     return <Vacio titulo="Sin lugar" texto="Este reporte no trae coordenadas." />
   const inc = vivo.datos?.incidentes.find((i) => i.id === r.target_id)
-  if (!inc) return <Vacio titulo="Sin lugar en el mapa" texto="No hay una posición para este incidente." />
+  if (!inc)
+    return <Vacio titulo="Sin lugar en el mapa" texto="No hay una posición para este incidente." />
   return (
     <div style={{ marginTop: 14, display: 'grid', gap: 8 }}>
       {inc.foto ? (

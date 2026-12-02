@@ -146,6 +146,7 @@ export default {
         'metric-huge': ['Anton', 'Archivo', 'sans-serif'],
         sans: ['Archivo', 'system-ui', 'sans-serif'],
         display: ['Anton', 'Archivo', 'sans-serif'],
+        mono: ['IBM Plex Mono', 'ui-monospace', 'monospace'],
       },
       fontSize: {
         'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],

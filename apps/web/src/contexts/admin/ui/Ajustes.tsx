@@ -2,7 +2,17 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useEnlaces } from './enlaces'
 import { VERSIONES_LEGALES } from '../../legal/api'
-import { Avatar, Boton, Cabecera, Chip, Confirmar, Flecha, Interruptor, Vacio, useCarga } from './kit'
+import {
+  Avatar,
+  Boton,
+  Cabecera,
+  Chip,
+  Confirmar,
+  Flecha,
+  Interruptor,
+  Vacio,
+  useCarga,
+} from './kit'
 import { clicTeclado } from './teclado'
 import {
   CLAVE_SLA,
@@ -97,7 +107,6 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
               ))}
           </ul>
         </Seccion>
-
 
         <PlazosSla
           f={f}

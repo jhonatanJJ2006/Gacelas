@@ -1,27 +1,14 @@
-import { useMap } from '@vis.gl/react-google-maps'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { guardarDestino } from '../../../shared/lib/destino'
-import { estiloEscalon } from '../../../shared/lib/movimiento'
-import { MapaBase } from '../../../shared/ui/mapa/MapaBase'
-import { MensajeError } from '../../../shared/ui/ui'
-import { RECUADRO_LOJA } from './MapaEscenario'
-import { useIdentidad } from '../../identidad/api'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  AtrasC4,
-  BotonC4,
-  ChipC4,
-  claseCampoC4,
-  claseEtiquetaC4,
-  FondoMapaC4,
-  IconoCampoC4,
-  IndicadorZonaC4,
-  MarcaC4,
-  SeparadorC4,
-  TarjetaC4,
-} from '../../identidad/ui/acceso/AccesoC4'
-import { BotonGoogle } from '../../identidad/ui/acceso/BotonGoogle'
-import { CampoContrasena } from '../../identidad/ui/acceso/CampoContrasena'
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
+import { estiloEscalon } from '../../../shared/lib/movimiento'
+import { useIdentidad } from '../../identidad/api'
 import { Ajustes } from './Ajustes'
 import { Estadisticas } from './Estadisticas'
 import { Moderacion } from './Moderacion'
@@ -32,185 +19,13 @@ import { RutasEventos } from './RutasEventos'
 import { Usuarios } from './Usuarios'
 import { Boton, Icono, useCarga } from './kit'
 import { fuenteDemo, fuenteSupabase, type FuenteAdmin } from './fuente'
+import { LoginPulso } from './pulso/LoginPulso'
 import './escenario.css'
-
-/** Encuadra la ciudad entera; el tilt del panel la deja en 3D sin acercar a una calle. */
-function EncuadrarLoja() {
-  const mapa = useMap()
-  const hecho = useRef(false)
-  useEffect(() => {
-    if (!mapa || hecho.current) return
-    mapa.fitBounds(
-      new google.maps.LatLngBounds(
-        { lat: RECUADRO_LOJA.sur, lng: RECUADRO_LOJA.oeste },
-        { lat: RECUADRO_LOJA.norte, lng: RECUADRO_LOJA.este },
-      ),
-      28,
-    )
-    const aviso = mapa.addListener('idle', () => {
-      if (hecho.current) return
-      hecho.current = true
-      mapa.setTilt(55)
-      aviso.remove()
-    })
-    return () => aviso.remove()
-  }, [mapa])
-  return null
-}
 
 function Marco({ children }: { children: ReactNode }) {
   return (
     <div className="adm" style={{ display: 'grid', placeItems: 'center', padding: 16 }}>
       {children}
-    </div>
-  )
-}
-
-function LoginAdmin() {
-  const navigate = useNavigate()
-  const lugar = useLocation()
-  const iniciar = useIdentidad((s) => s.iniciarSesion)
-  const [email, setEmail] = useState('')
-  const [pass, setPass] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [cargando, setCargando] = useState(false)
-  useEffect(() => {
-    guardarDestino(lugar.pathname + lugar.search)
-  }, [lugar.pathname, lugar.search])
-
-  const entrar = async (e: FormEvent) => {
-    e.preventDefault()
-    setCargando(true)
-    const r = await iniciar(email, pass)
-    setCargando(false)
-    if (!r.ok) setError(r.error)
-  }
-
-  return (
-    <div className="relative min-h-[100dvh] w-full bg-c2-bg lg:grid lg:grid-cols-2">
-      <div className="lg:hidden">
-        <FondoMapaC4 login />
-      </div>
-      <aside className="relative hidden min-h-[100dvh] overflow-hidden lg:block">
-        <MapaBase
-          modo3d
-          zoom={13}
-          controles={false}
-          className="absolute inset-0 h-full w-full"
-          alternativa={
-            <img
-              src="/images/mapa-login-c4.webp"
-              alt="Mapa de Loja"
-              className="h-full w-full object-cover object-center"
-            />
-          }
-        >
-          <EncuadrarLoja />
-        </MapaBase>
-        <div className="pointer-events-none absolute left-8 top-8 z-10">
-          <MarcaC4 />
-        </div>
-      </aside>
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-md flex-col lg:mx-0 lg:max-w-none lg:items-center lg:justify-center lg:bg-c2-bg lg:px-12">
-        <header className="flex items-center gap-3 px-5 pt-4 lg:hidden">
-          <AtrasC4 onClick={() => navigate('/')} />
-          <MarcaC4 />
-          <span className="flex-1" />
-          <ChipC4 texto="Administración" />
-        </header>
-        <div className="flex min-h-0 flex-1 items-end px-5 pb-3 lg:hidden">
-          <span className="short:hidden">
-            <IndicadorZonaC4 />
-          </span>
-        </div>
-        <div className="w-full px-5 pt-2 pb-6 lg:max-w-[400px] lg:px-0 lg:pt-0 lg:pb-0">
-          <div className="mb-6 hidden lg:block">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="text-[13px] font-medium text-c2-violeta"
-            >
-              Volver a la app
-            </button>
-          </div>
-          <TarjetaC4 alpha={0.96}>
-            <h1 className="font-display text-[24px] leading-[30px] tracking-[0.015em] text-text-primary">
-              Panel de administración
-            </h1>
-            <p className="mt-1.5 text-[13px] leading-[18px] text-text-secondary">
-              Entra con tu cuenta de administrador.
-            </p>
-            <form onSubmit={(e) => void entrar(e)} noValidate className="mt-5">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="admin-email" className={claseEtiquetaC4}>
-                  Correo electrónico
-                </label>
-                <div className="relative">
-                  <IconoCampoC4 icono="mail" />
-                  <input
-                    type="email"
-                    id="admin-email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value)
-                      setError(null)
-                    }}
-                    className={claseCampoC4}
-                    placeholder="tu@email.com"
-                    required
-                  />
-                </div>
-              </div>
-              <div className="mt-4 flex flex-col gap-1.5">
-                <div className="flex items-center">
-                  <label htmlFor="admin-password" className={`${claseEtiquetaC4} flex-1`}>
-                    Contraseña
-                  </label>
-                  <Link
-                    to="/recuperar-contrasena"
-                    className="text-[11px] font-medium leading-[14px] text-c2-violeta"
-                  >
-                    ¿Olvidaste tu contraseña?
-                  </Link>
-                </div>
-                <div className="relative">
-                  <IconoCampoC4 icono="lock" />
-                  <CampoContrasena
-                    id="admin-password"
-                    autoComplete="current-password"
-                    value={pass}
-                    onChange={(e) => {
-                      setPass(e.target.value)
-                      setError(null)
-                    }}
-                    className={claseCampoC4}
-                    placeholder="••••••••"
-                    required
-                  />
-                </div>
-              </div>
-              <div className="mt-2">
-                <MensajeError mensaje={error} />
-              </div>
-              <div className="mt-5">
-                <BotonC4
-                  type="submit"
-                  texto={cargando ? 'Entrando...' : 'Entrar al panel'}
-                  alto={48}
-                  tamTexto={16}
-                  disabled={cargando}
-                />
-              </div>
-            </form>
-            <SeparadorC4 />
-            <BotonGoogle />
-            <p className="pt-4 text-center text-[12px] leading-[18px] text-c2-muted">
-              Solo cuentas con rol de administrador.
-            </p>
-          </TarjetaC4>
-        </div>
-      </div>
     </div>
   )
 }
@@ -228,7 +43,7 @@ export function Admin() {
     void f.esAdmin().then(setPermitido)
   }, [f, sesion])
 
-  if (!f?.demo && !sesion) return <LoginAdmin />
+  if (!f?.demo && !sesion) return <LoginPulso />
   if (!f || permitido === false)
     return (
       <Marco>
@@ -264,7 +79,13 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
   const pendientes = m.datos?.reportes_pendientes
   const destinos: Destino[] = [
     { ruta: '', etiqueta: 'Pulso', etiquetaCorta: 'Pulso', icono: 'dashboard', grupo: 'operacion' },
-    { ruta: 'mapa', etiqueta: 'Mapa en vivo', etiquetaCorta: 'Mapa', icono: 'my_location', grupo: 'operacion' },
+    {
+      ruta: 'mapa',
+      etiqueta: 'Mapa en vivo',
+      etiquetaCorta: 'Mapa',
+      icono: 'my_location',
+      grupo: 'operacion',
+    },
     { ruta: 'comunidad', etiqueta: 'Comunidad', icono: 'groups', grupo: 'comunidad' },
     { ruta: 'rutas', etiqueta: 'Rutas', icono: 'route', grupo: 'comunidad' },
     { ruta: 'rachas', etiqueta: 'Rachas', icono: 'local_fire_department', grupo: 'comunidad' },
@@ -287,7 +108,13 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
       tambien: ['eventos'],
       grupo: 'comunidad',
     },
-    { ruta: 'estadisticas', etiqueta: 'Estadísticas', etiquetaCorta: 'Datos', icono: 'monitoring', grupo: 'analisis' },
+    {
+      ruta: 'estadisticas',
+      etiqueta: 'Estadísticas',
+      etiquetaCorta: 'Datos',
+      icono: 'monitoring',
+      grupo: 'analisis',
+    },
     {
       ruta: 'ajustes',
       etiqueta: 'Ajustes',

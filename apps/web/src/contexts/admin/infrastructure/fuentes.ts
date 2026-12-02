@@ -140,7 +140,12 @@ export interface FichaEvento {
   cupo: number | null
   route_id: string | null
   inscritos: { id: string; nombre: string; usuario: string; estado: string; fecha: string }[]
-  resultados: { nombre: string; puesto: number | null; segundos: number | null; km: number | null }[]
+  resultados: {
+    nombre: string
+    puesto: number | null
+    segundos: number | null
+    km: number | null
+  }[]
 }
 export interface FichaClub {
   id: string
@@ -817,7 +822,14 @@ export function fuenteDemo<R extends { status: string }, A, E>(
           : [],
       eventos:
         id === 'u0'
-          ? [{ id: 'e3', titulo: eventos[0].title, inicio: eventos[0].starts_at, lugar: eventos[0].location }]
+          ? [
+              {
+                id: 'e3',
+                titulo: eventos[0].title,
+                inicio: eventos[0].starts_at,
+                lugar: eventos[0].location,
+              },
+            ]
           : [],
     }
   }
@@ -834,7 +846,12 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       rating_avg: r.is_official ? 4.6 : 4.1,
       rating_count: 12,
       path: r.path,
-      elevation_profile: [r.elevation_m * 0.2, r.elevation_m * 0.5, r.elevation_m, r.elevation_m * 0.4],
+      elevation_profile: [
+        r.elevation_m * 0.2,
+        r.elevation_m * 0.5,
+        r.elevation_m,
+        r.elevation_m * 0.4,
+      ],
       fotos: [],
       resenas: [
         {
@@ -904,7 +921,13 @@ export function fuenteDemo<R extends { status: string }, A, E>(
         usuario: u.username,
         role: i === 0 ? 'owner' : 'member',
       })),
-      posts: [{ body: 'Salida del sábado, ritmo suave.', autor: 'Andrea Montaño', fecha: fechaDemo(ahora, -1, 18) }],
+      posts: [
+        {
+          body: 'Salida del sábado, ritmo suave.',
+          autor: 'Andrea Montaño',
+          fecha: fechaDemo(ahora, -1, 18),
+        },
+      ],
     }
   }
   const nada = () => Promise.resolve()
