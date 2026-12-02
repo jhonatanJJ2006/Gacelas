@@ -116,7 +116,7 @@ function BotonBuscar() {
       aria-label="Buscar rutas, corredores y clubes"
       data-testid="nav-buscar"
     >
-      <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 18 }}>
+      <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 20 }}>
         search
       </span>
       <span className="navc-busca-t">Buscar</span>

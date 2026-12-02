@@ -23,10 +23,42 @@ const montar = (ruta: string, ins?: number, clave = 'test.nav') =>
 describe('NavColapsable', () => {
   beforeEach(() => localStorage.clear())
 
-  it('marca la seccion activa y muestra su globo', () => {
+  it('marca la seccion activa', () => {
     montar('/x/casos')
     expect(screen.getByTestId('nav-b')).toHaveAttribute('aria-current', 'page')
     expect(screen.getByTestId('nav-a')).not.toHaveAttribute('aria-current')
+  })
+
+  it('cada item lleva su globo (visible solo con hover o foco por CSS), no solo el activo', () => {
+    const { container } = montar('/x/casos')
+    const globos = Array.from(container.querySelectorAll('.navc-riel .navc-globo')).map(
+      (g) => g.textContent
+    )
+    expect(globos).toEqual(['Inicio', 'Casos', 'Ajustes'])
+  })
+
+  it('el globo y la etiqueta corta de la barra movil usan su texto propio', () => {
+    render(
+      <MemoryRouter initialEntries={['/x']}>
+        <NavColapsable
+          items={[
+            {
+              id: 'a',
+              etiqueta: 'Rutas y eventos',
+              etiquetaCorta: 'Rutas',
+              globo: 'Rutas y eventos · 3',
+              a: '/x',
+              icono: 'map',
+            },
+          ]}
+        />
+      </MemoryRouter>
+    )
+    expect(screen.getByTestId('nav-a').querySelector('.navc-globo')).toHaveTextContent(
+      'Rutas y eventos · 3'
+    )
+    expect(screen.getByTestId('navm-a')).toHaveTextContent('Rutas')
+    expect(screen.getByTestId('navm-a')).toHaveAttribute('aria-label', 'Rutas y eventos')
   })
 
   it('solo muestra insignia con un conteo real mayor que cero', () => {

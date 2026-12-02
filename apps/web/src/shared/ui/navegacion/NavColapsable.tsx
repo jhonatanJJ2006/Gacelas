@@ -14,13 +14,15 @@ export interface ItemNav {
   /** Identificador estable del item. */
   id: string
   etiqueta: string
+  /** Etiqueta de una sola linea para la barra movil (por defecto la etiqueta completa). */
+  etiquetaCorta?: string
   /** Ruta absoluta (con query si hace falta). */
   a: string
   /** Nombre de un Material Symbol (outlined) o un nodo propio. */
   icono: string | ReactNode
   /** Cuenta real a mostrar sobre el icono; se omite si no hay numero o es 0. */
   insignia?: number
-  /** Texto del globo de la seccion activa (por defecto la etiqueta). */
+  /** Texto del globo del riel colapsado, visible solo con hover o foco de teclado (por defecto la etiqueta). */
   globo?: string
   /** Una linea corta separa un grupo del anterior cuando el valor cambia. */
   grupo?: string
@@ -126,6 +128,7 @@ export function NavColapsable({
         aria-label={etiqueta}
         className="navc-riel"
         data-expandido={!colapsado}
+        data-denso={items.length > 8}
         data-testid="nav-riel"
       >
         {usuario && (
@@ -176,11 +179,9 @@ export function NavColapsable({
                   </span>
                   <span className="navc-etq">{it.etiqueta}</span>
                   {n && <span className="navc-ins navc-ins-t">{n}</span>}
-                  {i === activo && (
-                    <span className="navc-globo" aria-hidden>
-                      {it.globo ?? it.etiqueta}
-                    </span>
-                  )}
+                  <span className="navc-globo" aria-hidden>
+                    {it.globo ?? it.etiqueta}
+                  </span>
                 </Link>
               </div>
             )
@@ -195,7 +196,7 @@ export function NavColapsable({
               onClick={() => setBuscando(true)}
               aria-label="Buscar o ir a una sección"
             >
-              <Icono v="search" tam={18} />
+              <Icono v="search" tam={20} />
               <span className="navc-busca-t">Buscar o ir a...</span>
               <kbd className="navc-atajo">Ctrl K</kbd>
             </button>
@@ -233,7 +234,7 @@ export function NavColapsable({
                   <Icono v={it.icono} />
                   {n && <span className="navc-ins">{n}</span>}
                 </span>
-                {it.etiqueta}
+                <span className="navc-slot-t">{it.etiquetaCorta ?? it.etiqueta}</span>
               </Link>
             )
           })}

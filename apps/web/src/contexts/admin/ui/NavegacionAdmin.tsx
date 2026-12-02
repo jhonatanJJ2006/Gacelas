@@ -9,6 +9,8 @@ export interface Destino {
   /** Ruta relativa a /admin ('' es el Resumen). */
   ruta: string
   etiqueta: string
+  /** Etiqueta de una linea para la barra movil. */
+  etiquetaCorta?: string
   icono: string
   /** Otras rutas que mantienen este destino activo. */
   tambien?: string[]
@@ -37,6 +39,7 @@ export function NavegacionAdmin({
   const items: ItemNav[] = destinos.map((d) => ({
     id: d.ruta || 'resumen',
     etiqueta: d.etiqueta,
+    etiquetaCorta: d.etiquetaCorta,
     a: `/admin/${d.ruta}${sufijo}`,
     icono: d.icono,
     insignia: d.insignia,

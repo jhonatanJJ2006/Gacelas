@@ -1,6 +1,6 @@
 /*
  * Navbar B "colapsable" (compartido por el panel de administracion y la app de usuario).
- * Escritorio: riel de 96 px (solo iconos, globo de etiqueta en la seccion activa, insignias sobre
+ * Escritorio: riel de 96 px (solo iconos, globo de etiqueta solo con hover o foco de teclado, insignias sobre
  * el icono) que se expande a 248 px. Movil: barra con burbuja elevada que salta a la seccion activa.
  * Los colores salen de variables --nc-*; quien lo use las define (ver escenario.css). Los valores
  * de abajo son solo el respaldo oscuro.
@@ -41,6 +41,7 @@
     position: sticky;
     top: 0;
     height: 100vh;
+    height: 100dvh;
     z-index: 30;
     width: var(--nc-ancho-colapsado);
     padding: 16px 0;
@@ -203,7 +204,7 @@
   position: absolute;
   left: calc(100% + 12px);
   top: 50%;
-  transform: translateY(-50%);
+  z-index: 5;
   white-space: nowrap;
   pointer-events: none;
   padding: 6px 12px;
@@ -213,7 +214,14 @@
   background: var(--nc-globo);
   color: var(--nc-sobre-globo);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
-  animation: navc-globo 0.25s ease both;
+  /* Oculto por defecto, tambien en la seccion activa: solo aparece con hover o foco de teclado. */
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-50%) translateX(-6px);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0s linear 0.15s;
 }
 .navc-globo::before {
   content: '';
@@ -226,14 +234,15 @@
   transform: translateY(-50%) rotate(45deg);
   border-radius: 2px;
 }
+.navc-riel[data-expandido='false'] .navc-item:hover .navc-globo,
+.navc-riel[data-expandido='false'] .navc-item:focus-visible .navc-globo {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%);
+  transition-delay: 0s;
+}
 .navc-riel[data-expandido='true'] .navc-globo {
   display: none;
-}
-@keyframes navc-globo {
-  from {
-    opacity: 0;
-    transform: translateY(-50%) translateX(-6px);
-  }
 }
 .navc-pie {
   margin-top: auto;
@@ -274,6 +283,9 @@
 .navc-busca {
   justify-content: flex-start;
 }
+.navc-riel[data-expandido='false'] .navc-busca {
+  justify-content: center;
+}
 .navc-atajo {
   margin-left: auto;
   font-size: 11px;
@@ -296,6 +308,52 @@
 .navc *:focus-visible {
   outline: 2px solid var(--nc-primario-texto);
   outline-offset: 2px;
+}
+
+/*
+ * Pantallas bajas: el pie (buscador y expandir) nunca queda cubierto ni recortado. Las listas largas
+ * (mas de 8 secciones, `data-denso`) se compactan desde 860 px de alto; todas, desde 600 px.
+ */
+@media (min-width: 1024px) and (max-height: 860px) {
+  .navc-riel[data-denso='true'] {
+    gap: 4px;
+  }
+  .navc-riel[data-denso='true'] .navc-item {
+    height: 44px;
+  }
+  .navc-riel[data-denso='true'][data-expandido='true'] .navc-item {
+    height: 40px;
+  }
+}
+@media (min-width: 1024px) and (max-height: 700px) {
+  .navc-riel[data-denso='true'] .navc-item {
+    height: 38px;
+  }
+  .navc-riel[data-denso='true'][data-expandido='true'] .navc-item {
+    height: 36px;
+  }
+  .navc-riel[data-denso='true'] .navc-lista {
+    gap: 2px;
+  }
+}
+@media (min-width: 1024px) and (max-height: 600px) {
+  .navc-riel {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    gap: 2px;
+  }
+  .navc-item {
+    height: 38px;
+  }
+  .navc-riel[data-expandido='true'] .navc-item {
+    height: 36px;
+  }
+  .navc-lista {
+    gap: 2px;
+  }
+  .navc-sep {
+    margin: 4px 12px;
+  }
 }
 
 /* ---------- Barra movil con burbuja ---------- */
@@ -326,9 +384,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
+  /* Los iconos se anclan arriba: una etiqueta mas larga nunca los sube ni los baja. */
+  justify-content: flex-start;
   gap: 3px;
-  padding-bottom: 9px;
+  padding-top: 23px;
   text-decoration: none;
   color: var(--nc-texto-3);
   font:
@@ -336,6 +395,18 @@
     system-ui,
     sans-serif;
   min-width: 0;
+}
+.navc-slot-t {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 13px;
+}
+@media (max-width: 400px) {
+  .navc-slot {
+    font-size: 10px;
+  }
 }
 .navc-slot[aria-current='page'] {
   color: var(--nc-primario-texto);
@@ -438,6 +509,6 @@
     transition: none !important;
   }
   .navc-globo {
-    animation: none !important;
+    transition: none !important;
   }
 }

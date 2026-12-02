@@ -100,7 +100,18 @@ test.describe('Escritorio', () => {
       'Perfil',
       'Ajustes',
     ])
-    await expect(riel.locator('.navc-globo')).toHaveText('Inicio')
+    // El globo de la etiqueta no es fijo: ni siquiera en la seccion activa se ve sin hover o foco.
+    const globoInicio = page.getByTestId('nav-inicio').locator('.navc-globo')
+    await expect(globoInicio).toHaveText('Inicio')
+    await expect(globoInicio).toBeHidden()
+    await page.getByTestId('nav-inicio').hover()
+    await expect(globoInicio).toBeVisible()
+    await page.mouse.move(600, 400)
+    await expect(globoInicio).toBeHidden()
+    await page.getByTestId('nav-correr').focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(page.getByTestId('nav-correr').locator('.navc-globo')).toBeVisible()
     // El contenido no queda debajo del riel.
     const izquierda = await page
       .getByTestId('panel-ranking')
@@ -111,7 +122,7 @@ test.describe('Escritorio', () => {
     await page.getByTestId('nav-alternar').click()
     await expect(riel).toHaveAttribute('data-expandido', 'true')
     await expect.poll(ancho).toBe(248)
-    await expect(riel.getByText('Clubes y grupos')).toBeVisible()
+    await expect(riel.locator('.navc-etq', { hasText: 'Clubes y grupos' })).toBeVisible()
     await expect(page.getByTestId('nav-buscar')).toBeVisible()
     if (process.env.CAPTURAS) {
       await page.waitForTimeout(500)
