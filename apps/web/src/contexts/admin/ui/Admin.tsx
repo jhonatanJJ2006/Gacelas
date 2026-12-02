@@ -141,6 +141,7 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
     {
       ruta: 'rutas',
       etiqueta: 'Rutas y eventos',
+      etiquetaCorta: 'Rutas',
       icono: 'map',
       tambien: ['eventos', 'clubes'],
       grupo: 'comunidad',
