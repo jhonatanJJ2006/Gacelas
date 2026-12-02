@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MapaEscenario } from './MapaEscenario'
-import { siguienteCaso, MOTIVOS, idCorto } from './casos'
+import { siguienteCaso, motivoDe, idCorto } from './casos'
 import {
   BarrasDia,
   Chip,
@@ -287,7 +287,7 @@ export function Resumen({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string;
                       {r.resumen}
                     </b>
                     <span className="adm-t2" style={{ fontSize: 12 }}>
-                      {definicionTipo(r.target_type).etiqueta} · {MOTIVOS[r.reason] ?? r.reason} ·{' '}
+                      {definicionTipo(r.target_type).etiqueta} · {motivoDe(r)} ·{' '}
                       {haceCuanto(r.created_at)}
                     </span>
                   </button>

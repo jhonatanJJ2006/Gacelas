@@ -147,6 +147,11 @@ export interface FuenteAdmin<R, A, E> {
   eventos(): Promise<EventoAdmin[]>
   guardarEvento(e: Partial<EventoAdmin> & { title: string }): Promise<void>
   rutas(): Promise<RutaAdmin[]>
+  /**
+   * Solo en datos de ejemplo: peor nivel de seguridad de la semana para una ruta. Sin este
+   * metodo el panel consulta el contexto de seguridad (servidor).
+   */
+  seguridadRuta?(id: string): Promise<'bajo' | 'medio' | 'alto' | null>
   enVivo(): Promise<EscenarioVivo | null>
   importacionesEcu(): Promise<ImportacionEcu[]>
   borrarRuta(id: string): Promise<void>
@@ -350,61 +355,160 @@ export function fuenteSupabase<R, A, E>(
 }
 
 /** Trazo de ejemplo (solo para ?demo) alrededor de un punto. */
+/** Trazado de ejemplo: un lazo cerrado alrededor de un punto de Loja (no es una ruta real). */
 function trazoEjemplo(lat: number, lng: number, variante: number): PuntoGeo[] {
-  return Array.from({ length: 12 }, (_, i) => ({
-    lat: lat + Math.sin(i * (0.7 + variante * 0.2)) * 0.004,
-    lng: lng + i * 0.0016,
-  }))
+  const n = 18
+  const radio = 0.0035 + variante * 0.0012
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = (i / n) * Math.PI * 2
+    const r = radio * (1 + 0.25 * Math.sin(a * (2 + variante)))
+    return { lat: lat + Math.sin(a) * r, lng: lng + Math.cos(a) * r * 1.4 }
+  })
 }
 
-/** Datos de ejemplo para revisar el panel en desarrollo sin servidor ni rol. */
+const HORA = 3_600_000
+const DIA = 24 * HORA
+
+/**
+ * Fecha de ejemplo relativa a [ahora]: [dias] adelante (o atras si es negativo) y, si se indica,
+ * a esa hora local. Asi el panel de ejemplo siempre tiene eventos proximos y accesos recientes.
+ */
+export function fechaDemo(ahora: number, dias: number, hora?: number, minuto = 0): string {
+  const d = new Date(ahora + dias * DIA)
+  if (hora != null) d.setHours(hora, minuto, 0, 0)
+  return d.toISOString()
+}
+
+/** Mes cerrado [atras] meses antes del actual (1 = el mes pasado), como { anio, mes } (1-12). */
+function mesDemo(ahora: number, atras: number) {
+  const d = new Date(ahora)
+  d.setDate(1)
+  d.setMonth(d.getMonth() - atras)
+  return { anio: d.getFullYear(), mes: d.getMonth() + 1 }
+}
+
+const NOMBRES_MES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+]
+
+/**
+ * Datos de ejemplo para revisar el panel en desarrollo sin servidor ni rol. Las fechas se calculan
+ * desde [ahora] (por defecto, el momento de abrir el panel). Todo vive en memoria: nada se envia
+ * al servidor.
+ */
 export function fuenteDemo<R extends { status: string }, A, E>(
   casos: CasosAdmin<R, A>,
   estadisticas: (desde: string, hasta: string) => E,
-  vivo: VivoAdmin | null = null
+  vivo: VivoAdmin | null = null,
+  ahora: number = Date.now()
 ): FuenteAdmin<R, A, E> {
-  const usuarios: UsuarioAdmin[] = [
-    ['Andrea Montaño', 'andre.mont', 214, null],
-    ['Kevin Jaramillo', 'kevin.jaramillo', 66, null],
-    ['Daniela Cueva', 'dani.cueva', 412, 'moderador'],
-    ['Luis Ordóñez', 'luiso.trail', 1020, null],
-    ['Jhonatan Jara', 'jhonatan', 880, 'admin'],
-  ].map(([n, u, km, role], i) => ({
+  const usuarios: UsuarioAdmin[] = (
+    [
+      ['Andrea Montaño', 'andre.mont', 214, null, false],
+      ['Kevin Jaramillo', 'kevin.jaramillo', 66, null, false],
+      ['Daniela Cueva', 'dani.cueva', 412, 'moderador', false],
+      ['Luis Ordóñez', 'luiso.trail', 1020, null, false],
+      ['Jhonatan Jara', 'jhonatan', 880, 'admin', false],
+      ['Sofía Paredes', 'sofi.paredes', 138, null, false],
+      ['Mateo Castillo', 'mateo.cas', 47, null, true],
+      ['Valeria Guamán', 'vale.guaman', 305, null, false],
+    ] as const
+  ).map(([n, u, km, role, suspendido], i) => ({
     id: `u${i}`,
-    username: u as string,
-    full_name: n as string,
-    created_at: new Date(2026, 9, 20 - i * 3).toISOString(),
-    suspended_at: null,
+    username: u,
+    full_name: n,
+    created_at: fechaDemo(ahora, -(9 + i * 6), 10),
+    suspended_at: suspendido ? fechaDemo(ahora, -2, 9) : null,
     role: role as UsuarioAdmin['role'],
-    carreras: Math.round((km as number) / 6),
-    km: km as number,
+    carreras: Math.round(km / 6),
+    km,
   }))
+  // Mismos ids y fechas que eventos_top de estadisticasDemo (inscritos).
   const eventos: EventoAdmin[] = [
     {
-      id: 'e1',
-      title: '10K Ciudad de Loja',
-      description: 'Carrera urbana por el centro histórico.',
-      starts_at: '2026-11-15T07:00:00-05:00',
-      location: 'Parque Central',
-      distance_km: 10,
+      id: 'e3',
+      title: 'Nocturna Puerta de la Ciudad',
+      description: 'Recorrido urbano de 5 km con luces, para todos los niveles.',
+      starts_at: fechaDemo(ahora, 2, 19),
+      location: 'Puerta de la Ciudad',
+      distance_km: 5,
       published: true,
     },
     {
       id: 'e2',
       title: 'Trail Podocarpus',
       description: 'Salida grupal de montaña.',
-      starts_at: '2026-11-29T06:30:00-05:00',
+      starts_at: fechaDemo(ahora, 6, 6, 30),
       location: 'Cajanuma',
       distance_km: 18,
       published: false,
     },
+    {
+      id: 'e4',
+      title: 'Media Maratón de Loja',
+      description: 'Circuito por la ciudad con hidratación cada 5 km.',
+      starts_at: fechaDemo(ahora, 20, 6),
+      location: 'Estadio Reina del Cisne',
+      distance_km: 21.1,
+      published: true,
+    },
+    {
+      id: 'e1',
+      title: '10K Ciudad de Loja',
+      description: 'Carrera urbana por el centro histórico.',
+      starts_at: fechaDemo(ahora, -14, 7),
+      location: 'Parque Central',
+      distance_km: 10,
+      published: true,
+    },
   ]
+  // Los ids coinciden con rutas_top de estadisticasDemo para que se vean los recorridos.
+  const rutas: RutaAdmin[] = (
+    [
+      ['loja-jipiro', 'Parque Recreacional Jipiro', 3.2, 'Fácil', 12, true, -3.9725, -79.2005],
+      ['loja-la-tebaida', 'Parque Lineal La Tebaida', 4.6, 'Fácil', 28, true, -4.0185, -79.2065],
+      ['loja-orillas-zamora', 'Orillas del Zamora', 6.1, 'Moderada', 54, true, -3.9935, -79.2015],
+      ['loja-villonaco', 'Subida al Villonaco', 9.4, 'Difícil', 512, true, -3.9985, -79.2635],
+      ['loja-pucara', 'Parque Pucará Podocarpus', 5.3, 'Moderada', 140, true, -4.0105, -79.1945],
+      ['r-pavas', 'Mirador Las Pavas', 7.8, 'Difícil', 186, false, -4.0005, -79.1905],
+    ] as const
+  ).map(([id, name, km, dif, desnivel, oficial, lat, lng], i) => ({
+    id,
+    name,
+    distance_km: km,
+    difficulty: dif,
+    elevation_m: desnivel,
+    is_official: oficial,
+    path: trazoEjemplo(lat, lng, i % 3),
+  }))
+  const seguridad: Record<string, 'bajo' | 'medio' | 'alto'> = {
+    'loja-jipiro': 'bajo',
+    'loja-la-tebaida': 'bajo',
+    'loja-orillas-zamora': 'medio',
+    'loja-villonaco': 'medio',
+    'r-pavas': 'alto',
+  }
+  const proximos = () =>
+    eventos.filter((e) => e.published && e.starts_at && new Date(e.starts_at).getTime() > ahora)
+      .length
   const ajustes: AjusteApp[] = [
     { key: 'mantenimiento', value: false },
     { key: 'registro_abierto', value: true },
     { key: 'version_minima_android', value: '1.0.0' },
     { key: 'sla_horas_moderacion', value: { alta: 4, media: 24, baja: 72 } },
   ]
+  // Version legal vigente (no es una fecha de actividad): coincide con la incluida en la build.
   let terminos = '2026-10-25'
   const respuestas: RespuestaRapida[] = [
     {
@@ -431,7 +535,7 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       km_7d: 6120.4,
       reportes_pendientes: (await casos.pendientes()).filter((r) => r.status === 'pendiente')
         .length,
-      eventos_proximos: 6,
+      eventos_proximos: proximos(),
       clubes: 14,
       rutas: 52,
     }),
@@ -462,40 +566,23 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       if (i >= 0) eventos[i] = nuevo
       else eventos.unshift(nuevo)
     },
-    rutas: () =>
-      Promise.resolve([
-        {
-          id: 'r1',
-          name: 'Parque Jipiro',
-          distance_km: 3.2,
-          difficulty: 'Fácil',
-          elevation_m: 12,
-          is_official: true,
-          path: trazoEjemplo(-3.9855, -79.2045, 0),
-        },
-        {
-          id: 'r2',
-          name: 'Mirador Las Pavas',
-          distance_km: 7.8,
-          difficulty: 'Difícil',
-          elevation_m: 186,
-          is_official: false,
-          path: trazoEjemplo(-4.0, -79.19, 1),
-        },
-      ]),
+    rutas: () => Promise.resolve(rutas),
+    seguridadRuta: (id) => Promise.resolve(seguridad[id] ?? null),
     enVivo: () => (vivo ? vivo.escenario() : Promise.resolve(null)),
     importacionesEcu: () =>
-      Promise.resolve([
-        { anio: 2026, mes: 10, agrupaciones: 843 },
-        { anio: 2026, mes: 9, agrupaciones: 816 },
-        { anio: 2026, mes: 8, agrupaciones: 0 },
-        { anio: 2026, mes: 7, agrupaciones: 861 },
-      ]),
-    borrarRuta: nada,
+      Promise.resolve(
+        [843, 816, 0, 861].map((agrupaciones, i) => ({ ...mesDemo(ahora, i + 1), agrupaciones }))
+      ),
+    async borrarRuta(id) {
+      const i = rutas.findIndex((r) => r.id === id)
+      if (i >= 0) rutas.splice(i, 1)
+    },
     clubes: () =>
       Promise.resolve([
         { id: 'c1', name: 'Club Gacelas Loja', description: 'Club principal.' },
         { id: 'c2', name: 'Runners UNL', description: 'Universitarios.' },
+        { id: 'c3', name: 'Trail Podocarpus', description: 'Salidas de montaña los domingos.' },
+        { id: 'c4', name: 'Madrugadores Jipiro', description: 'Rodajes suaves a las 06:00.' },
       ]),
     borrarClub: nada,
     ajustes: () => Promise.resolve(ajustes),
@@ -515,9 +602,9 @@ export function fuenteDemo<R extends { status: string }, A, E>(
           id: 's1',
           nombre: 'Andrea Montaño',
           activa: true,
-          started_at: new Date(Date.now() - 12 * 60_000).toISOString(),
+          started_at: new Date(ahora - 12 * 60_000).toISOString(),
           ended_at: null,
-          last_at: new Date(Date.now() - 3 * 60_000).toISOString(),
+          last_at: new Date(ahora - 3 * 60_000).toISOString(),
           lat: -3.9931,
           lng: -79.2042,
           puntos: 14,
@@ -526,8 +613,8 @@ export function fuenteDemo<R extends { status: string }, A, E>(
           id: 's2',
           nombre: 'Kevin Jaramillo',
           activa: false,
-          started_at: new Date(Date.now() - 5 * 3_600_000).toISOString(),
-          ended_at: new Date(Date.now() - 4.6 * 3_600_000).toISOString(),
+          started_at: new Date(ahora - 5 * HORA).toISOString(),
+          ended_at: new Date(ahora - 4.6 * HORA).toISOString(),
           last_at: null,
           lat: null,
           lng: null,
@@ -536,48 +623,52 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       ]),
     accesos: () =>
       Promise.resolve(
-        usuarios.slice(0, 4).map((u, i) => ({
+        usuarios.slice(0, 7).map((u, i) => ({
           id: u.id,
-          ultimo_acceso: new Date(Date.now() - (i + 1) * 3 * 3_600_000).toISOString(),
-          plataforma: i % 2 ? 'web' : 'android',
-          version_name: i % 2 ? '' : '1.0.2',
+          ultimo_acceso: new Date(ahora - (i + 1) * 2.5 * HORA).toISOString(),
+          plataforma: i % 3 === 1 ? 'web' : 'android',
+          version_name: i % 3 === 1 ? '' : i === 5 ? '1.0.1' : '1.0.2',
         }))
       ),
-    registroEcu: () =>
-      Promise.resolve([
+    registroEcu: () => {
+      const m = mesDemo(ahora, 1)
+      const periodo = `${m.anio}-${String(m.mes).padStart(2, '0')}`
+      return Promise.resolve([
         {
-          periodo: '2026-10',
-          archivo: 'incidentes_octubre_2026.csv',
+          periodo,
+          archivo: `incidentes_${NOMBRES_MES[m.mes - 1]}_${m.anio}.csv`,
           filas: 454099,
           filas_loja: 9997,
           estado: 'ok' as const,
-          mensaje: 'Periodos: 2026-10; agregados: 843',
-          fecha: '2026-11-20T14:22:39Z',
+          mensaje: `Periodos: ${periodo}; agregados: 843`,
+          fecha: fechaDemo(ahora, -9, 9, 22),
         },
-      ]),
+      ])
+    },
     versionesPublicadas: () =>
       Promise.resolve([
+        {
+          plataforma: 'android',
+          version_name: '1.0.2',
+          version_code: 10002,
+          canal: 'estable' as const,
+          publicada_en: fechaDemo(ahora, -1, 14, 5),
+          apk_bytes: 47215360,
+        },
         {
           plataforma: 'android',
           version_name: '1.0.1',
           version_code: 10001,
           canal: 'prerelease' as const,
-          publicada_en: '2026-11-22T00:17:09Z',
+          publicada_en: fechaDemo(ahora, -7, 19, 17),
           apk_bytes: 39876927,
-        },
-        {
-          plataforma: 'android',
-          version_name: '0.9.11',
-          version_code: 911,
-          canal: 'estable' as const,
-          publicada_en: '2026-11-05T03:38:40Z',
-          apk_bytes: 51820448,
         },
       ]),
     versionesEnUso: () =>
       Promise.resolve([
-        { plataforma: 'android', version_name: '1.0.2', version_code: 10002, usuarios: 2 },
-        { plataforma: 'web', version_name: '', version_code: null, usuarios: 1 },
+        { plataforma: 'android', version_name: '1.0.2', version_code: 10002, usuarios: 4 },
+        { plataforma: 'android', version_name: '1.0.1', version_code: 10001, usuarios: 1 },
+        { plataforma: 'web', version_name: '', version_code: null, usuarios: 2 },
       ]),
     respuestasRapidas: () =>
       Promise.resolve([...respuestas].sort((a, b) => a.titulo.localeCompare(b.titulo))),

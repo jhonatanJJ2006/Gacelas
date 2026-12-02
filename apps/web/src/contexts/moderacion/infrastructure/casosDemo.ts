@@ -56,7 +56,7 @@ export function casosDemo(): CasoRepositorio {
         'i2',
         'falso',
         'La foto es de otra ciudad y nadie más lo confirmó.',
-        'robo asalto en Av. Universitaria: me quitaron el celular',
+        'Robo en la Av. Universitaria: me quitaron el celular',
         'pendiente',
         2,
       ],

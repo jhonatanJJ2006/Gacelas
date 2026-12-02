@@ -275,11 +275,13 @@
   background: hsl(var(--superficie-elevada));
   border: 1px solid hsl(var(--borde));
 }
-button.adm-chip {
+button.adm-chip,
+a.adm-chip {
   cursor: pointer;
+  text-decoration: none;
 }
 button.adm-chip[aria-pressed='true'],
-button.adm-chip[aria-selected='true'] {
+.adm-chip[aria-selected='true'] {
   background: hsl(var(--primario) / 0.22);
   color: hsl(var(--primario-texto));
   border: 1px solid hsl(var(--primario) / 0.5);

@@ -32,7 +32,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * Panel en memoria con datos de ejemplo (los mismos que fuenteDemo de la web). Sirve para las
  * pruebas y las capturas; nunca se usa con una cuenta real (en la app la entrada exige servidor). [rol] simula la respuesta de is_admin/es_moderador.
  */
-class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminRepositorio {
+open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminRepositorio {
     var fallar: Boolean = false
 
     /** Simula que el escenario en vivo no responde (el resto del panel si). */

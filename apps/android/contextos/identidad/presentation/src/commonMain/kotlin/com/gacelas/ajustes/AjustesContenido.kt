@@ -136,6 +136,8 @@ fun AjustesContenido(
     onLegal: ((terminos: Boolean) -> Unit)? = null,
     // Solo llega con valor si el servidor confirmo rol admin o moderador (docs/ADMIN.md).
     onAdmin: (() -> Unit)? = null,
+    /** Panel con datos de ejemplo; solo llega con valor en la build debug. */
+    onAdminDemo: (() -> Unit)? = null,
     /** Vuelve a bajar todo el historial. Null lo oculta (pantallas que no tienen servidor). */
     onRecuperarDatos: (() -> Unit)? = null,
 ) {
@@ -228,10 +230,17 @@ fun AjustesContenido(
                 }
             })
         }
-        if (onAdmin != null) {
-            EtiquetaSeccion("Administración", "Solo para tu rol")
+        if (onAdmin != null || onAdminDemo != null) {
+            EtiquetaSeccion("Administración", if (onAdmin != null) "Solo para tu rol" else "Build de desarrollo")
             Tarjeta(padding = 0.dp, modifier = Modifier.testTag("ajustes-admin")) {
-                FilaAjuste(Icons.Filled.AdminPanelSettings, "Panel de administración", "Usuarios, moderación y métricas", colorIcono = GColors.C2Violeta, onClick = onAdmin)
+                if (onAdmin != null) {
+                    FilaAjuste(Icons.Filled.AdminPanelSettings, "Panel de administración", "Usuarios, moderación y métricas", colorIcono = GColors.C2Violeta, onClick = onAdmin)
+                }
+                if (onAdminDemo != null) {
+                    Box(Modifier.testTag("ajustes-admin-demo")) {
+                        FilaAjuste(Icons.Filled.AdminPanelSettings, "Panel de administración (demo)", "Datos de ejemplo, sin servidor", colorIcono = GColors.C2Violeta, onClick = onAdminDemo)
+                    }
+                }
             }
         }
         EtiquetaSeccion("Cuenta", "Seguridad y dispositivos")

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
   ESTADOS,
-  MOTIVOS,
+  motivoDe,
   estaAbierto,
   idCorto,
   nombreEstado,
@@ -211,7 +211,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
                       {r.resumen}
                     </span>
                     <span className="adm-t3" style={{ display: 'block', fontSize: 12 }}>
-                      {MOTIVOS[r.reason] ?? r.reason} · {r.total_reportes}{' '}
+                      {motivoDe(r)} · {r.total_reportes}{' '}
                       {r.total_reportes === 1 ? 'reporte' : 'reportes'}
                     </span>
                   </button>
@@ -282,7 +282,7 @@ function Detalle({ r }: { r: ReporteAdmin }) {
     >
       <div className="adm-fila adm-envuelve" style={{ marginBottom: 10 }}>
         <Chip tono="pri">{etiquetaTipo(r.target_type)}</Chip>
-        <Chip tono="bad">{MOTIVOS[r.reason] ?? r.reason}</Chip>
+        <Chip tono="bad">{motivoDe(r)}</Chip>
         <Chip tono={tonoEstado(r.status)}>{nombreEstado(r.status)}</Chip>
         {r.total_reportes > 1 && <Chip tono="ok">{r.total_reportes} reportes</Chip>}
         {r.prioridad && <Chip tono={TONO_PRIORIDAD[r.prioridad]}>Prioridad {r.prioridad}</Chip>}

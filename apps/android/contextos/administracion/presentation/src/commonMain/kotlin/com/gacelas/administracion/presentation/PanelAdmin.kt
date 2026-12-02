@@ -69,7 +69,7 @@ fun PanelAdmin(repo: AdminRepositorio?, onAtras: () -> Unit) {
 }
 
 @Composable
-fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: () -> Unit, inicial: SeccionAdmin? = null) {
+fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: () -> Unit, inicial: SeccionAdmin? = null, demo: Boolean = false) {
     var seccion by rememberSaveable { mutableStateOf(inicial?.name) }
     // Caso a mostrar al abrir Moderacion desde el Resumen ("Atender siguiente caso").
     var casoFoco by rememberSaveable { mutableStateOf<String?>(null) }
@@ -102,6 +102,15 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
                         SeccionAdmin.RutasYClubes -> RutasEventosAdmin(repo, onAtras, PestanaRutas.Rutas)
                         SeccionAdmin.Ajustes -> AjustesAdmin(repo, onAtras)
                     }
+                }
+                // Modo demo: aviso fijo para que nadie confunda los datos de ejemplo con los reales.
+                if (demo) {
+                    Text(
+                        "Datos de ejemplo · solo build de desarrollo",
+                        style = GType.labelMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto3,
+                        modifier = Modifier.fillMaxWidth().background(Esc.Card).padding(vertical = 4.dp).testTag("admin-demo-aviso"),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                 }
                 // Con un solo destino (moderador) no hay a donde saltar: no se muestra la barra.
                 if (items.size > 1) {
