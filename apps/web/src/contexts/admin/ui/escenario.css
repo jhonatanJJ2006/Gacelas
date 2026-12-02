@@ -646,3 +646,280 @@ button.adm-chip[aria-pressed='true'],
     animation: none !important;
   }
 }
+
+/*
+ * Diseno "Espejo" del contenido (propuesta 1 elegida, dic 2026): el contenido del panel usa la
+ * misma paleta C2 y la misma tipografia que la app del corredor (Anton en titulos y cifras,
+ * Archivo en textos). Solo afecta a .adm-main, asi que la navegacion conserva sus tokens.
+ * Las reglas sin condicion usan tokens y valen en los dos temas; los colores fijos del diseno
+ * oscuro van detras de html:not(.tema-claro) .adm:not([data-tema='claro']).
+ */
+.adm-main {
+  /* Linea fina de tarjetas, listas y tablas. */
+  --linea: hsl(var(--borde));
+}
+html:not(.tema-claro) .adm-app:not([data-tema='claro']) {
+  background: #0c1322;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
+  --fondo: 222 48% 9%;
+  --fondo-hundido: 222 48% 7%;
+  --superficie: 225 30% 14.1%;
+  --superficie-elevada: 221 25% 18.2%;
+  --borde: 224 20% 20%;
+  --borde-fuerte: 224 16% 28%;
+  --neutro: 224 13% 40%;
+  --texto: 0 0% 100%;
+  --texto-2: 222 16% 71%;
+  --texto-3: 224 13% 50.2%;
+  --primario: 271 91% 65.1%;
+  --primario-profundo: 283 68% 37.8%;
+  --primario-texto: 270 95% 75.3%;
+  --exito: 154 61% 63.3%;
+  --exito-texto: 154 61% 63.3%;
+  --sobre-exito: 222 48% 9%;
+  --peligro: 349 100% 65.1%;
+  --peligro-texto: 349 100% 77%;
+  --info: 209 100% 79.4%;
+  --info-texto: 209 100% 79.4%;
+  --realce-primario: 270 45% 17.3%;
+  --realce-peligro: 338 54% 20.4%;
+  --mapa-fondo: 220 44% 10.4%;
+  --linea: hsl(0 0% 100% / 0.07);
+}
+
+/*
+ * Tipografia: Anton en cursiva y mayusculas para titulos, y Anton en cursiva para cifras, como
+ * .font-display y .valor-c2 de index.css. Anton no trae cursiva: se sintetiza.
+ */
+.adm-main .adm-h1,
+.adm-main .adm-h2,
+.adm-main .adm-disp,
+.adm-main .adm-num {
+  font-style: italic;
+  font-synthesis: style;
+}
+.adm-main .adm-h1 {
+  font-family: 'Anton', 'Archivo', sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: clamp(28px, 3vw, 34px);
+  line-height: 1.05;
+}
+.adm-main .adm-h2,
+.adm-main .adm-disp {
+  font-family: 'Anton', 'Archivo', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+.adm-main .adm-h2 {
+  font-size: 20px;
+  line-height: 1.15;
+}
+.adm-main .adm-disp {
+  text-transform: uppercase;
+  line-height: 1.02;
+}
+.adm-main .adm-num {
+  font-family: 'Anton', 'Archivo', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+.adm-main .adm-kicker,
+.adm-main .adm-lbl {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: hsl(var(--texto-2));
+}
+
+/* Tarjetas */
+.adm-main .adm-card,
+.adm-main .adm-kpi {
+  border-radius: 12px;
+  border-color: var(--linea);
+}
+.adm-main .adm-card-el {
+  border-radius: 10px;
+  border-color: var(--linea);
+}
+.adm-main .adm-kpi .adm-num {
+  font-size: 28px;
+  line-height: 1.1;
+}
+/* Cifra dentro de una tarjeta destacada. */
+.adm-main .adm-stat {
+  background: hsl(var(--superficie));
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+.adm-main .adm-stat .adm-num {
+  display: block;
+  font-size: 28px;
+  line-height: 1.05;
+  margin-top: 8px;
+}
+/* Tarjeta destacada: realce violeta y esquina inferior derecha cortada (18 px). */
+.adm-main .adm-hero {
+  background: hsl(var(--realce-primario));
+  border: 1px solid hsl(var(--primario) / 0.35);
+}
+.adm-main .adm-cut {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+}
+.adm-main .adm-sos {
+  background: hsl(var(--realce-peligro));
+  border: 1px solid hsl(var(--peligro) / 0.45);
+}
+
+/* Botones */
+.adm-main .adm-btn {
+  border-radius: 8px;
+  font-weight: 800;
+}
+.adm-main .adm-b-pri {
+  background: linear-gradient(135deg, hsl(var(--primario-profundo)), hsl(var(--primario)));
+}
+.adm-main .adm-b-sec {
+  background: transparent;
+}
+
+/* Chips con borde del mismo tono, como en la app */
+.adm-main .adm-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid hsl(var(--t) / 0.35);
+  background: hsl(var(--t) / 0.14);
+}
+.adm-main .adm-chip.c-neu {
+  background: hsl(var(--superficie-elevada));
+  border-color: var(--linea);
+}
+.adm-main button.adm-chip[aria-pressed='true'],
+.adm-main button.adm-chip[aria-selected='true'] {
+  background: linear-gradient(135deg, hsl(var(--primario-profundo)), hsl(var(--primario)));
+  border-color: transparent;
+  color: hsl(var(--sobre-primario));
+}
+
+/* Campos */
+.adm-main .adm-input {
+  border-radius: 8px;
+}
+
+/* Barras: degradado violeta en la marca */
+.adm-main .adm-bars i {
+  border-radius: 3px 3px 0 0;
+}
+.adm-main .c-pri.adm-bars i:not(.on):not(.soft),
+.adm-main .c-pri .adm-bars i:not(.on):not(.soft) {
+  background: hsl(var(--primario) / 0.3);
+}
+.adm-main .c-pri.adm-bars i.on,
+.adm-main .c-pri .adm-bars i.on {
+  background: linear-gradient(180deg, hsl(var(--primario)), hsl(var(--primario-profundo)));
+}
+
+/* Tabla */
+.adm-main .adm-tabla td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--linea);
+}
+.adm-main .adm-tabla tbody tr[aria-selected='true'] td:first-child {
+  box-shadow: inset 3px 0 0 hsl(var(--primario));
+}
+
+/* Cola: fila con barra de prioridad a la izquierda */
+.adm-main .adm-caso {
+  border-radius: 10px;
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--linea);
+}
+.adm-main .adm-caso[aria-current='true'] {
+  background: hsl(var(--primario) / 0.14);
+  border-color: hsl(var(--primario) / 0.5);
+}
+.adm-main .adm-cita {
+  background: hsl(var(--superficie-elevada));
+  border-radius: 10px;
+}
+
+/* Lista con separadores (Requiere atencion, Contenido) */
+.adm-main .adm-lista {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.adm-main .adm-lista > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--linea);
+}
+.adm-main .adm-lista > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.adm-main .adm-sev {
+  width: 4px;
+  align-self: stretch;
+  border-radius: 2px;
+  flex: none;
+  background: hsl(var(--t));
+}
+
+/* Colores fijos del diseno oscuro (los mismos de la app del corredor). */
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-stat {
+  background: hsl(222 48% 9% / 0.55);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-hero {
+  background: linear-gradient(120deg, #3a1150 0%, #24173f 45%, #191f2f 100%);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-sos {
+  background: linear-gradient(180deg, #50182c 0%, #191f2f 60%);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-b-sec {
+  border-color: hsl(0 0% 100% / 0.22);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-chip.c-neu {
+  background: hsl(0 0% 100% / 0.06);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-input {
+  background: #141a29;
+  border-color: var(--linea);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .c-pri.adm-bars i:not(.on):not(.soft),
+html:not(.tema-claro)
+  .adm:not([data-tema='claro'])
+  .adm-main
+  .c-pri
+  .adm-bars
+  i:not(.on):not(.soft) {
+  background: #4a2a6e;
+}
+
+/* Resumen: banner + tarjeta lateral; segunda fila de tres tarjetas */
+@media (min-width: 1024px) {
+  .adm-main .adm-g-espejo {
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  }
+  .adm-main .adm-g-espejo-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.adm-main .adm-stats4 {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 768px) {
+  .adm-main .adm-stats4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

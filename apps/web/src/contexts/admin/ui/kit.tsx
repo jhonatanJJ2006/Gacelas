@@ -42,6 +42,7 @@ export function haceCuanto(iso: string | number, ahora = Date.now()): string {
 }
 
 export const entero = (n: number) => n.toLocaleString('es-EC')
+/** Un decimal en es-EC (6.120,4), igual que el panel movil (FormatoAdmin.kt). */
 export const decimal1 = (n: number) =>
   n.toLocaleString('es-EC', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
