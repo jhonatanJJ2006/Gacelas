@@ -90,11 +90,7 @@ export function MapaPunto({ lat, lng, etiqueta }: { lat: number; lng: number; et
         zoom={16}
         className="h-full"
         alternativa={
-          <MapaEscenario
-            corredores={[{ lat, lng }]}
-            incidentes={[]}
-            etiqueta={etiqueta}
-          />
+          <MapaEscenario corredores={[{ lat, lng }]} incidentes={[]} etiqueta={etiqueta} />
         }
       />
     </div>

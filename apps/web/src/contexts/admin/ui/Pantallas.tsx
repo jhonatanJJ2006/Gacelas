@@ -21,14 +21,18 @@ export function MapaVivo({ f, sufijo }: { f: FuenteAdmin; sufijo: string }) {
   const clubes = useCarga(() => f.clubes(), [f])
   const eventos = useCarga(() => f.eventos(), [f])
   const activas = (sos.datos ?? []).filter((a) => a.activa)
-  const sosMapa = activas.flatMap((a) => (a.lat != null && a.lng != null ? [{ ...a, lat: a.lat, lng: a.lng }] : []))
+  const sosMapa = activas.flatMap((a) =>
+    a.lat != null && a.lng != null ? [{ ...a, lat: a.lat, lng: a.lng }] : []
+  )
   const corredores = vivo.datos?.corredores ?? []
   const nombrados = corredores.filter((c) => c.id && c.nombre && c.nombre !== 'Corredor')
   return (
     <div className="adm-pantalla">
       <Cabecera
         kicker="Loja"
-        extra={<Chip tono={vivo.datos ? 'ok' : 'neu'}>{vivo.datos ? 'En vivo' : 'Sin fuente'}</Chip>}
+        extra={
+          <Chip tono={vivo.datos ? 'ok' : 'neu'}>{vivo.datos ? 'En vivo' : 'Sin fuente'}</Chip>
+        }
       >
         Mapa en vivo
       </Cabecera>
@@ -42,7 +46,9 @@ export function MapaVivo({ f, sufijo }: { f: FuenteAdmin; sufijo: string }) {
             if (c?.id) setSel({ tipo: 'usuario', id: c.id })
           }}
           onIncidente={(p) => {
-            const inc = (vivo.datos?.incidentes ?? []).find((x) => x.lat === p.lat && x.lng === p.lng)
+            const inc = (vivo.datos?.incidentes ?? []).find(
+              (x) => x.lat === p.lat && x.lng === p.lng
+            )
             if (!inc) return
             setSel({
               tipo: 'incidente',
@@ -62,7 +68,11 @@ export function MapaVivo({ f, sufijo }: { f: FuenteAdmin; sufijo: string }) {
         <aside className="adm-mapa-flota">
           <p className="adm-lbl">SOS</p>
           {activas[0] ? (
-            <button type="button" className="adm-fila-btn" onClick={() => setSel({ tipo: 'sos', alerta: activas[0] })}>
+            <button
+              type="button"
+              className="adm-fila-btn"
+              onClick={() => setSel({ tipo: 'sos', alerta: activas[0] })}
+            >
               <b>{activas[0].nombre}</b>
               <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
                 Activa · {haceCuanto(activas[0].started_at)}
@@ -77,10 +87,17 @@ export function MapaVivo({ f, sufijo }: { f: FuenteAdmin; sufijo: string }) {
             En el mapa
           </p>
           {nombrados.length === 0 ? (
-            <p className="adm-t2" style={{ fontSize: 13 }}>Nadie con nombre está compartiendo.</p>
+            <p className="adm-t2" style={{ fontSize: 13 }}>
+              Nadie con nombre está compartiendo.
+            </p>
           ) : (
             nombrados.slice(0, 6).map((c) => (
-              <button key={c.id} type="button" className="adm-chip c-ok" onClick={() => c.id && setSel({ tipo: 'usuario', id: c.id })}>
+              <button
+                key={c.id}
+                type="button"
+                className="adm-chip c-ok"
+                onClick={() => c.id && setSel({ tipo: 'usuario', id: c.id })}
+              >
                 {c.nombre}
               </button>
             ))
@@ -97,7 +114,12 @@ export function MapaVivo({ f, sufijo }: { f: FuenteAdmin; sufijo: string }) {
       </div>
       <div className="adm-tira">
         {(clubes.datos ?? []).slice(0, 4).map((c) => (
-          <button key={c.id} type="button" className="adm-card adm-pad adm-fila-btn" onClick={() => setSel({ tipo: 'club', id: c.id })}>
+          <button
+            key={c.id}
+            type="button"
+            className="adm-card adm-pad adm-fila-btn"
+            onClick={() => setSel({ tipo: 'club', id: c.id })}
+          >
             <b>{c.name}</b>
           </button>
         ))}
@@ -107,7 +129,12 @@ export function MapaVivo({ f, sufijo }: { f: FuenteAdmin; sufijo: string }) {
           </Link>
         ))}
       </div>
-      <FichaPanel f={f} seleccion={sel} onCerrar={() => setSel(null)} onPersona={(id) => setSel({ tipo: 'usuario', id })} />
+      <FichaPanel
+        f={f}
+        seleccion={sel}
+        onCerrar={() => setSel(null)}
+        onPersona={(id) => setSel({ tipo: 'usuario', id })}
+      />
     </div>
   )
 }
@@ -121,13 +148,19 @@ export function Comunidad({ f, sufijo }: { f: FuenteAdmin; sufijo: string }) {
   const posts = feed.datos ?? []
   return (
     <>
-      <Cabecera kicker="Comunidad" extra={<Link to={`/admin/clubes${sufijo}`}>Clubes y eventos</Link>}>
+      <Cabecera
+        kicker="Comunidad"
+        extra={<Link to={`/admin/clubes${sufijo}`}>Clubes y eventos</Link>}
+      >
         Comunidad
       </Cabecera>
       <ErrorCarga mensaje={feed.error} />
       <div style={{ display: 'grid', gap: 10, maxWidth: 640 }}>
         {posts.length === 0 ? (
-          <Vacio titulo="Sin publicaciones" texto={feed.error ?? 'Nadie ha compartido una carrera.'} />
+          <Vacio
+            titulo="Sin publicaciones"
+            texto={feed.error ?? 'Nadie ha compartido una carrera.'}
+          />
         ) : (
           posts.map((p, i) => (
             <button
@@ -143,7 +176,11 @@ export function Comunidad({ f, sufijo }: { f: FuenteAdmin; sufijo: string }) {
                 {decimal1(p.km)} km · {ritmo(p.ritmo_seg)} /km · {entero(p.likes)} me gusta
               </span>
               {p.imagen && (
-                <img src={p.imagen} alt="" style={{ width: '100%', borderRadius: 10, marginTop: 8 }} />
+                <img
+                  src={p.imagen}
+                  alt=""
+                  style={{ width: '100%', borderRadius: 10, marginTop: 8 }}
+                />
               )}
             </button>
           ))
@@ -186,7 +223,12 @@ export function Comunidad({ f, sufijo }: { f: FuenteAdmin; sufijo: string }) {
           />
         </div>
       </section>
-      <FichaPanel f={f} seleccion={sel} onCerrar={() => setSel(null)} onPersona={(id) => setSel({ tipo: 'usuario', id })} />
+      <FichaPanel
+        f={f}
+        seleccion={sel}
+        onCerrar={() => setSel(null)}
+        onPersona={(id) => setSel({ tipo: 'usuario', id })}
+      />
     </>
   )
 }
@@ -227,7 +269,12 @@ export function Rachas({ f }: { f: FuenteAdmin }) {
           ))}
         </ul>
       )}
-      <FichaPanel f={f} seleccion={sel} onCerrar={() => setSel(null)} onPersona={(id) => setSel({ tipo: 'usuario', id })} />
+      <FichaPanel
+        f={f}
+        seleccion={sel}
+        onCerrar={() => setSel(null)}
+        onPersona={(id) => setSel({ tipo: 'usuario', id })}
+      />
     </>
   )
 }

@@ -66,7 +66,10 @@ function Foto({ src, alt }: { src: string; alt: string }) {
 
 function Cifras({ celdas }: { celdas: [string, string][] }) {
   return (
-    <div className="adm-tres" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '12px 0' }}>
+    <div
+      className="adm-tres"
+      style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '12px 0' }}
+    >
       {celdas.map(([v, e]) => (
         <div key={e} className="adm-stat" style={{ padding: '8px 10px' }}>
           <p className="adm-num" style={{ fontSize: 20 }}>
@@ -128,7 +131,8 @@ function CuerpoUsuario({ u }: { u: FichaUsuario }) {
                 <b style={{ fontSize: 13.5 }}>{c.titulo}</b>
                 <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
                   {decimal1(c.km)} km · {ritmo(c.ritmo_seg)} /km
-                  {c.duracion_seg ? ` · ${Math.round(c.duracion_seg / 60)} min` : ''} · {haceCuanto(c.inicio)}
+                  {c.duracion_seg ? ` · ${Math.round(c.duracion_seg / 60)} min` : ''} ·{' '}
+                  {haceCuanto(c.inicio)}
                 </span>
               </span>
             </li>
@@ -187,11 +191,17 @@ function CuerpoRuta({ r, onPersona }: { r: FichaRuta; onPersona?: (id: string) =
     <>
       <p className="adm-t2" style={{ fontSize: 13 }}>
         {decimal1(Number(r.distance_km))} km · +{entero(Number(r.elevation_m))} m · {r.difficulty}
-        {r.rating_avg != null ? ` · ${decimal1(Number(r.rating_avg))} (${entero(r.rating_count)})` : ''}
+        {r.rating_avg != null
+          ? ` · ${decimal1(Number(r.rating_avg))} (${entero(r.rating_count)})`
+          : ''}
       </p>
       <Chip tono={r.is_official ? 'ok' : 'neu'}>{r.is_official ? 'Oficial' : 'Comunitaria'}</Chip>
       <Foto src={foto} alt={`Foto de ${r.name}`} />
-      {!foto && <p className="adm-t3" style={{ fontSize: 12 }}>Sin fotos en esta ruta.</p>}
+      {!foto && (
+        <p className="adm-t3" style={{ fontSize: 12 }}>
+          Sin fotos en esta ruta.
+        </p>
+      )}
       <Trazo puntos={r.path} nombre={r.name} />
       {r.corredores.length > 0 && (
         <>
@@ -201,7 +211,11 @@ function CuerpoRuta({ r, onPersona }: { r: FichaRuta; onPersona?: (id: string) =
           <ul className="adm-lista">
             {r.corredores.map((c) => (
               <li key={c.id}>
-                <button type="button" className="adm-fila-btn adm-grow" onClick={() => onPersona?.(c.id)}>
+                <button
+                  type="button"
+                  className="adm-fila-btn adm-grow"
+                  onClick={() => onPersona?.(c.id)}
+                >
                   <b style={{ fontSize: 13.5 }}>{c.nombre}</b>
                   <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
                     {entero(c.veces)} veces · {haceCuanto(c.ultima)}
@@ -254,7 +268,11 @@ function CuerpoEvento({ e, onPersona }: { e: FichaEvento; onPersona?: (id: strin
         <ul className="adm-lista">
           {e.inscritos.map((p) => (
             <li key={p.id}>
-              <button type="button" className="adm-fila-btn adm-grow" onClick={() => onPersona?.(p.id)}>
+              <button
+                type="button"
+                className="adm-fila-btn adm-grow"
+                onClick={() => onPersona?.(p.id)}
+              >
                 <b style={{ fontSize: 13.5 }}>{p.nombre}</b>
                 <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
                   {p.estado === 'waitlist' ? 'Lista de espera' : 'Confirmado'}
@@ -305,7 +323,11 @@ function CuerpoClub({ c, onPersona }: { c: FichaClub; onPersona?: (id: string) =
       <ul className="adm-lista">
         {c.miembros.map((m) => (
           <li key={m.id}>
-            <button type="button" className="adm-fila-btn adm-grow" onClick={() => onPersona?.(m.id)}>
+            <button
+              type="button"
+              className="adm-fila-btn adm-grow"
+              onClick={() => onPersona?.(m.id)}
+            >
               <b style={{ fontSize: 13.5 }}>{m.nombre}</b>
               <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
                 {m.role}
@@ -401,18 +423,17 @@ export function FichaPanel({
   extra?: ReactNode
   onPersona?: (id: string) => void
 }) {
-  const clave =
-    !seleccion
-      ? ''
-      : seleccion.tipo === 'caso'
-        ? `caso:${seleccion.reporte.id}`
-        : seleccion.tipo === 'sos'
-          ? `sos:${seleccion.alerta.id}`
-          : seleccion.tipo === 'incidente'
-            ? `inc:${seleccion.id}`
-            : seleccion.tipo === 'publicacion'
-              ? `post:${seleccion.post.id}`
-              : `${seleccion.tipo}:${seleccion.id}`
+  const clave = !seleccion
+    ? ''
+    : seleccion.tipo === 'caso'
+      ? `caso:${seleccion.reporte.id}`
+      : seleccion.tipo === 'sos'
+        ? `sos:${seleccion.alerta.id}`
+        : seleccion.tipo === 'incidente'
+          ? `inc:${seleccion.id}`
+          : seleccion.tipo === 'publicacion'
+            ? `post:${seleccion.post.id}`
+            : `${seleccion.tipo}:${seleccion.id}`
   const carga = useCarga(async () => {
     const marca = clave
     if (
@@ -439,13 +460,13 @@ export function FichaPanel({
           ? nombreTipo(seleccion.tipoId ?? '')
           : seleccion?.tipo === 'publicacion'
             ? seleccion.post.autor
-          : seleccion?.tipo === 'usuario'
-            ? ((fresco as FichaUsuario | null)?.full_name ?? 'Persona')
-            : seleccion?.tipo === 'ruta'
-              ? ((fresco as FichaRuta | null)?.name ?? 'Ruta')
-              : seleccion?.tipo === 'evento'
-                ? ((fresco as FichaEvento | null)?.title ?? 'Evento')
-                : ((fresco as FichaClub | null)?.name ?? 'Club')
+            : seleccion?.tipo === 'usuario'
+              ? ((fresco as FichaUsuario | null)?.full_name ?? 'Persona')
+              : seleccion?.tipo === 'ruta'
+                ? ((fresco as FichaRuta | null)?.name ?? 'Ruta')
+                : seleccion?.tipo === 'evento'
+                  ? ((fresco as FichaEvento | null)?.title ?? 'Evento')
+                  : ((fresco as FichaClub | null)?.name ?? 'Club')
 
   return (
     <PanelLateral

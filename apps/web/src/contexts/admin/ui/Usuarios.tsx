@@ -431,7 +431,11 @@ function Ficha({
   )
 }
 
-function Historial({ ficha }: { ficha: Awaited<ReturnType<FuenteAdmin['usuarioFicha']>> | undefined }) {
+function Historial({
+  ficha,
+}: {
+  ficha: Awaited<ReturnType<FuenteAdmin['usuarioFicha']>> | undefined
+}) {
   if (!ficha) return null
   const bloques = [
     {
@@ -471,7 +475,9 @@ function Historial({ ficha }: { ficha: Awaited<ReturnType<FuenteAdmin['usuarioFi
       )}
       {bloques.map((b) => (
         <div key={b.titulo}>
-          <h3 className="adm-h2" style={{ fontSize: 15 }}>{b.titulo}</h3>
+          <h3 className="adm-h2" style={{ fontSize: 15 }}>
+            {b.titulo}
+          </h3>
           {b.filas.length === 0 ? (
             <Vacio titulo={b.vacio} />
           ) : (
@@ -480,7 +486,9 @@ function Historial({ ficha }: { ficha: Awaited<ReturnType<FuenteAdmin['usuarioFi
                 <li key={x.id}>
                   <span>
                     <b style={{ fontSize: 13.5 }}>{x.titulo}</b>
-                    <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>{x.nota}</span>
+                    <span className="adm-t2" style={{ display: 'block', fontSize: 12 }}>
+                      {x.nota}
+                    </span>
                   </span>
                 </li>
               ))}
