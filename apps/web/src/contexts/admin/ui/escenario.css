@@ -649,8 +649,13 @@ button.adm-chip[aria-selected='true'] {
  * Diseno "Espejo" del contenido (propuesta 1 elegida, dic 2026): el contenido del panel usa la
  * misma paleta C2 y la misma tipografia que la app del corredor (Anton en titulos y cifras,
  * Archivo en textos). Solo afecta a .adm-main, asi que la navegacion conserva sus tokens.
- * En tema claro se mantienen los tokens claros de arriba.
+ * Las reglas sin condicion usan tokens y valen en los dos temas; los colores fijos del diseno
+ * oscuro van detras de html:not(.tema-claro) .adm:not([data-tema='claro']).
  */
+.adm-main {
+  /* Linea fina de tarjetas, listas y tablas. */
+  --linea: hsl(var(--borde));
+}
 html:not(.tema-claro) .adm-app:not([data-tema='claro']) {
   background: #0c1322;
 }
@@ -678,6 +683,7 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
   --realce-primario: 270 45% 17.3%;
   --realce-peligro: 338 54% 20.4%;
   --mapa-fondo: 220 44% 10.4%;
+  --linea: hsl(0 0% 100% / 0.07);
 }
 
 /*
@@ -728,17 +734,14 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
 }
 
 /* Tarjetas */
-.adm-main .adm-card {
+.adm-main .adm-card,
+.adm-main .adm-kpi {
   border-radius: 12px;
-  border-color: hsl(0 0% 100% / 0.07);
+  border-color: var(--linea);
 }
 .adm-main .adm-card-el {
   border-radius: 10px;
-  border-color: hsl(0 0% 100% / 0.07);
-}
-.adm-main .adm-kpi {
-  border-radius: 12px;
-  border-color: hsl(0 0% 100% / 0.07);
+  border-color: var(--linea);
 }
 .adm-main .adm-kpi .adm-num {
   font-size: 28px;
@@ -746,8 +749,8 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
 }
 /* Cifra dentro de una tarjeta destacada. */
 .adm-main .adm-stat {
-  background: hsl(222 48% 9% / 0.55);
-  border: 1px solid hsl(0 0% 100% / 0.07);
+  background: hsl(var(--superficie));
+  border: 1px solid var(--linea);
   border-radius: 10px;
   padding: 14px;
   min-width: 0;
@@ -758,16 +761,16 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
   line-height: 1.05;
   margin-top: 8px;
 }
-/* Tarjeta destacada: degradado violeta y esquina inferior derecha cortada (18 px). */
+/* Tarjeta destacada: realce violeta y esquina inferior derecha cortada (18 px). */
 .adm-main .adm-hero {
-  background: linear-gradient(120deg, #3a1150 0%, #24173f 45%, #191f2f 100%);
+  background: hsl(var(--realce-primario));
   border: 1px solid hsl(var(--primario) / 0.35);
 }
 .adm-main .adm-cut {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
 }
 .adm-main .adm-sos {
-  background: linear-gradient(180deg, #50182c 0%, #191f2f 60%);
+  background: hsl(var(--realce-peligro));
   border: 1px solid hsl(var(--peligro) / 0.45);
 }
 
@@ -777,11 +780,10 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
   font-weight: 800;
 }
 .adm-main .adm-b-pri {
-  background: linear-gradient(135deg, #7b1fa2, #a855f7);
+  background: linear-gradient(135deg, hsl(var(--primario-profundo)), hsl(var(--primario)));
 }
 .adm-main .adm-b-sec {
   background: transparent;
-  border-color: hsl(0 0% 100% / 0.22);
 }
 
 /* Chips con borde del mismo tono, como en la app */
@@ -792,21 +794,19 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
   background: hsl(var(--t) / 0.14);
 }
 .adm-main .adm-chip.c-neu {
-  background: hsl(0 0% 100% / 0.06);
-  border-color: hsl(0 0% 100% / 0.07);
+  background: hsl(var(--superficie-elevada));
+  border-color: var(--linea);
 }
 .adm-main button.adm-chip[aria-pressed='true'],
 .adm-main button.adm-chip[aria-selected='true'] {
-  background: linear-gradient(135deg, #7b1fa2, #a855f7);
+  background: linear-gradient(135deg, hsl(var(--primario-profundo)), hsl(var(--primario)));
   border-color: transparent;
-  color: #fff;
+  color: hsl(var(--sobre-primario));
 }
 
 /* Campos */
 .adm-main .adm-input {
   border-radius: 8px;
-  background: #141a29;
-  border-color: hsl(0 0% 100% / 0.07);
 }
 
 /* Barras: degradado violeta en la marca */
@@ -815,17 +815,17 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
 }
 .adm-main .c-pri.adm-bars i:not(.on):not(.soft),
 .adm-main .c-pri .adm-bars i:not(.on):not(.soft) {
-  background: #4a2a6e;
+  background: hsl(var(--primario) / 0.3);
 }
 .adm-main .c-pri.adm-bars i.on,
 .adm-main .c-pri .adm-bars i.on {
-  background: linear-gradient(180deg, #a855f7, #7b1fa2);
+  background: linear-gradient(180deg, hsl(var(--primario)), hsl(var(--primario-profundo)));
 }
 
 /* Tabla */
 .adm-main .adm-tabla td {
   padding: 12px 10px;
-  border-bottom: 1px solid hsl(0 0% 100% / 0.07);
+  border-bottom: 1px solid var(--linea);
 }
 .adm-main .adm-tabla tbody tr[aria-selected='true'] td:first-child {
   box-shadow: inset 3px 0 0 hsl(var(--primario));
@@ -836,7 +836,7 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
   border-radius: 10px;
   background: transparent;
   border-color: transparent;
-  border-bottom-color: hsl(0 0% 100% / 0.07);
+  border-bottom-color: var(--linea);
 }
 .adm-main .adm-caso[aria-current='true'] {
   background: hsl(var(--primario) / 0.14);
@@ -858,7 +858,7 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
   align-items: center;
   gap: 12px;
   padding: 11px 0;
-  border-top: 1px solid hsl(0 0% 100% / 0.07);
+  border-top: 1px solid var(--linea);
 }
 .adm-main .adm-lista > li:first-child {
   border-top: 0;
@@ -870,6 +870,36 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
   border-radius: 2px;
   flex: none;
   background: hsl(var(--t));
+}
+
+/* Colores fijos del diseno oscuro (los mismos de la app del corredor). */
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-stat {
+  background: hsl(222 48% 9% / 0.55);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-hero {
+  background: linear-gradient(120deg, #3a1150 0%, #24173f 45%, #191f2f 100%);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-sos {
+  background: linear-gradient(180deg, #50182c 0%, #191f2f 60%);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-b-sec {
+  border-color: hsl(0 0% 100% / 0.22);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-chip.c-neu {
+  background: hsl(0 0% 100% / 0.06);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-input {
+  background: #141a29;
+  border-color: var(--linea);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .c-pri.adm-bars i:not(.on):not(.soft),
+html:not(.tema-claro)
+  .adm:not([data-tema='claro'])
+  .adm-main
+  .c-pri
+  .adm-bars
+  i:not(.on):not(.soft) {
+  background: #4a2a6e;
 }
 
 /* Resumen: banner + tarjeta lateral; segunda fila de tres tarjetas */

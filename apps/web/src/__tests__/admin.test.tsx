@@ -80,9 +80,10 @@ describe('panel de administración', () => {
     expect(screen.getByRole('region', { name: 'Importación ECU 911' })).toBeInTheDocument()
   })
 
-  it('los decimales del panel usan punto, como la app del corredor', () => {
-    expect(decimal1(6120.44)).toBe('6120.4')
-    expect(decimal1(10)).toBe('10.0')
+  it('los decimales del panel usan coma (es-EC), como el panel movil', () => {
+    // ICU puede no agrupar los miles con 4 cifras: 6.120,4 o 6120,4.
+    expect(decimal1(6120.44)).toMatch(/^6\.?120,4$/)
+    expect(decimal1(10)).toBe('10,0')
   })
 
   it('asignarme el siguiente caso toma el pendiente mas antiguo (en revision)', async () => {

@@ -416,7 +416,10 @@ function Stat({
       <span className="adm-num" style={tono ? { color: 'hsl(var(--tt))' } : undefined}>
         {valor}
         {unidad && (
-          <small className="adm-t2" style={{ fontFamily: 'Archivo', fontSize: 12, marginLeft: 4 }}>
+          <small
+            className="adm-t2"
+            style={{ fontFamily: 'Archivo', fontStyle: 'normal', fontSize: 12, marginLeft: 4 }}
+          >
             {unidad}
           </small>
         )}
@@ -436,7 +439,7 @@ function Stat({
 function Mini({ etiqueta, valor, tono }: { etiqueta: string; valor: string; tono?: Tono }) {
   return (
     <div className={`adm-stat${tono ? ` c-${tono}` : ''}`} style={{ padding: '9px 10px' }}>
-      <p className="adm-lbl" style={{ fontSize: 9 }}>
+      <p className="adm-lbl" style={{ fontSize: 11 }}>
         {etiqueta}
       </p>
       <span
