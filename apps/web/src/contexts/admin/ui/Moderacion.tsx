@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { FichaPanel } from './Fichas'
 import {
   ESTADOS,
   motivoDe,
@@ -66,6 +67,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
   const [nota, setNota] = useState('')
   const [fallo, setFallo] = useState<string | null>(null)
   const [confirmar, setConfirmar] = useState<Pendiente | null>(null)
+  const [ficha, setFicha] = useState(false)
 
   const todos = useMemo(() => datos ?? [], [datos])
   const lista = todos.filter((r) => r.status === filtro && (!tipo || r.target_type === tipo))
@@ -164,7 +166,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
       </div>
 
       <div className="adm-g2 adm-g-mod">
-        <section className="adm-card adm-pad" aria-label="Cola" style={{ alignSelf: 'start' }}>
+        <section className="adm-card adm-pad" aria-label="Cola">
           <h2 className="adm-h2" style={{ marginBottom: 12 }}>
             Cola · {lista.length}
           </h2>
@@ -223,7 +225,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
 
         {actual ? (
           <>
-            <Detalle r={actual} />
+            <Detalle r={actual} onFicha={() => setFicha(true)} />
             <Acciones
               r={actual}
               nota={nota}
@@ -256,6 +258,11 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
         )}
       </div>
 
+      <FichaPanel
+        f={f}
+        seleccion={ficha && actual ? { tipo: 'caso', reporte: actual } : null}
+        onCerrar={() => setFicha(false)}
+      />
       <Confirmar
         abierto={confirmar != null && actual != null}
         titulo={confirmar?.titulo ?? ''}
@@ -271,13 +278,12 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
   )
 }
 
-function Detalle({ r }: { r: ReporteAdmin }) {
+function Detalle({ r, onFicha }: { r: ReporteAdmin; onFicha: () => void }) {
   const [abierto, setAbierto] = useState(true)
   return (
     <section
       className="adm-card adm-pad"
       aria-label="Detalle del caso"
-      style={{ alignSelf: 'start' }}
       data-testid="detalle-caso"
     >
       <div className="adm-fila adm-envuelve" style={{ marginBottom: 10 }}>
@@ -291,6 +297,9 @@ function Detalle({ r }: { r: ReporteAdmin }) {
       <h2 className="adm-disp" style={{ fontSize: 30 }}>
         {r.resumen}
       </h2>
+      <button type="button" className="adm-btn adm-b-gho sm" onClick={onFicha} style={{ marginTop: 8 }}>
+        Abrir ficha
+      </button>
       <div className="adm-cita" style={{ margin: '16px 0' }}>
         <p className="adm-lbl" style={{ color: 'hsl(var(--primario-texto))' }}>
           Reporte
@@ -388,7 +397,7 @@ function Acciones({
     <aside
       className="adm-card adm-pad adm-hero adm-cut"
       aria-label="Acciones"
-      style={{ alignSelf: 'start', display: 'flex', flexDirection: 'column', gap: 10 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
     >
       <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
         <h2 className="adm-h2">Decidir</h2>

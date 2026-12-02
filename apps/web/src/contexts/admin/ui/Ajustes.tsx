@@ -53,10 +53,7 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
   return (
     <>
       <Cabecera kicker="Administración">Ajustes</Cabecera>
-      <div
-        className="adm-g2"
-        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}
-      >
+      <div className="adm-ajustes">
         <Seccion titulo="Ajustes de la app">
           <ul style={{ display: 'grid', gap: 14, listStyle: 'none' }}>
             {(aj.datos ?? [])
@@ -145,6 +142,10 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
           </div>
         </Seccion>
 
+        <Seccion titulo="Versiones en uso">
+          <Versiones f={f} />
+        </Seccion>
+
         <Seccion titulo="Equipo (admin y moderador)" ancho>
           {equipo.length === 0 ? (
             <p className="adm-t2">Sin integrantes con rol todavía.</p>
@@ -184,6 +185,28 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
         }}
       />
     </>
+  )
+}
+
+function Versiones({ f }: { f: FuenteAdmin }) {
+  const uso = useCarga(() => f.versionesEnUso(), [f])
+  if (uso.error) return <p className="adm-t2">{uso.error}</p>
+  if (!uso.datos) return <p className="adm-t2">Leyendo versiones…</p>
+  if (uso.datos.length === 0) return <p className="adm-t2">Nadie abrió la app en los últimos 30 días.</p>
+  return (
+    <ul style={{ display: 'grid', gap: 8, listStyle: 'none' }}>
+      {uso.datos.map((v) => (
+        <li key={`${v.plataforma}-${v.version_name}`} className="adm-fila" style={{ justifyContent: 'space-between' }}>
+          <span>
+            <b>{v.version_name}</b>
+            <span className="adm-t3" style={{ display: 'block', fontSize: 12 }}>
+              {v.plataforma}
+            </span>
+          </span>
+          <Chip tono="pri">{v.usuarios}</Chip>
+        </li>
+      ))}
+    </ul>
   )
 }
 

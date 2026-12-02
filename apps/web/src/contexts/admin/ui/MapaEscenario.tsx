@@ -29,6 +29,9 @@ export function MapaEscenario({
   ruta,
   sos = [],
   etiqueta,
+  onCorredor,
+  onIncidente,
+  onSos,
 }: {
   corredores: PuntoGeo[]
   incidentes: PuntoGeo[]
@@ -37,11 +40,19 @@ export function MapaEscenario({
   /** Trazado a resaltar (por ejemplo, una ruta). */
   ruta?: PuntoGeo[]
   etiqueta: string
+  onCorredor?: (indice: number) => void
+  onIncidente?: (indice: number) => void
+  onSos?: (indice: number) => void
 }) {
-  const vivos = corredores.map(proyectar).filter((p) => p !== null)
-  const alertas = incidentes.map(proyectar).filter((p) => p !== null)
+  const puestos = (lista: PuntoGeo[]) =>
+    lista.flatMap((c, i) => {
+      const p = proyectar(c)
+      return p ? [{ ...p, i }] : []
+    })
+  const vivos = puestos(corredores)
+  const alertas = puestos(incidentes)
   const trazo = (ruta ?? []).map(proyectar).filter((p) => p !== null)
-  const auxilios = sos.map(proyectar).filter((p) => p !== null)
+  const auxilios = puestos(sos)
   return (
     <svg
       viewBox={`0 0 ${ANCHO} ${ALTO}`}
@@ -88,9 +99,9 @@ export function MapaEscenario({
           strokeLinecap="round"
         />
       )}
-      {alertas.map((p, i) => (
+      {alertas.map((p) => (
         <rect
-          key={`a${i}`}
+          key={`a${p.i}`}
           x={p.x - 5}
           y={p.y - 5}
           width="10"
@@ -98,16 +109,28 @@ export function MapaEscenario({
           transform={`rotate(45 ${p.x} ${p.y})`}
           fill="hsl(var(--advertencia))"
           data-testid="marca-incidente"
+          style={onIncidente ? { cursor: 'pointer' } : undefined}
+          onClick={onIncidente ? () => onIncidente(p.i) : undefined}
         />
       ))}
-      {vivos.map((p, i) => (
-        <g key={`c${i}`} data-testid="marca-corredor">
+      {vivos.map((p) => (
+        <g
+          key={`c${p.i}`}
+          data-testid="marca-corredor"
+          style={onCorredor ? { cursor: 'pointer' } : undefined}
+          onClick={onCorredor ? () => onCorredor(p.i) : undefined}
+        >
           <circle cx={p.x} cy={p.y} r="10" fill="hsl(var(--mapa-vivo) / 0.22)" />
           <circle cx={p.x} cy={p.y} r="5" fill="hsl(var(--mapa-vivo))" />
         </g>
       ))}
-      {auxilios.map((p, i) => (
-        <g key={`s${i}`} data-testid="marca-sos">
+      {auxilios.map((p) => (
+        <g
+          key={`s${p.i}`}
+          data-testid="marca-sos"
+          style={onSos ? { cursor: 'pointer' } : undefined}
+          onClick={onSos ? () => onSos(p.i) : undefined}
+        >
           <circle cx={p.x} cy={p.y} r="16" fill="hsl(var(--peligro) / 0.25)" />
           <circle cx={p.x} cy={p.y} r="8" fill="hsl(var(--peligro))" />
         </g>

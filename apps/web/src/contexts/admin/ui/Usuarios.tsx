@@ -13,6 +13,7 @@ import {
   haceCuanto,
   useCarga,
 } from './kit'
+import { FichaPanel } from './Fichas'
 import { motivoDe, estaAbierto } from './casos'
 import type { AccesoUsuario, FuenteAdmin, UsuarioAdmin } from './fuente'
 
@@ -156,7 +157,7 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
       </div>
 
       <div className="adm-g2 adm-g-usr">
-        <section className="adm-card adm-pad" style={{ alignSelf: 'start', overflowX: 'auto' }}>
+        <section className="adm-card adm-pad" style={{ overflowX: 'auto' }}>
           {lista.length === 0 ? (
             <Vacio titulo="Sin usuarios en esta lista" texto="Prueba con otra búsqueda o filtro." />
           ) : (
@@ -237,13 +238,55 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
         </section>
 
         {actual && (
-          <Ficha
-            u={actual}
-            acceso={accesoDe.get(actual.id) ?? null}
-            rep={reportesDe.get(actual.id) ?? null}
+          <FichaPanel
             f={f}
-            recargar={us.recargar}
-            onSuspender={() => setConfirmar(true)}
+            anclado
+            testId="ficha-usuario"
+            seleccion={{ tipo: 'usuario', id: actual.id }}
+            onCerrar={() => setAbierto(null)}
+            extra={
+              <>
+                {reportesDe.get(actual.id) && (
+                  <div className="adm-card-el" style={{ padding: 12, marginTop: 8 }}>
+                    <p className="adm-lbl" style={{ color: 'hsl(var(--advertencia-texto))' }}>
+                      Señal de riesgo
+                    </p>
+                    <p style={{ fontSize: 14, marginTop: 2 }}>
+                      {motivoDe({ target_type: 'usuario', reason: reportesDe.get(actual.id)!.motivo })}
+                      {reportesDe.get(actual.id)!.ultimo
+                        ? `: ${reportesDe.get(actual.id)!.ultimo}`
+                        : ''}
+                    </p>
+                  </div>
+                )}
+                <p className="adm-t3" style={{ fontSize: 12, marginTop: 8 }}>
+                  Alta: {new Date(actual.created_at).toLocaleDateString('es-EC')}
+                </p>
+                <p className="adm-t3" style={{ fontSize: 12 }} data-testid="ficha-ultimo-acceso">
+                  {textoAcceso(accesoDe.get(actual.id) ?? null)}
+                </p>
+                <Boton tipo={actual.suspended_at ? 'pri' : 'bad'} completo onClick={() => setConfirmar(true)}>
+                  {actual.suspended_at ? 'Reactivar cuenta' : 'Suspender cuenta'}
+                </Boton>
+                <label className="adm-label" style={{ marginTop: 8 }}>
+                  Rol
+                  <select
+                    aria-label="Rol del usuario"
+                    value={actual.role ?? ''}
+                    onChange={(e) =>
+                      void f
+                        .cambiarRol(actual.id, (e.target.value || null) as UsuarioAdmin['role'])
+                        .then(us.recargar)
+                    }
+                    className="adm-input"
+                  >
+                    <option value="">Corredor</option>
+                    <option value="moderador">Moderador</option>
+                    <option value="admin">Administrador</option>
+                  </select>
+                </label>
+              </>
+            }
           />
         )}
       </div>
@@ -265,134 +308,6 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
         }}
       />
     </>
-  )
-}
-
-function Ficha({
-  u,
-  acceso,
-  rep,
-  f,
-  recargar,
-  onSuspender,
-}: {
-  u: UsuarioAdmin
-  acceso: AccesoUsuario | null
-  rep: { n: number; ultimo: string; motivo: string } | null
-  f: FuenteAdmin
-  recargar: () => void
-  onSuspender: () => void
-}) {
-  const nombre = u.full_name ?? u.username
-  return (
-    <aside
-      className="adm-card adm-hero adm-cut"
-      style={{ alignSelf: 'start', overflow: 'hidden' }}
-      aria-label="Ficha del usuario"
-      data-testid="ficha-usuario"
-    >
-      <div style={{ padding: '22px 18px 6px', textAlign: 'center' }}>
-        <Avatar nombre={nombre} tam={64} tono="pri" />
-        <h2 className="adm-disp" style={{ fontSize: 26, marginTop: 10 }}>
-          {nombre}
-        </h2>
-        <p className="adm-t2" style={{ fontSize: 13 }}>
-          @{u.username}
-        </p>
-        <div className="adm-fila" style={{ justifyContent: 'center', marginTop: 8, gap: 6 }}>
-          <Chip>
-            {u.role === 'admin'
-              ? 'Administrador'
-              : u.role === 'moderador'
-                ? 'Moderador'
-                : 'Corredor'}
-          </Chip>
-          {u.suspended_at ? (
-            <Chip tono="bad">Suspendida</Chip>
-          ) : rep ? (
-            <Chip tono="warn">Revisar</Chip>
-          ) : null}
-        </div>
-      </div>
-      <div style={{ padding: 16, display: 'grid', gap: 12 }}>
-        <div className="adm-tres" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-          <Dato icono="flag" valor={entero(u.carreras)} etiqueta="Carreras" />
-          <Dato icono="map" valor={entero(u.km)} etiqueta="Km" />
-          <Dato
-            icono="warning"
-            valor={String(rep?.n ?? 0)}
-            etiqueta="Reportes"
-            tono={rep ? 'bad' : undefined}
-          />
-        </div>
-        {rep && (
-          <div className="adm-card-el" style={{ padding: 12 }}>
-            <p className="adm-lbl" style={{ color: 'hsl(var(--advertencia-texto))' }}>
-              Señal de riesgo
-            </p>
-            <p style={{ fontSize: 14, marginTop: 2 }}>
-              {motivoDe({ target_type: 'usuario', reason: rep.motivo })}
-              {rep.ultimo ? `: ${rep.ultimo}` : ''}
-            </p>
-          </div>
-        )}
-        <p className="adm-t3" style={{ fontSize: 12 }}>
-          Alta: {new Date(u.created_at).toLocaleDateString('es-EC')}
-        </p>
-        <p className="adm-t3" style={{ fontSize: 12 }} data-testid="ficha-ultimo-acceso">
-          {textoAcceso(acceso)}
-        </p>
-        <Boton tipo={u.suspended_at ? 'pri' : 'bad'} completo onClick={onSuspender}>
-          {u.suspended_at ? 'Reactivar cuenta' : 'Suspender cuenta'}
-        </Boton>
-        <label className="adm-label" style={{ marginTop: 0 }}>
-          Rol
-          <select
-            aria-label="Rol del usuario"
-            value={u.role ?? ''}
-            onChange={(e) =>
-              void f
-                .cambiarRol(u.id, (e.target.value || null) as UsuarioAdmin['role'])
-                .then(recargar)
-            }
-            className="adm-input"
-          >
-            <option value="">Corredor</option>
-            <option value="moderador">Moderador</option>
-            <option value="admin">Administrador</option>
-          </select>
-        </label>
-      </div>
-    </aside>
-  )
-}
-
-function Dato({
-  icono,
-  valor,
-  etiqueta,
-  tono,
-}: {
-  icono: string
-  valor: string
-  etiqueta: string
-  tono?: 'bad'
-}) {
-  return (
-    <div className="adm-card-el" style={{ padding: '10px 6px', textAlign: 'center' }}>
-      <span
-        className={tono ? 'c-bad' : 'adm-t2'}
-        style={{ color: tono ? 'hsl(var(--tt))' : undefined }}
-      >
-        <Icono nombre={icono} tam={18} />
-      </span>
-      <p className="adm-num" style={{ fontSize: 20 }}>
-        {valor}
-      </p>
-      <p className="adm-t3" style={{ fontSize: 11 }}>
-        {etiqueta}
-      </p>
-    </div>
   )
 }
 

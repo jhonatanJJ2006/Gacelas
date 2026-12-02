@@ -80,6 +80,20 @@ describe('panel de administración', () => {
     expect(screen.getByRole('region', { name: 'Importación ECU 911' })).toBeInTheDocument()
   })
 
+  it('el resumen abre la ficha de una ruta y de un SOS', async () => {
+    renderRuta('/admin?demo')
+    const botones = await screen.findAllByRole('button', { name: /Parque Recreacional Jipiro/ })
+    const top = botones.find((b) => /recorridos/.test(b.textContent ?? ''))
+    if (!top) throw new Error('sin ruta top')
+    fireEvent.click(top)
+    expect(await screen.findByTestId('panel-ficha')).toHaveTextContent('Jipiro')
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByTestId('panel-ficha')).not.toBeInTheDocument()
+    const lista = screen.getByTestId('lista-sos')
+    fireEvent.click(within(lista).getByRole('button', { name: /Andrea Montaño/ }))
+    expect(await screen.findByTestId('panel-ficha')).toHaveTextContent('Activa')
+  })
+
   it('los decimales del panel usan coma (es-EC), como el panel movil', () => {
     // ICU puede no agrupar los miles con 4 cifras: 6.120,4 o 6120,4.
     expect(decimal1(6120.44)).toMatch(/^6\.?120,4$/)

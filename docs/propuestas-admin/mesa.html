@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Propuesta A · Mesa de guardia</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #070e1d;
+        --panel: #10182a;
+        --line: rgba(232, 228, 220, 0.12);
+        --ink: #f4f0e8;
+        --muted: #a39890;
+        --dim: #6f675f;
+        --live: #3ddc97;
+        --alert: #e23d4a;
+        --amber: #e0a15a;
+        --violet: #c4b5fd;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: Archivo, sans-serif;
+        font-size: 14px;
+      }
+      a { color: inherit; }
+      button, .hit {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        text-align: left;
+        cursor: pointer;
+      }
+      .app { display: grid; grid-template-columns: 72px 1fr; min-height: 100vh; }
+      nav {
+        border-right: 1px solid var(--line);
+        padding: 18px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+      }
+      nav b {
+        width: 36px;
+        height: 36px;
+        display: grid;
+        place-items: center;
+        background: #1c2438;
+        border-radius: 10px;
+        font-family: Anton, sans-serif;
+        letter-spacing: 0.04em;
+      }
+      nav span { width: 8px; height: 8px; border-radius: 99px; background: #2a3348; }
+      nav span.on { background: var(--violet); }
+      main { padding: 22px 28px 40px; }
+      header { display: flex; justify-content: space-between; gap: 16px; align-items: end; }
+      .kicker { margin: 0; color: var(--dim); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+      h1 { margin: 4px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+      .atender {
+        background: var(--ink);
+        color: #14110e;
+        border-radius: 999px;
+        padding: 10px 16px;
+        font-weight: 700;
+      }
+      .mesa {
+        margin-top: 18px;
+        display: grid;
+        grid-template-columns: minmax(260px, 0.9fr) minmax(320px, 1.2fr) minmax(240px, 0.85fr);
+        gap: 14px;
+      }
+      .caja { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 8px; }
+      .caja h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+      .fila {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        width: 100%;
+        padding: 9px 0;
+        border-top: 1px solid var(--line);
+      }
+      .sev { width: 3px; align-self: stretch; border-radius: 2px; background: var(--amber); }
+      .sev.alta { background: var(--alert); }
+      .grow { flex: 1; min-width: 0; }
+      .ell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+      small { color: var(--muted); }
+      .mapa { height: 230px; border-radius: 10px; background: #0c1424; position: relative; overflow: hidden; }
+      .mapa svg { width: 100%; height: 100%; display: block; }
+      .nombres { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+      .chip {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px 9px;
+        font-size: 12px;
+      }
+      .chip.live::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 99px; background: var(--live); margin-right: 6px; }
+      .num { font-family: Anton, sans-serif; font-size: 34px; letter-spacing: 0.03em; line-height: 1; }
+      .num em { font-style: normal; color: var(--violet); }
+      .abajo { margin-top: 14px; display: grid; grid-template-columns: 1.1fr 1fr 0.8fr; gap: 14px; }
+      .barras { display: flex; align-items: end; gap: 4px; height: 72px; }
+      .barras i { display: block; flex: 1; background: #3a342c; border-radius: 2px 2px 0 0; }
+      .barras i.pico { background: var(--amber); }
+      .trazo { height: 54px; }
+      .velo {
+        position: fixed; inset: 0; background: rgba(5, 8, 16, 0.55);
+        display: flex; justify-content: flex-end;
+      }
+      .velo[hidden] { display: none; }
+      .ficha {
+        width: min(420px, 100%);
+        height: 100%;
+        background: #121a2c;
+        border-left: 1px solid var(--line);
+        padding: 22px 20px 40px;
+        overflow: auto;
+      }
+      .ficha h3 { margin: 8px 0 0; font-size: 26px; letter-spacing: -0.03em; }
+      .cerrar { float: right; color: var(--muted); }
+      .dato { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+      .dato div { background: #0c1424; border-radius: 10px; padding: 10px; }
+      .dato strong { display: block; font-family: Anton, sans-serif; font-size: 22px; }
+      .foto {
+        height: 120px; border-radius: 10px; margin: 12px 0;
+        background:
+          linear-gradient(160deg, rgba(7, 14, 29, 0.1), rgba(7, 14, 29, 0.72)),
+          linear-gradient(120deg, #6b4a32, #1d3a32 55%, #24324a);
+      }
+      .nota { color: var(--dim); font-size: 12px; margin-top: 22px; }
+      @media (max-width: 980px) {
+        .app { grid-template-columns: 1fr; }
+        nav { display: none; }
+        .mesa, .abajo { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <nav aria-label="Secciones">
+        <b>R</b>
+        <span class="on"></span><span></span><span></span><span></span><span></span>
+      </nav>
+      <main>
+        <p class="kicker" style="margin-bottom: 8px"><a href="espejo.html">Ver la otra propuesta, Espejo denso</a></p>
+        <header>
+          <div>
+            <p class="kicker">Miércoles 2 de diciembre · Loja</p>
+            <h1>Guardia de la tarde</h1>
+          </div>
+          <button class="atender" data-abre="caso">Atender el caso más antiguo</button>
+        </header>
+        <section class="mesa" aria-label="Casos por revisar">
+          <article class="caja">
+            <h2>Cola · 6 abiertos</h2>
+            <p class="num">6 <em>hoy</em></p>
+            <p><small>El más antiguo es una publicación, hace 3 h.</small></p>
+            <div data-testid="kpis" class="nombres">
+              <button class="chip" data-abre="usuarios">2.418 usuarios</button>
+              <span class="chip">1.094 carreras</span>
+              <button class="chip" data-abre="km">6.120 km</button>
+              <button class="chip" data-abre="ruta">52 rutas</button>
+            </div>
+            <button class="fila" data-abre="caso"><i class="sev alta"></i><span class="grow"><b class="ell">Con ese ritmo las pena, mejor quédate en casa</b><small>Comentario · acoso · hace 1,8 h</small></span></button>
+            <button class="fila" data-abre="caso"><i class="sev"></i><span class="grow"><b class="ell">Zapatillas 2x1, escríbeme al privado</b><small>Publicación · spam · hace 3 h</small></span></button>
+            <button class="fila" data-abre="usuario"><i class="sev"></i><span class="grow"><b class="ell">Cuenta que usa el nombre de Valeria Celi</b><small>Usuario · suplantación · hace 5 h</small></span></button>
+          </article>
+          <article class="caja" aria-label="Escenario de Loja">
+            <h2>Loja en vivo <small style="color:#3ddc97">· 1 SOS activo</small></h2>
+            <div class="mapa" aria-hidden="true">
+              <svg viewBox="0 0 320 180">
+                <path d="M0 120 C 80 90, 140 150, 320 80" stroke="#243044" stroke-width="8" fill="none"/>
+                <path d="M0 150 C 90 110, 180 170, 320 120" stroke="#1d4e6e" stroke-width="6" fill="none"/>
+                <circle cx="168" cy="96" r="5" fill="#3ddc97"/>
+                <circle cx="142" cy="118" r="5" fill="#3ddc97"/>
+                <circle cx="190" cy="84" r="7" fill="#e23d4a"/>
+              </svg>
+            </div>
+            <div class="nombres">
+              <button class="chip live" data-abre="usuario">Andrea Montaño</button>
+              <button class="chip live" data-abre="usuario2">Kevin Jaramillo</button>
+              <button class="chip live" data-abre="sos">SOS · Andrea</button>
+            </div>
+            <p><small>Corriendo 17 · Incidentes 9 · SOS 24 h: 2</small></p>
+          </article>
+          <article class="caja">
+            <h2>Rachas que se rompen mañana</h2>
+            <button class="fila" data-abre="usuario2"><span class="grow"><b>Kevin Jaramillo</b><br><small>12 días · última carrera ayer</small></span></button>
+            <button class="fila" data-abre="usuario"><span class="grow"><b>Valeria Guamán</b><br><small>6 días · última carrera ayer</small></span></button>
+            <h2 style="margin-top:14px">Últimas carreras</h2>
+            <button class="fila" data-abre="ruta"><span class="grow"><b>Orillas del Zamora</b><br><small>Luis · 8,4 km · 5:12 /km</small></span><svg class="trazo" viewBox="0 0 80 40"><path d="M6 30 C 20 8, 40 34, 74 12" stroke="#c4b5fd" fill="none" stroke-width="2"/></svg></button>
+            <button class="fila" data-abre="ruta"><span class="grow"><b>Jipiro</b><br><small>Andrea · 5,1 km · 6:02 /km</small></span></button>
+          </article>
+        </section>
+        <section class="abajo">
+          <article class="caja" aria-label="Kilómetros por día">
+            <h2>Kilómetros · 14 días</h2>
+            <p class="num" style="font-size:28px">6.120</p>
+            <div class="barras" aria-hidden="true"><i style="height:40%"></i><i style="height:55%"></i><i style="height:30%"></i><i style="height:70%"></i><i class="pico" style="height:100%"></i><i style="height:48%"></i><i style="height:62%"></i><i style="height:36%"></i><i style="height:58%"></i><i style="height:44%"></i><i style="height:66%"></i><i style="height:50%"></i><i style="height:38%"></i><i style="height:72%"></i></div>
+            <small>Pico 27 nov · 28 km. Retención 68%.</small>
+          </article>
+          <article class="caja">
+            <h2>Rutas más corridas</h2>
+            <button class="fila" data-abre="ruta"><span class="grow"><b>Parque Recreacional Jipiro</b><br><small>412 recorridos · riesgo bajo</small></span></button>
+            <button class="fila" data-abre="ruta"><span class="grow"><b>La Tebaida</b><br><small>288 · oficial</small></span></button>
+            <button class="fila" data-abre="ruta"><span class="grow"><b>Subida al Villonaco</b><br><small>133 · +512 m</small></span></button>
+          </article>
+          <article class="caja" aria-label="Importación ECU 911">
+            <h2>ECU 911</h2>
+            <p class="num" style="font-size:28px">843</p>
+            <small>Agrupaciones de octubre 2026, por parroquia y día. El detalle está en Reportes.</small>
+          </article>
+        </section>
+        <p class="nota">Propuesta A. Misma información que Espejo denso. Usuarios, Rutas, Moderación y Reportes usan este mismo panel; no se dibujan aquí.</p>
+      </main>
+    </div>
+    <div class="velo" id="velo" hidden>
+      <aside class="ficha" role="dialog" aria-modal="true" aria-labelledby="ftit">
+        <button class="cerrar" id="cerrar" type="button">Cerrar</button>
+        <p class="kicker" id="feye"></p>
+        <h3 id="ftit"></h3>
+        <p id="fsub"><small></small></p>
+        <div class="foto" id="ffoto" hidden></div>
+        <div class="dato" id="fdatos"></div>
+        <div id="fcuerpo"></div>
+      </aside>
+    </div>
+    <script>
+      const fichas = {
+        caso: {
+          ojo: "Caso · comentario",
+          titulo: "Con ese ritmo las pena, mejor quédate en casa",
+          sub: "Reportó Sofía Paredes · hace 1,8 h · prioridad alta · vence en 2 h",
+          datos: [["Alta", "prioridad"], ["2", "reportes"], ["Abierta", "estado"]],
+          cuerpo: "<p>El comentario está bajo la carrera de Luis en Orillas del Zamora. Historial: nadie lo ha tomado.</p><p>Acciones de la cola: revisar, ocultar, descartar. Esas siguen en Moderación.</p>",
+        },
+        usuario: {
+          ojo: "Corredora",
+          titulo: "Andrea Montaño",
+          sub: "@andre.mont · Loja · alta el 12 mar 2026",
+          foto: true,
+          datos: [["18", "días de racha"], ["214", "km"], ["36", "carreras"]],
+          cuerpo: "<p>Bio: salgo de Jipiro entre semana, ritmo suave.</p><p>Logros: 5 km, 10 km, racha de 7.</p><p>Última carrera: Jipiro, 5,1 km, hoy 06:12. Seguidores 48 · siguiendo 31.</p><p>Sin reportes abiertos. Rol: corredora.</p>",
+        },
+        usuario2: {
+          ojo: "Corredor · racha en riesgo",
+          titulo: "Kevin Jaramillo",
+          sub: "@kevin.jaramillo · última carrera ayer",
+          datos: [["12", "días"], ["66", "km"], ["11", "carreras"]],
+          cuerpo: "<p>Si hoy no corre, la racha vuelve a cero. Mejor racha: 12. Meta semanal: 3 carreras, lleva 2.</p>",
+        },
+        sos: {
+          ojo: "SOS activo",
+          titulo: "Andrea Montaño",
+          sub: "Activa hace 12 min · última señal hace 3 min",
+          datos: [["1", "activa"], ["14", "puntos"], ["Loja", "zona"]],
+          cuerpo: "<p>La posición se muestra porque la alerta sigue abierta. Un SOS cerrado no trae coordenadas.</p>",
+        },
+        ruta: {
+          ojo: "Ruta oficial",
+          titulo: "Parque Recreacional Jipiro",
+          sub: "3,2 km · +12 m · fácil · riesgo bajo",
+          foto: true,
+          datos: [["4,6", "nota"], ["128", "la corrieron"], ["12", "fotos"]],
+          cuerpo: "<p>Reseña de Daniela: «Plano y con gente a las 6». Quién la corrió esta semana: Andrea (4), Luis (2).</p><p>Perfil casi plano. Se puede eliminar desde aquí.</p>",
+        },
+        km: {
+          ojo: "Cifra",
+          titulo: "6.120 km en 7 días",
+          sub: "Abre Reportes. Retención del periodo anterior: 68% (802 de 1.180 volvieron).",
+          datos: [["68%", "retención"], ["14", "días"], ["28", "km pico"]],
+          cuerpo: "<p>La serie diaria y la exportación CSV están en Reportes. Aquí no se inventa otro número.</p>",
+        },
+        usuarios: {
+          ojo: "Cifra",
+          titulo: "2.418 usuarios",
+          sub: "+126 en 7 días · 1 suspendido",
+          datos: [["126", "altas"], ["1", "suspendida"], ["7", "días"]],
+          cuerpo: "<p>La lista y la ficha de cada persona están en Usuarios.</p>",
+        },
+      }
+      const velo = document.getElementById("velo")
+      function abrir(id) {
+        const f = fichas[id]
+        if (!f) return
+        document.getElementById("feye").textContent = f.ojo
+        document.getElementById("ftit").textContent = f.titulo
+        document.getElementById("fsub").textContent = f.sub
+        document.getElementById("ffoto").hidden = !f.foto
+        document.getElementById("fdatos").innerHTML = f.datos.map(([v, e]) => `<div><strong>${v}</strong><small>${e}</small></div>`).join("")
+        document.getElementById("fcuerpo").innerHTML = f.cuerpo
+        velo.hidden = false
+      }
+      function cerrar() { velo.hidden = true }
+      document.getElementById("cerrar").onclick = cerrar
+      velo.addEventListener("mousedown", (e) => { if (e.target === velo) cerrar() })
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrar() })
+      document.querySelectorAll("[data-abre]").forEach((n) => n.addEventListener("click", () => abrir(n.dataset.abre)))
+    </script>
+  </body>
+</html>

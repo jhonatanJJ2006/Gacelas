@@ -31,11 +31,120 @@ export interface UsuarioAdmin {
   id: string
   username: string
   full_name: string | null
+  avatar_url: string | null
   created_at: string
   suspended_at: string | null
   role: 'admin' | 'moderador' | null
   carreras: number
   km: number
+}
+export interface ActividadReciente {
+  id: string
+  usuario_id: string
+  nombre: string
+  usuario: string
+  avatar_url: string | null
+  titulo: string
+  inicio: string
+  km: number
+  ritmo_seg: number | null
+  desnivel: number
+  puntos: PuntoGeo[]
+}
+export interface RachaAdmin {
+  id: string
+  nombre: string
+  usuario: string
+  avatar_url: string | null
+  actual: number
+  mejor: number
+  ultima: string | null
+}
+export interface RachasAdmin {
+  vigentes: RachaAdmin[]
+  en_riesgo: RachaAdmin[]
+}
+export interface CarreraFicha {
+  id: string
+  titulo: string
+  inicio: string
+  km: number
+  ritmo_seg: number | null
+  desnivel: number
+  publica: boolean
+  puntos: PuntoGeo[]
+}
+export interface FichaUsuario {
+  id: string
+  username: string
+  full_name: string | null
+  avatar_url: string | null
+  bio: string | null
+  location: string | null
+  created_at: string
+  suspended_at: string | null
+  role: UsuarioAdmin['role']
+  carreras: number
+  km: number
+  seguidores: number
+  siguiendo: number
+  racha: {
+    actual: number
+    mejor: number
+    semanal: number
+    meta: number
+    carreras_semana: number
+    ultima: string | null
+    en_riesgo: boolean
+  } | null
+  logros: { codigo: string; titulo: string; fecha: string }[]
+  carreras_recientes: CarreraFicha[]
+}
+export interface FichaRuta {
+  id: string
+  name: string
+  distance_km: number
+  elevation_m: number
+  difficulty: string
+  is_official: boolean
+  rating_avg: number | null
+  rating_count: number
+  path: PuntoGeo[]
+  elevation_profile: number[]
+  fotos: { path: string }[]
+  resenas: { nombre: string; rating: number; comment: string; fecha: string }[]
+  corredores: { id: string; nombre: string; usuario: string; veces: number; ultima: string }[]
+}
+export interface FichaEvento {
+  id: string
+  title: string
+  description: string
+  starts_at: string | null
+  location: string
+  distance_km: number
+  published: boolean
+  cupo: number | null
+  route_id: string | null
+  inscritos: { id: string; nombre: string; usuario: string; estado: string; fecha: string }[]
+  resultados: { nombre: string; puesto: number | null; segundos: number | null; km: number | null }[]
+}
+export interface FichaClub {
+  id: string
+  name: string
+  description: string
+  location: string
+  city: string
+  members_count: number
+  meeting_place: string
+  training_days: number[]
+  training_time: string | null
+  level: string
+  kind: string
+  logo_path: string | null
+  cover_path: string | null
+  km_4sem: number
+  miembros: { id: string; nombre: string; usuario: string; role: string }[]
+  posts: { body: string; autor: string; fecha: string }[]
 }
 export interface EventoAdmin {
   id: string
@@ -60,10 +169,22 @@ export interface RutaAdmin {
   /** Trazado de la ruta (puede venir vacio). */
   path: PuntoGeo[]
 }
+export interface CorredorVivo extends PuntoGeo {
+  id?: string
+  nombre?: string
+  avatarUrl?: string | null
+}
+export interface IncidenteVivo extends PuntoGeo {
+  id?: string
+  tipo?: string
+  estado?: string
+  ocurridoMs?: number
+  foto?: string | null
+}
 /** Lo que el escenario del Resumen dibuja: corredores visibles y incidentes sin verificar. */
 export interface EscenarioVivo {
-  corredores: PuntoGeo[]
-  incidentes: PuntoGeo[]
+  corredores: CorredorVivo[]
+  incidentes: IncidenteVivo[]
 }
 /** Origen del escenario en vivo; lo aportan los contextos En vivo y Seguridad de rutas. */
 export interface VivoAdmin {
@@ -171,6 +292,12 @@ export interface FuenteAdmin<R, A, E> {
   respuestasRapidas(): Promise<RespuestaRapida[]>
   guardarRespuestaRapida(r: RespuestaRapida): Promise<void>
   borrarRespuestaRapida(id: string): Promise<void>
+  actividadReciente(): Promise<ActividadReciente[]>
+  rachas(): Promise<RachasAdmin>
+  usuarioFicha(id: string): Promise<FichaUsuario | null>
+  rutaFicha(id: string): Promise<FichaRuta | null>
+  eventoFicha(id: string): Promise<FichaEvento | null>
+  clubFicha(id: string): Promise<FichaClub | null>
 }
 
 function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
@@ -351,6 +478,40 @@ export function fuenteSupabase<R, A, E>(
     async borrarRespuestaRapida(id) {
       ok(await sb.rpc('admin_borrar_respuesta_rapida', { p_id: id }))
     },
+    async actividadReciente() {
+      return (ok(await sb.rpc('admin_actividad_reciente', { limite: 8 })) ??
+        []) as ActividadReciente[]
+    },
+    async rachas() {
+      return (ok(await sb.rpc('admin_rachas')) ?? { vigentes: [], en_riesgo: [] }) as RachasAdmin
+    },
+    async usuarioFicha(id) {
+      return ok(await sb.rpc('admin_usuario_ficha', { uid: id })) as FichaUsuario | null
+    },
+    async rutaFicha(id) {
+      const f = ok(await sb.rpc('admin_ruta_ficha', { ruta: id })) as FichaRuta | null
+      if (!f) return null
+      return {
+        ...f,
+        fotos: (f.fotos ?? []).map((foto) => ({
+          path: foto.path?.startsWith('http')
+            ? foto.path
+            : sb.storage.from('route-photos').getPublicUrl(foto.path).data.publicUrl,
+        })),
+      }
+    },
+    async eventoFicha(id) {
+      return ok(await sb.rpc('admin_evento_ficha', { evento: id })) as FichaEvento | null
+    },
+    async clubFicha(id) {
+      const c = ok(await sb.rpc('admin_club_ficha', { club: id })) as FichaClub | null
+      if (!c) return null
+      const publica = (path: string | null) =>
+        !path || path.startsWith('http')
+          ? path
+          : sb.storage.from('route-photos').getPublicUrl(path).data.publicUrl
+      return { ...c, cover_path: publica(c.cover_path), logo_path: publica(c.logo_path) }
+    },
   }
 }
 
@@ -428,6 +589,7 @@ export function fuenteDemo<R extends { status: string }, A, E>(
     id: `u${i}`,
     username: u,
     full_name: n,
+    avatar_url: null,
     created_at: fechaDemo(ahora, -(9 + i * 6), 10),
     suspended_at: suspendido ? fechaDemo(ahora, -2, 9) : null,
     role: role as UsuarioAdmin['role'],
@@ -524,6 +686,162 @@ export function fuenteDemo<R extends { status: string }, A, E>(
         'Revisamos tu reporte y no encontramos una infracción de las normas de la comunidad. Gracias por ayudarnos a cuidar Runcity.',
     },
   ]
+  const actividadDemo = (): ActividadReciente[] =>
+    usuarios.slice(0, 5).map((u, i) => ({
+      id: `act${i}`,
+      usuario_id: u.id,
+      nombre: u.full_name ?? u.username,
+      usuario: u.username,
+      avatar_url: null,
+      titulo: rutas[i % rutas.length].name,
+      inicio: fechaDemo(ahora, -i, 6 + i),
+      km: Math.round((4 + i * 1.3) * 10) / 10,
+      ritmo_seg: 300 + i * 15,
+      desnivel: rutas[i % rutas.length].elevation_m,
+      puntos: rutas[i % rutas.length].path,
+    }))
+  const rachaDe = (u: UsuarioAdmin, riesgo: boolean): RachaAdmin => ({
+    id: u.id,
+    nombre: u.full_name ?? u.username,
+    usuario: u.username,
+    avatar_url: null,
+    actual: riesgo ? 12 : 8,
+    mejor: riesgo ? 12 : 18,
+    ultima: fechaDemo(ahora, riesgo ? -1 : 0, 7).slice(0, 10),
+  })
+  const usuarioFicha = (id: string): FichaUsuario | null => {
+    const u = usuarios.find((x) => x.id === id)
+    if (!u) return null
+    const riesgo = id === 'u1' || id === 'u6'
+    const propias = actividadDemo().filter((a) => a.usuario_id === id)
+    return {
+      id: u.id,
+      username: u.username,
+      full_name: u.full_name,
+      avatar_url: null,
+      bio: id === 'u0' ? 'Salgo de Jipiro entre semana, ritmo suave.' : null,
+      location: 'Loja',
+      created_at: u.created_at,
+      suspended_at: u.suspended_at,
+      role: u.role,
+      carreras: u.carreras,
+      km: u.km,
+      seguidores: 12 + u.carreras,
+      siguiendo: 8,
+      racha: {
+        actual: riesgo ? 12 : 6,
+        mejor: 18,
+        semanal: 2,
+        meta: 3,
+        carreras_semana: riesgo ? 2 : 3,
+        ultima: fechaDemo(ahora, riesgo ? -1 : 0, 6).slice(0, 10),
+        en_riesgo: riesgo,
+      },
+      logros: [
+        { codigo: 'km_5', titulo: '5 km', fecha: fechaDemo(ahora, -40, 8) },
+        { codigo: 'racha_7', titulo: 'Racha de 7 días', fecha: fechaDemo(ahora, -12, 8) },
+      ],
+      carreras_recientes: (propias.length ? propias : [actividadDemo()[0]])
+        .filter(Boolean)
+        .slice(0, 5)
+        .map((a) => ({
+          id: a.id,
+          titulo: a.titulo,
+          inicio: a.inicio,
+          km: a.km,
+          ritmo_seg: a.ritmo_seg,
+          desnivel: a.desnivel,
+          publica: true,
+          puntos: a.puntos,
+        })),
+    }
+  }
+  const rutaFicha = (id: string): FichaRuta | null => {
+    const r = rutas.find((x) => x.id === id)
+    if (!r) return null
+    return {
+      id: r.id,
+      name: r.name,
+      distance_km: r.distance_km,
+      elevation_m: r.elevation_m,
+      difficulty: r.difficulty,
+      is_official: r.is_official,
+      rating_avg: r.is_official ? 4.6 : 4.1,
+      rating_count: 12,
+      path: r.path,
+      elevation_profile: [r.elevation_m * 0.2, r.elevation_m * 0.5, r.elevation_m, r.elevation_m * 0.4],
+      fotos: [],
+      resenas: [
+        {
+          nombre: 'Daniela Cueva',
+          rating: 5,
+          comment: 'Plano y con gente a primera hora.',
+          fecha: fechaDemo(ahora, -3, 8),
+        },
+      ],
+      corredores: usuarios.slice(0, 3).map((u, i) => ({
+        id: u.id,
+        nombre: u.full_name ?? u.username,
+        usuario: u.username,
+        veces: 4 - i,
+        ultima: fechaDemo(ahora, -i, 6),
+      })),
+    }
+  }
+  const eventoFicha = (id: string): FichaEvento | null => {
+    const e = eventos.find((x) => x.id === id)
+    if (!e) return null
+    return {
+      id: e.id,
+      title: e.title,
+      description: e.description,
+      starts_at: e.starts_at,
+      location: e.location,
+      distance_km: e.distance_km,
+      published: e.published,
+      cupo: 200,
+      route_id: id === 'e3' ? 'loja-jipiro' : null,
+      inscritos: usuarios.slice(0, 4).map((u) => ({
+        id: u.id,
+        nombre: u.full_name ?? u.username,
+        usuario: u.username,
+        estado: 'going',
+        fecha: fechaDemo(ahora, -2, 11),
+      })),
+      resultados: [],
+    }
+  }
+  const clubesDemo: { id: string; name: string; description: string }[] = [
+    { id: 'c1', name: 'Club Gacelas Loja', description: 'Club principal.' },
+    { id: 'c2', name: 'Runners UNL', description: 'Universitarios.' },
+    { id: 'c3', name: 'Trail Podocarpus', description: 'Salidas de montaña los domingos.' },
+    { id: 'c4', name: 'Madrugadores Jipiro', description: 'Rodajes suaves a las 06:00.' },
+  ]
+  const clubFicha = (id: string): FichaClub | null => {
+    const c = clubesDemo.find((x) => x.id === id)
+    if (!c) return null
+    return {
+      ...c,
+      location: 'Loja',
+      city: 'Loja',
+      members_count: 18,
+      meeting_place: c.id === 'c4' ? 'Parque Jipiro' : 'Puerta de la Ciudad',
+      training_days: [2, 4, 6],
+      training_time: '06:00:00',
+      level: 'todos',
+      kind: 'grupo',
+      logo_path: null,
+      cover_path: null,
+      km_4sem: 420,
+      miembros: usuarios.slice(0, 4).map((u, i) => ({
+        id: u.id,
+        nombre: u.full_name ?? u.username,
+        usuario: u.username,
+        role: i === 0 ? 'owner' : 'member',
+      })),
+      posts: [{ body: 'Salida del sábado, ritmo suave.', autor: 'Andrea Montaño', fecha: fechaDemo(ahora, -1, 18) }],
+    }
+  }
   const nada = () => Promise.resolve()
   return {
     demo: true,
@@ -577,13 +895,7 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       const i = rutas.findIndex((r) => r.id === id)
       if (i >= 0) rutas.splice(i, 1)
     },
-    clubes: () =>
-      Promise.resolve([
-        { id: 'c1', name: 'Club Gacelas Loja', description: 'Club principal.' },
-        { id: 'c2', name: 'Runners UNL', description: 'Universitarios.' },
-        { id: 'c3', name: 'Trail Podocarpus', description: 'Salidas de montaña los domingos.' },
-        { id: 'c4', name: 'Madrugadores Jipiro', description: 'Rodajes suaves a las 06:00.' },
-      ]),
+    clubes: () => Promise.resolve(clubesDemo),
     borrarClub: nada,
     ajustes: () => Promise.resolve(ajustes),
     async guardarAjuste(key, value) {
@@ -681,5 +993,15 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       const i = respuestas.findIndex((x) => x.id === id)
       if (i >= 0) respuestas.splice(i, 1)
     },
+    actividadReciente: () => Promise.resolve(actividadDemo()),
+    rachas: () =>
+      Promise.resolve({
+        vigentes: usuarios.slice(0, 4).map((u, i) => rachaDe(u, i === 1)),
+        en_riesgo: [usuarios[1], usuarios[6]].map((u) => rachaDe(u, true)),
+      }),
+    usuarioFicha: (id) => Promise.resolve(usuarioFicha(id)),
+    rutaFicha: (id) => Promise.resolve(rutaFicha(id)),
+    eventoFicha: (id) => Promise.resolve(eventoFicha(id)),
+    clubFicha: (id) => Promise.resolve(clubFicha(id)),
   }
 }

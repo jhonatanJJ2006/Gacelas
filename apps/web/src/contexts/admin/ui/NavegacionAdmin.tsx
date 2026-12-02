@@ -52,7 +52,8 @@ export function NavegacionAdmin({
       items={items}
       usuario={{ nombre: usuario.nombre, detalle: usuario.rol }}
       etiqueta="Secciones del panel"
-      claveAlmacen="runcity.admin.nav.colapsado"
+      claveAlmacen="runcity.admin.nav.v2"
+      colapsadoInicial={false}
       className="adm-nav"
     />
   )

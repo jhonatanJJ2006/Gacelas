@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { consultarSeguridadDeRuta, type Nivel } from '../../seguridad'
 import { TrazoRuta } from './MapaEscenario'
+import { FichaPanel, type Seleccion } from './Fichas'
 import {
   Boton,
   Cabecera,
@@ -40,6 +41,7 @@ export function RutasEventos({
 }) {
   const eventos = useCarga<EventoAdmin[]>(() => f.eventos(), [f])
   const [editando, setEditando] = useState<Partial<EventoAdmin> | null>(null)
+  const [sel, setSel] = useState<Seleccion>(null)
   return (
     <>
       <Cabecera
@@ -69,11 +71,13 @@ export function RutasEventos({
           </>
         }
       >
-        Rutas y eventos
+        {pestana === 'clubes' ? 'Clubes y eventos' : 'Rutas y eventos'}
       </Cabecera>
-      {pestana === 'rutas' && <PanelRutas f={f} eventos={eventos.datos} />}
-      {pestana === 'eventos' && <ListaEventos f={f} carga={eventos} onEditar={setEditando} />}
-      {pestana === 'clubes' && <ListaClubes f={f} />}
+      {pestana === 'rutas' && <PanelRutas f={f} eventos={eventos.datos} onAbrir={setSel} />}
+      {pestana === 'clubes' && <ListaClubes f={f} onAbrir={setSel} />}
+      {(pestana === 'eventos' || pestana === 'clubes') && (
+        <ListaEventos f={f} carga={eventos} onEditar={setEditando} onAbrir={setSel} />
+      )}
       <EditorEvento
         f={f}
         editando={editando}
@@ -82,6 +86,12 @@ export function RutasEventos({
           setEditando(null)
           eventos.recargar()
         }}
+      />
+      <FichaPanel
+        f={f}
+        seleccion={sel}
+        onCerrar={() => setSel(null)}
+        onPersona={(id) => setSel({ tipo: 'usuario', id })}
       />
     </>
   )
@@ -136,7 +146,15 @@ function SeguridadRuta({ id, f }: { id: string; f: FuenteAdmin }) {
   )
 }
 
-function PanelRutas({ f, eventos }: { f: FuenteAdmin; eventos: EventoAdmin[] | null }) {
+function PanelRutas({
+  f,
+  eventos,
+  onAbrir,
+}: {
+  f: FuenteAdmin
+  eventos: EventoAdmin[] | null
+  onAbrir: (s: Seleccion) => void
+}) {
   const rutas = useCarga<RutaAdmin[]>(() => f.rutas(), [f])
   const uso = useCarga(() => f.estadisticas(enDias(-89), hoyISO()), [f])
   const proximos = useCarga(() => f.estadisticas(hoyISO(), enDias(180)), [f])
@@ -198,7 +216,12 @@ function PanelRutas({ f, eventos }: { f: FuenteAdmin; eventos: EventoAdmin[] | n
             data-testid="rutas-lista"
           >
             {visibles.map((r) => (
-              <article key={r.id} className="adm-card" style={{ overflow: 'hidden' }}>
+              <article
+                key={r.id}
+                className="adm-card"
+                style={{ overflow: 'hidden', cursor: 'pointer' }}
+                onClick={() => onAbrir({ tipo: 'ruta', id: r.id })}
+              >
                 {r.path.length > 1 ? (
                   <TrazoRuta puntos={r.path} etiqueta={`Trazado de ${r.name}`} />
                 ) : (
@@ -231,9 +254,11 @@ function PanelRutas({ f, eventos }: { f: FuenteAdmin; eventos: EventoAdmin[] | n
                   </p>
                   <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
                     <SeguridadRuta id={r.id} f={f} />
-                    <Boton chico aria={`Eliminar ${r.id}`} onClick={() => setBorrar(r)}>
-                      Eliminar
-                    </Boton>
+                    <span onClick={(e) => e.stopPropagation()}>
+                      <Boton chico aria={`Eliminar ${r.id}`} onClick={() => setBorrar(r)}>
+                        Eliminar
+                      </Boton>
+                    </span>
                   </div>
                 </div>
               </article>
@@ -250,7 +275,12 @@ function PanelRutas({ f, eventos }: { f: FuenteAdmin; eventos: EventoAdmin[] | n
         ) : (
           <div style={{ display: 'grid', gap: 10 }}>
             {prox.map((e) => (
-              <TarjetaEvento key={e.id} e={e} inscritos={inscritos.get(e.id)} />
+              <TarjetaEvento
+                key={e.id}
+                e={e}
+                inscritos={inscritos.get(e.id)}
+                onAbrir={() => onAbrir({ tipo: 'evento', id: e.id })}
+              />
             ))}
           </div>
         )}
@@ -274,14 +304,21 @@ function TarjetaEvento({
   e,
   inscritos,
   acciones,
+  onAbrir,
 }: {
   e: EventoAdmin
   inscritos?: number
   acciones?: ReactNode
+  onAbrir?: () => void
 }) {
   const fecha = e.starts_at ? new Date(e.starts_at) : null
   return (
-    <article className="adm-card adm-pad" style={{ padding: 14 }} data-testid="tarjeta-evento">
+    <article
+      className="adm-card adm-pad"
+      style={{ padding: 14, cursor: onAbrir ? 'pointer' : undefined }}
+      data-testid="tarjeta-evento"
+      onClick={onAbrir}
+    >
       <div className="adm-fila" style={{ alignItems: 'flex-start' }}>
         <div className="adm-grow">
           <p style={{ fontWeight: 700 }}>{e.title}</p>
@@ -328,7 +365,7 @@ function TarjetaEvento({
         {inscritos != null && <Chip tono="pri">{entero(inscritos)} inscritos</Chip>}
       </div>
       {acciones && (
-        <div className="adm-fila adm-envuelve" style={{ marginTop: 10 }}>
+        <div className="adm-fila adm-envuelve" style={{ marginTop: 10 }} onClick={(e) => e.stopPropagation()}>
           {acciones}
         </div>
       )}
@@ -348,10 +385,12 @@ function ListaEventos({
   f,
   carga,
   onEditar,
+  onAbrir,
 }: {
   f: FuenteAdmin
   carga: { datos: EventoAdmin[] | null; error: string | null; recargar: () => void }
   onEditar: (e: EventoAdmin) => void
+  onAbrir: (s: Seleccion) => void
 }) {
   return (
     <>
@@ -367,6 +406,7 @@ function ListaEventos({
           <TarjetaEvento
             key={e.id}
             e={e}
+            onAbrir={() => onAbrir({ tipo: 'evento', id: e.id })}
             acciones={
               <>
                 <Boton chico onClick={() => onEditar(e)}>
@@ -390,7 +430,7 @@ function ListaEventos({
   )
 }
 
-function ListaClubes({ f }: { f: FuenteAdmin }) {
+function ListaClubes({ f, onAbrir }: { f: FuenteAdmin; onAbrir: (s: Seleccion) => void }) {
   const c = useCarga<ClubAdmin[]>(() => f.clubes(), [f])
   const [borrar, setBorrar] = useState<ClubAdmin | null>(null)
   return (
@@ -400,12 +440,16 @@ function ListaClubes({ f }: { f: FuenteAdmin }) {
       <ul style={{ display: 'grid', gap: 10, listStyle: 'none' }}>
         {(c.datos ?? []).map((x) => (
           <li key={x.id} className="adm-card adm-pad adm-fila" style={{ padding: 14 }}>
-            <div className="adm-grow">
+            <button
+              type="button"
+              className="adm-fila-btn adm-grow"
+              onClick={() => onAbrir({ tipo: 'club', id: x.id })}
+            >
               <p style={{ fontWeight: 700 }}>{x.name}</p>
               <p className="adm-t2" style={{ fontSize: 13 }}>
                 {x.description}
               </p>
-            </div>
+            </button>
             <Boton chico aria={`Eliminar ${x.id}`} onClick={() => setBorrar(x)}>
               Eliminar
             </Boton>
