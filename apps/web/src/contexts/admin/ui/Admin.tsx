@@ -1,7 +1,24 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { guardarDestino } from '../../../shared/lib/destino'
 import { estiloEscalon } from '../../../shared/lib/movimiento'
+import { MensajeError } from '../../../shared/ui/ui'
 import { useIdentidad } from '../../identidad/api'
+import {
+  AtrasC4,
+  BotonC4,
+  ChipC4,
+  claseCampoC4,
+  claseEtiquetaC4,
+  FondoMapaC4,
+  IconoCampoC4,
+  IndicadorZonaC4,
+  MarcaC4,
+  SeparadorC4,
+  TarjetaC4,
+} from '../../identidad/ui/acceso/AccesoC4'
+import { BotonGoogle } from '../../identidad/ui/acceso/BotonGoogle'
+import { CampoContrasena } from '../../identidad/ui/acceso/CampoContrasena'
 import { Ajustes } from './Ajustes'
 import { Estadisticas } from './Estadisticas'
 import { Moderacion } from './Moderacion'
@@ -23,60 +40,120 @@ function Marco({ children }: { children: ReactNode }) {
 }
 
 function LoginAdmin() {
+  const navigate = useNavigate()
+  const lugar = useLocation()
   const iniciar = useIdentidad((s) => s.iniciarSesion)
   const [email, setEmail] = useState('')
   const [pass, setPass] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [cargando, setCargando] = useState(false)
+  useEffect(() => {
+    guardarDestino(lugar.pathname + lugar.search)
+  }, [lugar.pathname, lugar.search])
+
+  const entrar = async (e: FormEvent) => {
+    e.preventDefault()
+    setCargando(true)
+    const r = await iniciar(email, pass)
+    setCargando(false)
+    if (!r.ok) setError(r.error)
+  }
+
   return (
-    <Marco>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void iniciar(email, pass).then((r) => {
-            if (!r.ok) setError(r.error)
-          })
-        }}
-        className="adm-card adm-pad"
-        style={{ width: '100%', maxWidth: 380, display: 'grid', gap: 14 }}
-      >
-        <div className="adm-fila">
-          <span className="adm-marca-logo" aria-hidden style={{ width: 40, height: 40 }}>
-            R
+    <div className="relative flex min-h-[100dvh] w-full flex-col bg-c2-bg">
+      <FondoMapaC4 login />
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-md flex-col">
+        <header className="flex items-center gap-3 px-5 pt-4">
+          <AtrasC4 onClick={() => navigate('/')} />
+          <MarcaC4 />
+          <span className="flex-1" />
+          <ChipC4 texto="Administración" />
+        </header>
+        <div className="flex min-h-0 flex-1 items-end px-5 pb-3">
+          <span className="short:hidden">
+            <IndicadorZonaC4 />
           </span>
-          <div>
-            <p style={{ fontWeight: 800, fontSize: 20, lineHeight: 1.1 }}>Runcity</p>
-            <p className="adm-t3" style={{ fontSize: 12 }}>
-              Panel de administración
-            </p>
-          </div>
         </div>
-        <input
-          aria-label="Correo"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Correo"
-          className="adm-input"
-          style={{ height: 44 }}
-        />
-        <input
-          aria-label="Contraseña"
-          type="password"
-          value={pass}
-          onChange={(e) => setPass(e.target.value)}
-          placeholder="Contraseña"
-          className="adm-input"
-          style={{ height: 44 }}
-        />
-        {error && <p style={{ fontSize: 13, color: 'hsl(var(--peligro-texto))' }}>{error}</p>}
-        <button className="adm-btn adm-b-pri full" style={{ height: 44 }}>
-          Entrar al panel
-        </button>
-        <p className="adm-t3" style={{ fontSize: 12 }}>
-          Solo cuentas con rol de administrador.
-        </p>
-      </form>
-    </Marco>
+        <div className="px-5 pt-2 pb-6">
+          <TarjetaC4 alpha={0.96}>
+            <h1 className="font-display text-[24px] leading-[30px] tracking-[0.015em] text-text-primary">
+              Panel de administración
+            </h1>
+            <p className="mt-1.5 text-[13px] leading-[18px] text-text-secondary">
+              Entra con tu cuenta de administrador.
+            </p>
+            <form onSubmit={(e) => void entrar(e)} noValidate className="mt-5">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="admin-email" className={claseEtiquetaC4}>
+                  Correo electrónico
+                </label>
+                <div className="relative">
+                  <IconoCampoC4 icono="mail" />
+                  <input
+                    type="email"
+                    id="admin-email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value)
+                      setError(null)
+                    }}
+                    className={claseCampoC4}
+                    placeholder="tu@email.com"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="mt-4 flex flex-col gap-1.5">
+                <div className="flex items-center">
+                  <label htmlFor="admin-password" className={`${claseEtiquetaC4} flex-1`}>
+                    Contraseña
+                  </label>
+                  <Link
+                    to="/recuperar-contrasena"
+                    className="text-[11px] font-medium leading-[14px] text-c2-violeta"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </Link>
+                </div>
+                <div className="relative">
+                  <IconoCampoC4 icono="lock" />
+                  <CampoContrasena
+                    id="admin-password"
+                    autoComplete="current-password"
+                    value={pass}
+                    onChange={(e) => {
+                      setPass(e.target.value)
+                      setError(null)
+                    }}
+                    className={claseCampoC4}
+                    placeholder="••••••••"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="mt-2">
+                <MensajeError mensaje={error} />
+              </div>
+              <div className="mt-5">
+                <BotonC4
+                  type="submit"
+                  texto={cargando ? 'Entrando...' : 'Entrar al panel'}
+                  alto={48}
+                  tamTexto={16}
+                  disabled={cargando}
+                />
+              </div>
+            </form>
+            <SeparadorC4 />
+            <BotonGoogle />
+            <p className="pt-4 text-center text-[12px] leading-[18px] text-c2-muted">
+              Solo cuentas con rol de administrador.
+            </p>
+          </TarjetaC4>
+        </div>
+      </div>
+    </div>
   )
 }
 

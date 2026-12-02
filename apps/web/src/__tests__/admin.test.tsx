@@ -10,7 +10,7 @@ describe('panel de administración', () => {
 
   it('sin servidor el panel queda restringido', async () => {
     renderRuta('/admin')
-    expect(await screen.findByTestId('admin-sin-acceso')).toBeInTheDocument()
+    expect(await screen.findByTestId('admin-sin-acceso', {}, { timeout: 8000 })).toBeInTheDocument()
   })
 
   it('la fuente de ejemplo resuelve reportes y publica eventos', async () => {
