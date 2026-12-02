@@ -1,5 +1,6 @@
 package com.gacelas.compartir
 
+import com.gacelas.shared.decimalEs
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -80,7 +81,7 @@ object Compartir {
 
     fun texto(d: DatosCompartir): String {
         val base = if (d.tipo == DatosCompartir.Tipo.Carrera) "Corrí ${"%.2f".format(java.util.Locale.US, d.distanciaKm)} km" + (if (d.segundos > 0) " en ${tiempo(d.segundos)}" else "") + " con Runcity"
-        else "Mira esta ruta en Runcity: ${d.titulo} (${"%.1f".format(java.util.Locale.US, d.distanciaKm)} km)"
+        else "Mira esta ruta en Runcity: ${d.titulo} (${decimalEs(d.distanciaKm)} km)"
         val racha = if (d.rachaDias > 1) " · racha de ${d.rachaDias} días" else ""
         return "$base$racha 🦌🔥"
     }

@@ -83,6 +83,9 @@ fun decimales(x: Double, dec: Int): String {
     return if (neg && total != 0L) "-$txt" else txt
 }
 
+/** Cifra para mostrar con coma decimal es-EC (6,1 km), igual en todas las pantallas y en la web. */
+fun decimalEs(x: Double, dec: Int = 1): String = decimales(x, dec).replace('.', ',')
+
 /** SHA-256 en hex (sustituye java.security.MessageDigest). */
 fun sha256Hex(texto: String): String = sha256(texto.encodeToByteArray()).joinToString("") { "%02x".fmt(it) }
 

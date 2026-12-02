@@ -71,6 +71,7 @@ import com.gacelas.clima.domain.ReglasClima
 import com.gacelas.comunidad.domain.modelo.Evento
 import com.gacelas.rutas.domain.modelo.Ruta
 import com.gacelas.seguridad.domain.ResumenZona
+import com.gacelas.shared.decimalEs
 import com.gacelas.tracking.Unidades
 import com.gacelas.tracking.formatearRitmo
 import com.gacelas.ui.components.AnilloC2
@@ -89,13 +90,6 @@ import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
 import com.gacelas.ui.theme.SpaceGrotesk
 import kotlinx.coroutines.launch
-
-/** Decimal con coma (es-EC). */
-internal fun dec1(x: Double): String {
-    val r = kotlin.math.round(x * 10) / 10.0
-    val e = r.toLong(); val d = kotlin.math.abs(kotlin.math.round((r - e) * 10)).toInt()
-    return "$e,$d"
-}
 
 /**
  * Inicio en la direccion A "Tablero" (rediseno movil v2): el mapa vivo de Loja arriba como
@@ -182,7 +176,7 @@ fun InicioTablero(
                 verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.End,
             ) {
                 ChipFlotante(Icons.Filled.LocalFireDepartment, Color(0xFFF97316), "${racha.diaria}", if (racha.diaria == 1) "día" else "días", "Ver tu racha", onRacha, "chip-racha")
-                ChipFlotante(Icons.Filled.Map, GColors.C2Violeta, dec1(Unidades.distancia(semana.km, m)), Unidades.etiquetaDistancia(m), "Ver tu semana", onSemana, "chip-semana")
+                ChipFlotante(Icons.Filled.Map, GColors.C2Violeta, decimalEs(Unidades.distancia(semana.km, m)), Unidades.etiquetaDistancia(m), "Ver tu semana", onSemana, "chip-semana")
             }
             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp).padding(top = 8.dp).entradaEscalonada(0), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -317,7 +311,7 @@ private fun TarjetaRutaDelDia(ruta: Ruta?, nota: String?, seguridad: String?, m:
             if (ruta != null) {
                 TextoAjustableC2(ruta.nombre, GType.headlineSm.copy(fontSize = 21.sp, lineHeight = 24.sp), GColors.TextPrimary, minimo = 0.7f)
                 val partes = listOfNotNull(
-                    "${dec1(Unidades.distancia(ruta.distanciaKm, m))} ${Unidades.etiquetaDistancia(m)}",
+                    "${decimalEs(Unidades.distancia(ruta.distanciaKm, m))} ${Unidades.etiquetaDistancia(m)}",
                     if (ruta.elevacionM > 0) "+${ruta.elevacionM} m" else null,
                     seguridad,
                 )
@@ -351,14 +345,14 @@ private fun WidgetSemana(semana: ResumenSemana, hoy: Int, m: Boolean, metaKm: In
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CifraTablero(dec1(km), Unidades.etiquetaDistancia(m), tamano = 44, tag = "semana-km")
+                CifraTablero(decimalEs(km), Unidades.etiquetaDistancia(m), tamano = 44, tag = "semana-km")
                 val falta = metaKm?.let { it - semana.km }
                 Text(
                     buildAnnotatedString {
                         when {
                             falta == null -> append("${semana.carreras} carrera${if (semana.carreras == 1) "" else "s"} esta semana")
                             falta <= 0 -> withStyle(SpanStyle(color = GColors.C2Menta, fontWeight = FontWeight.Bold)) { append("Meta semanal cumplida") }
-                            else -> { append("Te faltan "); withStyle(SpanStyle(color = GColors.TextPrimary, fontWeight = FontWeight.Bold)) { append("${dec1(Unidades.distancia(falta, m))} ${Unidades.etiquetaDistancia(m)}") }; append(" para tu meta.") }
+                            else -> { append("Te faltan "); withStyle(SpanStyle(color = GColors.TextPrimary, fontWeight = FontWeight.Bold)) { append("${decimalEs(Unidades.distancia(falta, m))} ${Unidades.etiquetaDistancia(m)}") }; append(" para tu meta.") }
                         }
                     }, style = GType.bodySm.copy(fontSize = 11.5.sp), color = GColors.TextPrimary.copy(alpha = 0.7f),
                 )

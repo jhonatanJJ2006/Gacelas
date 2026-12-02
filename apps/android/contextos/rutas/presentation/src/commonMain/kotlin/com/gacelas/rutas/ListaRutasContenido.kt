@@ -1,5 +1,6 @@
 package com.gacelas.rutas
 
+import com.gacelas.shared.decimalEs
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.gacelas.ui.movimiento.entradaLista
 import androidx.compose.ui.platform.testTag
@@ -75,9 +76,6 @@ import com.gacelas.ui.components.Pastilla
 import com.gacelas.ui.components.Tarjeta
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
-
-/** Numero con un decimal en el idioma del telefono (Android: "%.1f".format). */
-expect fun decimalLocal(x: Double): String
 
 /** Lista de rutas (compartida Android/iOS). El mapa de rutas agrupadas llega como slot. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -234,7 +232,7 @@ private fun TarjetaRutaLista(
                     if (ruta.oficial) InsigniaOficial()
                     Text(ruta.descripcion, style = GType.bodySm, color = GColors.C2Muted, maxLines = 2)
                     val extra = listOfNotNull(
-                        ruta.valoracion?.let { "★ ${decimalLocal(it)} (${ruta.resenas})" },
+                        ruta.valoracion?.let { "★ ${decimalEs(it)} (${ruta.resenas})" },
                         ruta.meGusta.takeIf { it > 0 }?.let { "♥ $it" },
                         distanciaCerca?.let { "a ${Unidades.texto(it, m, 1).replace('.', ',')} ${Unidades.etiquetaDistancia(m)}" },
                         ruta.autorNombre?.let { "por $it" },
