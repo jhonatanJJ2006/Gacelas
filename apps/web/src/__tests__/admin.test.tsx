@@ -1,7 +1,7 @@
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { describe, expect, it, beforeEach } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { prepararApp, renderRuta } from '../test/utils'
-import { fuenteDemo } from '../contexts/admin/ui/fuente'
+import { fuenteDemo, fuenteDemoEn } from '../contexts/admin/ui/fuente'
 
 describe('panel de administración', () => {
   beforeEach(() => prepararApp())
@@ -84,17 +84,28 @@ describe('panel de administración', () => {
   })
 
   it('rutas y eventos lista rutas con su trazado y los eventos proximos', async () => {
-    // Los eventos de ejemplo tienen fecha fija: se fija el reloj antes de ellos para que sigan siendo proximos.
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-11-20T12:00:00-05:00'))
-    try {
-      renderRuta('/admin/rutas?demo')
-      expect(await screen.findByText('Parque Jipiro')).toBeInTheDocument()
-      expect(await screen.findByText('Trail Podocarpus')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Crear evento' })).toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
+    // Las fechas de ejemplo son relativas a hoy: siempre hay eventos proximos.
+    renderRuta('/admin/rutas?demo')
+    expect(await screen.findByText('Parque Recreacional Jipiro')).toBeInTheDocument()
+    expect(await screen.findByText('Trail Podocarpus')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Crear evento' })).toBeInTheDocument()
+  })
+
+  it('los datos de ejemplo usan fechas relativas a ahora', async () => {
+    const ahora = Date.parse('2027-03-10T15:00:00Z')
+    const f = fuenteDemoEn(ahora)
+    const futuros = (await f.eventos()).filter(
+      (e) => e.starts_at && Date.parse(e.starts_at) > ahora
+    )
+    expect(futuros.length).toBeGreaterThan(0)
+    expect((await f.metricas()).eventos_proximos).toBe(futuros.filter((e) => e.published).length)
+    const [sos] = await f.sos()
+    expect(sos.activa).toBe(true)
+    expect(ahora - Date.parse(sos.last_at!)).toBeLessThan(3_600_000)
+    const accesos = await f.accesos()
+    expect(accesos.every((a) => ahora - Date.parse(a.ultimo_acceso!) < 2 * 86_400_000)).toBe(true)
+    const [carga] = await f.registroEcu()
+    expect(carga.periodo).toBe('2027-02')
   })
 
   it('ajustes reune versiones, terminos y notificaciones', async () => {

@@ -88,22 +88,25 @@ export function RutasEventos({
 }
 
 /** Nivel de riesgo del peor dia segun el indice de seguridad (ECU 911 y reportes de corredores). */
-function SeguridadRuta({ id }: { id: string }) {
+function SeguridadRuta({ id, f }: { id: string; f: FuenteAdmin }) {
   const [nivel, setNivel] = useState<Nivel | null | undefined>(undefined)
   useEffect(() => {
     let vivo = true
-    consultarSeguridadDeRuta(id).then(
-      (z) => {
-        if (!vivo) return
-        const niveles = (z?.dias ?? []).map((d) => NIVEL_ORDEN.indexOf(d.nivel))
-        setNivel(niveles.length ? NIVEL_ORDEN[Math.max(...niveles)] : null)
-      },
+    // Los datos de ejemplo traen su propio nivel: el modo demo no consulta el servidor.
+    const consulta: Promise<Nivel | null> = f.seguridadRuta
+      ? f.seguridadRuta(id)
+      : consultarSeguridadDeRuta(id).then((z) => {
+          const niveles = (z?.dias ?? []).map((d) => NIVEL_ORDEN.indexOf(d.nivel))
+          return niveles.length ? NIVEL_ORDEN[Math.max(...niveles)] : null
+        })
+    consulta.then(
+      (n) => vivo && setNivel(n),
       () => vivo && setNivel(null)
     )
     return () => {
       vivo = false
     }
-  }, [id])
+  }, [id, f])
   if (nivel === undefined)
     return (
       <span className="adm-t3" style={{ fontSize: 12 }}>
@@ -227,7 +230,7 @@ function PanelRutas({ f, eventos }: { f: FuenteAdmin; eventos: EventoAdmin[] | n
                       : 'sin recorridos en 90 días'}
                   </p>
                   <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
-                    <SeguridadRuta id={r.id} />
+                    <SeguridadRuta id={r.id} f={f} />
                     <Boton chico aria={`Eliminar ${r.id}`} onClick={() => setBorrar(r)}>
                       Eliminar
                     </Boton>
@@ -321,6 +324,7 @@ function TarjetaEvento({
         {e.location && <Chip>{e.location}</Chip>}
         <Chip>{decimal1(e.distance_km)} km</Chip>
         <Chip tono={e.published ? 'ok' : 'neu'}>{e.published ? 'Publicado' : 'Borrador'}</Chip>
+        {fecha && fecha.getTime() < Date.now() && <Chip>Finalizado</Chip>}
         {inscritos != null && <Chip tono="pri">{entero(inscritos)} inscritos</Chip>}
       </div>
       {acciones && (
@@ -330,6 +334,14 @@ function TarjetaEvento({
       )}
     </article>
   )
+}
+
+/** Primero los proximos (el mas cercano arriba), despues los pasados (el mas reciente arriba). */
+export function ordenarEventos(lista: EventoAdmin[], ahora = Date.now()): EventoAdmin[] {
+  const ms = (e: EventoAdmin) => (e.starts_at ? new Date(e.starts_at).getTime() : Infinity)
+  const futuros = lista.filter((e) => ms(e) >= ahora).sort((a, b) => ms(a) - ms(b))
+  const pasados = lista.filter((e) => ms(e) < ahora).sort((a, b) => ms(b) - ms(a))
+  return [...futuros, ...pasados]
 }
 
 function ListaEventos({
@@ -351,7 +363,7 @@ function ListaEventos({
         className="adm-tres"
         style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}
       >
-        {(carga.datos ?? []).map((e) => (
+        {ordenarEventos(carga.datos ?? []).map((e) => (
           <TarjetaEvento
             key={e.id}
             e={e}

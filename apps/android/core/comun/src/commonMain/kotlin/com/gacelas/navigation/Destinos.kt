@@ -52,6 +52,9 @@ object Destinos {
 
     const val AJUSTES = "ajustes"
     const val ADMIN = "ajustes/admin"
+
+    /** Panel con datos de ejemplo en memoria; la entrada solo existe en la build debug. */
+    const val ADMIN_DEMO = "ajustes/admin-demo"
     const val PRIVACIDAD = "ajustes/privacidad"
     const val CONFIG_NOTIFICACIONES = "ajustes/notificaciones"
     const val NOTIFICACIONES = "notificaciones"

@@ -87,3 +87,7 @@ export const fuenteSupabase = (): FuenteAdmin | null =>
   supabaseBase(casosSupabase(), analiticaSupabase(), vivoSupabase)
 
 export const fuenteDemo = (): FuenteAdmin => demoBase(casosDemo(), estadisticasDemo, vivoDemo)
+
+/** Igual que fuenteDemo pero con un reloj fijo (pruebas). */
+export const fuenteDemoEn = (ahora: number): FuenteAdmin =>
+  demoBase(casosDemo(), estadisticasDemo, vivoDemo, ahora)

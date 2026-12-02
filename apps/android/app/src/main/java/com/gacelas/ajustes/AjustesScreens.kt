@@ -95,6 +95,7 @@ fun AjustesPreferenciasScreen(
     onBrujula: (() -> Unit)? = null,
     onLegal: ((Boolean) -> Unit)? = null,
     onAdmin: (() -> Unit)? = null,
+    onAdminDemo: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val c = contenedor()
@@ -122,6 +123,7 @@ fun AjustesPreferenciasScreen(
         onBrujula = onBrujula,
         onLegal = onLegal,
         onAdmin = onAdmin.takeIf { accesoAdmin?.puedeEntrar == true },
+        onAdminDemo = onAdminDemo.takeIf { com.gacelas.BuildConfig.DEBUG },
     )
 }
 

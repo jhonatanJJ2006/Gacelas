@@ -261,6 +261,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
             onBrujula = { nav.ir(Destinos.BRUJULA) },
             onLegal = { t -> nav.ir(if (t) Destinos.TERMINOS else Destinos.POLITICA_PRIVACIDAD) },
             onAdmin = { nav.ir(Destinos.ADMIN) },
+            onAdminDemo = { nav.ir(Destinos.ADMIN_DEMO) },
         )
     }
     // El panel vuelve a comprobar el rol en el servidor: sin rol muestra "Acceso denegado".
@@ -273,6 +274,17 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
         ) {
             com.gacelas.administracion.presentation.PanelAdmin(com.gacelas.ui.contenedor().admin, onAtras = { nav.atras() })
         }
+    }
+    // Modo demo (solo debug): repositorio en memoria con fechas relativas a ahora; no llama al servidor.
+    composable(Destinos.ADMIN_DEMO) {
+        if (!com.gacelas.BuildConfig.DEBUG) {
+            androidx.compose.runtime.LaunchedEffect(Unit) { nav.atras() }
+            return@composable
+        }
+        val repo = androidx.compose.runtime.remember { com.gacelas.administracion.infrastructure.AdminRepositorioDemo() }
+        com.gacelas.administracion.presentation.PanelAdminContenido(
+            com.gacelas.administracion.domain.AccesoAdmin(com.gacelas.administracion.domain.RolAdmin.Admin), repo, onAtras = { nav.atras() }, demo = true,
+        )
     }
     composable(Destinos.BRUJULA) { com.gacelas.ajustes.BrujulaScreen(onAtras = { nav.atras() }) }
     composable(Destinos.MAPAS_OFFLINE) { com.gacelas.ajustes.MapasOfflineScreen(onAtras = { nav.atras() }) }

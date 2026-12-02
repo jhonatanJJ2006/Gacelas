@@ -1,6 +1,7 @@
 package com.gacelas.administracion.domain
 
 import com.gacelas.moderacion.domain.TipoContenido
+import com.gacelas.moderacion.domain.motivosReporte
 
 /** Estados de un caso (content_reports.status, migracion 023). */
 enum class EstadoReporte(val clave: String, val etiqueta: String) {
@@ -56,6 +57,11 @@ data class ReporteAdmin(
 )
 
 /** Etiqueta del tipo de objetivo, igual que la web (definicionTipo). */
+/** Motivo legible segun el tipo del caso ("falso" en un evento es "Evento falso o engañoso"). */
+fun etiquetaMotivo(tipo: String, motivo: String): String =
+    motivosReporte(tipo).firstOrNull { it.first == motivo }?.second
+        ?: motivo.replaceFirstChar { it.uppercase() }.replace('_', ' ')
+
 fun etiquetaTipo(tipo: String): String = when (tipo) {
     "post" -> "Publicación"
     "usuario" -> "Usuario"

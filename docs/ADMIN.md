@@ -9,7 +9,7 @@ El panel usa la propuesta 1 "Escenario" (oscuro, con tokens de tema para el modo
 - Web: riel de 96 px con globo de etiqueta en la sección activa y insignias sobre el icono; se expande a 248 px con etiquetas, avatar y buscador (Ctrl K). El estado se guarda en `localStorage` (`runcity.admin.nav.colapsado`). Con menos de 1024 px pasa a una barra inferior con burbuja morada que salta a la sección activa. Respeta "reducir movimiento".
 - Móvil: la misma barra con burbuja; seis destinos (Resumen, Moderación, Usuarios, Rutas, Reportes, Ajustes). El moderador solo ve Moderación y no tiene barra.
 - Componente genérico: `apps/web/src/shared/ui/navegacion/NavColapsable.tsx` y `apps/android/core/ui/.../navegacion/NavColapsable.kt`. Quien lo usa pasa sus items (ruta, etiqueta, icono, insignia opcional). La insignia solo se pinta con un conteo real mayor que cero; en el panel, Moderación muestra los casos abiertos (web, `admin_metricas`) o pendientes (móvil, `admin_cola_reportes`).
-- Datos reales en ambos paneles (migración 050, ver "Operación del panel"): SOS en vivo, corredores en vivo, prioridad y plazos, respuestas rápidas, último acceso, versiones y registro de importación del ECU 911. Si una lectura falla, la sección lo dice ("SIN FUENTE", "Sin registro de acceso") en lugar de mostrar una cifra. Los valores de ejemplo solo aparecen con `?demo` en desarrollo (web) o en las pruebas (móvil).
+- Datos reales en ambos paneles (migración 050, ver "Operación del panel"): SOS en vivo, corredores en vivo, prioridad y plazos, respuestas rápidas, último acceso, versiones y registro de importación del ECU 911. Si una lectura falla, la sección lo dice ("SIN FUENTE", "Sin registro de acceso") en lugar de mostrar una cifra. Los valores de ejemplo solo aparecen con `?demo` en desarrollo (web), en la entrada "Panel de administración (demo)" de la build debug (móvil) o en las pruebas.
 - "Asignarme el siguiente caso" toma el pendiente más antiguo con la acción `en_revision` de `moderar_reporte()` (el servidor registra al moderador); no hay cambios de esquema.
 
 ## Secciones
@@ -53,7 +53,8 @@ El mismo panel existe en la app móvil, con código compartido en el contexto `c
 - Estados: cada sección tiene carga, vacío y error con botón Reintentar.
 - Usa las mismas RPC y tablas que la web, y la seguridad real sigue en RLS y en las funciones `admin_*`.
 - No incluye: notificaciones, versión de los Términos ni gestión del equipo con rol (siguen en la web).
-- Modo demo (sin Supabase): la entrada no aparece.
+- Sin Supabase la entrada real no aparece. En la build debug existe además la fila "Panel de administración (demo)" (ver "Revisar el panel en desarrollo").
+- Fechas: las de servidor (UTC) se muestran en hora de Loja, igual que en la web. El campo "Inicio" del formulario de evento también se llena en hora de Loja; antes se cortaba el texto UTC y al guardar el evento quedaba cinco horas corrido.
 
 Capturas en `docs/capturas/admin-movil/`, generadas con Roborazzi:
 
@@ -78,4 +79,28 @@ El 25 de octubre de 2026 se aplicaron en el proyecto las migraciones 019 a 023, 
 
 ## Revisar el panel en desarrollo
 
-Con `pnpm dev`, la dirección `/admin?demo` carga datos de ejemplo sin servidor ni rol, incluidas estadísticas (`/admin/estadisticas?demo`) y reportes de varios tipos. Esa opción no existe en la build de producción.
+Los dos paneles tienen un modo demo con datos de ejemplo en memoria. No consulta ni escribe en Supabase y ninguna cuenta real lo ve: en la web depende de `import.meta.env.DEV` y en Android de `BuildConfig.DEBUG`.
+
+Las fechas del modo demo se calculan desde el momento en que se abre, así que el panel siempre se ve con datos vigentes:
+
+- un SOS activo (último punto hace un minuto) y otro cerrado hace unas horas,
+- casos de moderación de la última hora a las últimas ocho horas, con prioridad y plazo,
+- eventos próximos (en 2, 6 y 20 días) y uno pasado hace 14 días, marcado como "Finalizado",
+- último acceso de los usuarios durante el último día,
+- importaciones del ECU 911 de los dos meses anteriores,
+- versión estable publicada ayer y la anterior hace una semana.
+
+Web:
+
+1. `cd apps/web && pnpm dev`
+2. Abrir `http://localhost:5173/admin?demo` (también `/admin/estadisticas?demo`, `/admin/moderacion?demo`, etc.). Al pie del Resumen se lee "Datos de ejemplo (solo desarrollo)".
+
+Esa opción no existe en la build de producción (`pnpm build` la elimina).
+
+Android (build debug):
+
+1. `./gradlew :app:installDebug`
+2. Abrir Perfil, Configuración y, en la sección "Administración", la fila "Panel de administración (demo)". No hace falta cuenta con rol ni servidor.
+3. Atajo para pruebas: `adb shell am start -n com.gacelas/.MainActivity --es com.gacelas.DESTINO ajustes/admin-demo`.
+
+El panel muestra al pie "Datos de ejemplo · solo build de desarrollo". En la build release la fila no existe y la ruta `ajustes/admin-demo` vuelve atrás sin abrir nada. Los datos salen de `AdminRepositorioDemo` (contexto `administracion/infrastructure`); `AdminRepositorioMemoria` conserva sus fechas fijas para las pruebas.
