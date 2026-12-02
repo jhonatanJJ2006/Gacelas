@@ -122,7 +122,7 @@ test.describe('Escritorio', () => {
     await page.getByTestId('nav-alternar').click()
     await expect(riel).toHaveAttribute('data-expandido', 'true')
     await expect.poll(ancho).toBe(248)
-    await expect(riel.getByText('Clubes y grupos')).toBeVisible()
+    await expect(riel.locator('.navc-etq', { hasText: 'Clubes y grupos' })).toBeVisible()
     await expect(page.getByTestId('nav-buscar')).toBeVisible()
     if (process.env.CAPTURAS) {
       await page.waitForTimeout(500)
