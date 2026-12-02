@@ -1,9 +1,15 @@
 import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useActividad } from '../contexts/actividad/application/estado'
+import { esAdminActual } from '../contexts/admin/infrastructure/fuentes'
 import { useIdentidad } from '../contexts/identidad/application/estado'
 import { carreraPrueba, prepararApp, renderRuta } from '../test/utils'
+
+vi.mock('../contexts/admin/infrastructure/fuentes', async (original) => ({
+  ...(await original<typeof import('../contexts/admin/infrastructure/fuentes')>()),
+  esAdminActual: vi.fn(() => Promise.resolve(false)),
+}))
 
 describe('perfil', () => {
   beforeEach(() =>
@@ -85,6 +91,21 @@ describe('ajustes', () => {
     )
     expect(await screen.findByTestId('pantalla-bienvenida')).toBeInTheDocument()
     expect(useIdentidad.getState().sesion).toBeNull()
+  })
+
+  it('sin rol admin no aparece la entrada al panel de administracion', async () => {
+    renderRuta('/ajustes')
+    expect(await screen.findByRole('radio', { name: 'Claro' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Panel de administración/ })).not.toBeInTheDocument()
+  })
+
+  it('con rol admin Ajustes enlaza al panel de administracion', async () => {
+    vi.mocked(esAdminActual).mockResolvedValueOnce(true)
+    renderRuta('/ajustes')
+    expect(await screen.findByRole('link', { name: /Panel de administración/ })).toHaveAttribute(
+      'href',
+      '/admin'
+    )
   })
 
   it('notificaciones: reto mensual y preferencias de alertas en la bandeja', async () => {

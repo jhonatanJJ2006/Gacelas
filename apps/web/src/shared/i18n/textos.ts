@@ -44,6 +44,7 @@ const EN: Record<string, string> = {
   'Ayuda y soporte': 'Help and support',
   'Términos y condiciones': 'Terms and conditions',
   'Política de privacidad': 'Privacy policy',
+  'Panel de administración': 'Admin panel',
   'Cerrar sesión': 'Sign out',
   Cancelar: 'Cancel',
   Cerrar: 'Close',

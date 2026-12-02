@@ -2,6 +2,8 @@
 
 El panel vive en la app web, en la ruta `/admin`. Usa la misma sesión de Supabase que la app y solo deja entrar a cuentas con rol `admin` en la tabla `user_roles` (migración 020). Las políticas RLS y las funciones `admin_*` vuelven a comprobar el rol en el servidor, así que ocultar el panel en el cliente no es la única protección.
 
+Para entrar desde la web: Ajustes, sección Cuenta, fila "Panel de administración". La fila solo aparece si `is_admin()` devuelve verdadero para la sesión (`esAdminActual` en `contexts/admin/infrastructure/fuentes.ts`), igual que la fila de Ajustes en Android.
+
 ## Diseño Escenario y navegación
 
 El panel usa la propuesta 1 "Escenario" (oscuro, con tokens de tema para el modo claro) y el navbar B colapsable.
