@@ -11,6 +11,7 @@ import {
   Icono,
   Flecha,
   PanelLateral,
+  useAncho,
   MiniBarras,
   Vacio,
   decimal1,
@@ -46,7 +47,8 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
   const [q, setQ] = useState(params.get('buscar') ?? '')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [abierto, setAbiertoLocal] = useState<string | null>(usuarioUrl)
-  const [oculto, setOculto] = useState(false)
+  const anchoInicial = useAncho()
+  const [oculto, setOculto] = useState(!anchoInicial && !usuarioUrl)
   const setAbierto = (id: string | null) => {
     setOculto(false)
     setAbiertoLocal(id)
@@ -54,7 +56,10 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
   }
   // Si llega otro ?usuario= (por ejemplo desde Moderacion o Ajustes), se abre su ficha.
   useEffect(() => {
-    if (usuarioUrl) setAbiertoLocal(usuarioUrl)
+    if (usuarioUrl) {
+      setAbiertoLocal(usuarioUrl)
+      setOculto(false)
+    }
   }, [usuarioUrl])
   const [confirmar, setConfirmar] = useState(false)
 
@@ -323,8 +328,15 @@ function Ficha({
   const nombre = u.full_name ?? u.username
   const { href } = useEnlaces()
   const ficha = useCarga(() => f.usuarioFicha(u.id), [f, u.id])
+  const ancho = useAncho()
   return (
-    <PanelLateral abierto={abierto} titulo={nombre} onCerrar={onCerrar} testId="ficha-usuario">
+    <PanelLateral
+      abierto={abierto}
+      anclado={ancho}
+      titulo={nombre}
+      onCerrar={onCerrar}
+      testId="ficha-usuario"
+    >
       <div style={{ padding: '22px 18px 6px', textAlign: 'center' }}>
         <Avatar nombre={nombre} tam={64} tono="pri" />
         <h2 className="adm-disp" style={{ fontSize: 26, marginTop: 10 }}>

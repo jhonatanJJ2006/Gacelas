@@ -8,25 +8,37 @@ Para entrar desde la web: Ajustes, sección Cuenta, fila "Panel de administraci�
 
 El panel usa la propuesta 1 "Escenario" (oscuro, con tokens de tema para el modo claro) y el navbar B colapsable.
 
-Desde diciembre de 2026 el contenido de las secciones sigue el diseño "Espejo": la misma paleta C2 y la misma tipografía que la app del corredor (Anton en cursiva para títulos y cifras, Archivo en textos), cifras en formato es-EC como el panel móvil (2.418 y 6.120,4), tarjetas destacadas con degradado violeta y esquina inferior derecha cortada, y el rojo reservado para SOS y prioridad alta. Los estilos están al final de `escenario.css` y solo se aplican dentro de `.adm-main`, así que la navegación conserva sus tokens. Las reglas sin condición usan tokens y valen en los dos temas. Los colores fijos del diseño oscuro (degradados, fondo de campos, bordes blancos al 7 %) solo se aplican en tema oscuro; en tema claro la tarjeta destacada usa `--realce-primario` y la de SOS `--realce-peligro`. El Resumen se reorganizó en un banner con los casos por revisar y la acción rápida, la tarjeta de Loja en vivo con SOS y una fila con la cola, los kilómetros por día (`admin_estadisticas()` de los últimos 14 días) y la carga del ECU 911.
+Desde diciembre de 2026 el contenido de las secciones sigue el diseño "Espejo": la misma paleta C2 y la misma tipografía que la app del corredor (Anton en cursiva para títulos y cifras, Archivo en textos), cifras en formato es-EC como el panel móvil (2.418 y 6.120,4), tarjetas destacadas con degradado violeta y esquina inferior derecha cortada, y el rojo reservado para SOS y prioridad alta. Los estilos están al final de `escenario.css` y solo se aplican dentro de `.adm-main`, así que la navegación conserva sus tokens. Las reglas sin condición usan tokens y valen en los dos temas. Los colores fijos del diseño oscuro (degradados, fondo de campos, bordes blancos al 7 %) solo se aplican en tema oscuro; en tema claro la tarjeta destacada usa `--realce-primario` y la de SOS `--realce-peligro`. El Resumen es una vista ligera: aviso de SOS, casos por revisar, Loja ahora con el mapa real, cuatro cifras y tres tarjetas; el detalle vive en la sección de cada dominio.
 
-- Web: riel de 96 px con globo de etiqueta que solo aparece con hover o foco de teclado en cada ítem (nunca fijo, tampoco en la sección activa) e insignias sobre el icono; se expande a 248 px con etiquetas, avatar y buscador (Ctrl K). El estado se guarda en `localStorage` (`runcity.admin.nav.colapsado`). Con menos de 1024 px pasa a una barra inferior con burbuja morada que salta a la sección activa. Respeta "reducir movimiento".
+- Web: riel de 96 px con globo de etiqueta que solo aparece con hover o foco de teclado en cada ítem (nunca fijo, tampoco en la sección activa) e insignias sobre el icono; se expande a 248 px con etiquetas, avatar y buscador (Ctrl K). El estado se guarda en `localStorage` (`runcity.admin.nav.colapsado`). Con menos de 1024 px pasa a una barra inferior con burbuja morada que salta a la sección activa; en el panel la barra muestra cuatro destinos y un botón "Más" que abre un diálogo con el resto (`principalesMovil` en `NavColapsable`; la app del corredor no lo usa y no cambia). Respeta "reducir movimiento".
 - Móvil: la misma barra con burbuja; seis destinos (Resumen, Moderación, Usuarios, Rutas, Reportes, Ajustes). El moderador solo ve Moderación y no tiene barra.
 - Componente genérico: `apps/web/src/shared/ui/navegacion/NavColapsable.tsx` y `apps/android/core/ui/.../navegacion/NavColapsable.kt`. Quien lo usa pasa sus items (ruta, etiqueta, icono, insignia opcional). La insignia solo se pinta con un conteo real mayor que cero; en el panel, Moderación muestra los casos abiertos (web, `admin_metricas`) o pendientes (móvil, `admin_cola_reportes`).
 - Datos reales en ambos paneles (migración 050, ver "Operación del panel"): SOS en vivo, corredores en vivo, prioridad y plazos, respuestas rápidas, último acceso, versiones y registro de importación del ECU 911. Si una lectura falla, la sección lo dice ("SIN FUENTE", "Sin registro de acceso") en lugar de mostrar una cifra. Los valores de ejemplo solo aparecen con `?demo` en desarrollo (web), en la entrada "Panel de administración (demo)" de la build debug (móvil) o en las pruebas.
 - "Asignarme el siguiente caso" toma el pendiente más antiguo con la acción `en_revision` de `moderar_reporte()` (el servidor registra al moderador); no hay cambios de esquema.
 
-## Secciones
+## Secciones (web)
 
-- Resumen (antes Dashboard): métricas reales con la función `admin_metricas()`.
-- Usuarios: lista con `admin_usuarios()`, detalle, suspender o reactivar (`admin_suspender`) y cambiar rol.
-- Estadísticas: gráficos por rango de fechas con `admin_estadisticas()`, exportables a CSV y PDF (ver `docs/REPORTES.md`).
-- Moderación: cola de reportes de publicaciones, usuarios, comentarios y eventos (`admin_cola_reportes()`). Pestañas por estado (pendiente, en revisión, resuelto, descartado), filtro por tipo, nota del moderador e historial de acciones. Las acciones (revisar, ocultar o suspender, descartar, reabrir, solo nota) pasan por `moderar_reporte()` y avisan a quien reportó al cerrar el caso.
-- Eventos: crear, editar, publicar y despublicar (columna `events.published`).
-- Rutas y clubes: listado y eliminación.
-- Notificaciones: no disponible hasta tener un servicio push en el servidor.
-- Versiones: versión mínima de Android en `app_settings`.
-- Ajustes y roles: interruptores de `app_settings`, versión vigente de los Términos (`legal_versions`) y equipo con rol.
+Desde diciembre de 2026 el panel web tiene una sección por dominio. Cada pantalla muestra como máximo cuatro cifras arriba, deja aire entre bloques y abre el detalle en un panel lateral: anclado a la derecha con 1200 px o más y como panel deslizable en pantallas angostas.
+
+- Resumen: aviso de SOS activo, casos por revisar con "Atender siguiente caso", Loja ahora (mapa real y tres cifras que llevan a SOS y en vivo), Usuarios, Carreras 7 días, Eventos próximos y Clubes, y tres tarjetas: lo que requiere atención, kilómetros por día (`admin_estadisticas()`) y lo que pasa en la comunidad (próximo evento, ruta más corrida e importación del ECU 911).
+- SOS y en vivo (`/admin/en-vivo`, antes Mapa en vivo): mapa grande inclinado con corredores, incidentes y SOS; tres cifras que cambian la capa del mapa (`?capa=`); panel con pestañas SOS, Corredores e Incidentes; `?sos=` abre el detalle del SOS con su punto en el mapa. La insignia del riel cuenta los SOS activos.
+- Moderación (antes Guardia): la misma cola, filtros, insignia y acciones de `moderar_reporte()`; el detalle del caso queda anclado junto a la cola en pantallas anchas.
+- Usuarios: subpestañas Cuentas, Rachas y Publicaciones (`?vista=`). Cuentas es la lista con ficha (suspender, reactivar, cambiar rol). Rachas muestra cifras, quién la pierde hoy si no corre y el ranking. Publicaciones es el feed público con imágenes.
+- Rutas: lista con filtros por cifras (todas, oficiales, comunitarias, corridas en 90 días) y detalle con el trazo en el mapa real, seguridad y uso.
+- Eventos: filtros por cifras (`?filtro=`), detalle con el recorrido y la salida en el mapa, inscritos con foto, club organizador, edición, publicación y "Crear evento".
+- Clubes: tarjetas con portada y logo, y detalle con miembros, kilómetros y eventos.
+- Estadísticas: gráficos por rango de fechas, exportables a CSV y PDF (ver `docs/REPORTES.md`), e importación del ECU 911.
+- Ajustes: interruptores de `app_settings`, plazos de moderación, respuestas rápidas, versión vigente de los Términos (`legal_versions`), versión mínima de Android y equipo con rol.
+
+Rutas anteriores que siguen funcionando: `/admin/mapa` lleva a `/admin/en-vivo`, `/admin/comunidad` a `/admin/usuarios?vista=publicaciones`, `/admin/rachas` a `/admin/usuarios?vista=rachas`, y `?tab=` en Rutas, Eventos o Clubes lleva a la sección indicada conservando el resto de la consulta (incluido `?demo`). Ver `Redirecciones.tsx`.
+
+### Mapa
+
+El panel usa el mismo mapa que el inicio de sesión del panel: MapLibre GL con el estilo `estiloPulso` (OpenFreeMap, sin clave). `estiloLoja.ts` lo adapta al tema claro y `MapaLoja.tsx` dibuja marcas (corredor, incidente, SOS, salida, meta) y trazos. Si no hay WebGL, el estilo falla o no carga en 15 segundos, cada pantalla muestra una alternativa dibujada sin red (`MapaEscenario` o el trazo simple), así que nunca queda un recuadro vacío. La atribución de OpenStreetMap y OpenFreeMap se muestra siempre.
+
+### Imágenes
+
+Las fotos de perfil, las portadas y logos de clubes y las imágenes de publicaciones salen de los datos reales (`avatar_url`, portada y logo del club, imagen de la publicación). Si no hay imagen se muestran iniciales o un degradado con los kilómetros. En el modo demo, `conImagenesDemo` (en `fuente.ts`) usa imágenes que ya están en `apps/web/public/images`; ese código no llega a la build de producción.
 
 ## Dar rol de administrador al primer usuario
 

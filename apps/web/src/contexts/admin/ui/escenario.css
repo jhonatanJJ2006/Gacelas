@@ -529,7 +529,7 @@ button.adm-chip[aria-pressed='true'],
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
   .adm-g-mod {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(0, 0.7fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   }
   .adm-g-usr {
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
@@ -1802,4 +1802,22 @@ html:not(.tema-claro)
   .adm-vivo-mapa {
     height: 360px;
   }
+}
+
+/* MapLibre pone position: relative en su contenedor: el lienzo debe seguir ocupando la caja. */
+.adm-mapa-gl > .adm-mapa-gl-lienzo {
+  position: absolute;
+  inset: 0;
+}
+.adm-main .adm-kpis > .adm-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.adm-main .adm-kpis > .adm-kpi > * {
+  display: block;
+}
+.adm-main .adm-kpis > .adm-kpi > .adm-fila {
+  display: flex;
 }
