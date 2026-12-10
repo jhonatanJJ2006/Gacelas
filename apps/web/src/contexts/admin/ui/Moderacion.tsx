@@ -295,7 +295,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
                       style={{ justifyContent: 'space-between', fontSize: 12 }}
                     >
                       <span className="adm-fila" style={{ gap: 8 }}>
-                        <span className="adm-t3" style={{ fontWeight: 700 }}>
+                        <span className="adm-t3 adm-caso-id" style={{ fontWeight: 700 }}>
                           {idCorto(r)}
                         </span>
                         <Chip>{etiquetaTipo(r.target_type)}</Chip>

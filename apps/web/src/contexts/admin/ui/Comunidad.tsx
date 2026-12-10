@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useEnlaces } from './enlaces'
 import {
   Cabecera,
   ErrorCarga,
   FotoAvatar,
+  Icono,
   Kpi,
   Seccion,
   SubNav,
@@ -18,6 +19,7 @@ import { FichaPanel, type Seleccion } from './Fichas'
 import { Usuarios } from './Usuarios'
 import { urlImagen } from './contenido'
 import type { FuenteAdmin } from './fuente'
+import type { ReporteAdmin } from './fuente'
 
 type Vista = 'cuentas' | 'rachas' | 'publicaciones'
 
@@ -161,89 +163,255 @@ function Rachas({ f, subnav }: { f: FuenteAdmin; subnav: ReactNode }) {
 
 function Publicaciones({ f, subnav }: { f: FuenteAdmin; subnav: ReactNode }) {
   const [sel, setSel] = useState<Seleccion>(null)
+  const [menu, setMenu] = useState<string | null>(null)
+  const { href } = useEnlaces()
   const feed = useCarga(() => f.feed(), [f])
   const usuarios = useCarga(() => f.usuarios(), [f])
-  const fotos = useMemo(
-    () => new Map((usuarios.datos ?? []).map((u) => [u.id, u.avatar_url] as const)),
+  const reportes = useCarga(() => f.reportes(), [f])
+  const personas = useMemo(
+    () => new Map((usuarios.datos ?? []).map((u) => [u.id, u] as const)),
     [usuarios.datos]
   )
+  const casosPorPost = useMemo(() => {
+    const m = new Map<string, ReporteAdmin[]>()
+    for (const r of reportes.datos ?? []) {
+      if (r.target_type !== 'post') continue
+      const id = r.post_id ?? r.target_id
+      m.set(id, [...(m.get(id) ?? []), r])
+    }
+    return m
+  }, [reportes.datos])
   const posts = feed.datos ?? []
   const likes = posts.reduce((a, p) => a + p.likes, 0)
   const km = posts.reduce((a, p) => a + p.km, 0)
+  const topLikes = [...posts].sort((a, b) => b.likes - a.likes).slice(0, 3)
+  const topKm = [...posts].sort((a, b) => b.km - a.km).slice(0, 3)
+  const autores = new Set(posts.map((p) => p.usuario_id)).size
+  const reportadas = posts.filter((p) => (casosPorPost.get(p.id) ?? []).length > 0).length
+
   return (
     <div className="adm-dom">
       <Cabecera kicker="Comunidad Runcity">Usuarios</Cabecera>
       {subnav}
-      <div className="adm-kpis">
-        <Kpi
-          etiqueta="Publicaciones"
-          valor={feed.datos ? entero(posts.length) : '-'}
-          nota="Carreras compartidas en el feed"
-        />
-        <Kpi
-          etiqueta="Me gusta"
-          valor={feed.datos ? entero(likes) : '-'}
-          nota="En estas publicaciones"
-          tono="pri"
-        />
-        <Kpi
-          etiqueta="Km compartidos"
-          valor={feed.datos ? decimal1(km) : '-'}
-          unidad="km"
-          tono="ok"
-        />
-      </div>
       <ErrorCarga mensaje={feed.error} />
-      <Seccion titulo="Feed público" testId="feed">
-        {posts.length === 0 ? (
-          <Vacio
-            titulo="Sin publicaciones"
-            texto={feed.error ?? 'Nadie ha compartido una carrera.'}
-          />
-        ) : (
-          <div className="adm-rejilla">
-            {posts.map((p) => {
+      <div className="adm-feed-layout">
+        <section className="adm-feed-col" aria-label="Feed público" data-testid="feed">
+          {posts.length === 0 ? (
+            <Vacio
+              titulo="Sin publicaciones"
+              texto={feed.error ?? 'Nadie ha compartido una carrera.'}
+            />
+          ) : (
+            posts.map((p) => {
               const img = urlImagen(p.imagen)
+              const u = personas.get(p.usuario_id)
+              const casos = casosPorPost.get(p.id) ?? []
+              const nReportes = casos.reduce((a, r) => a + r.total_reportes, 0)
               return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="adm-card adm-clic adm-tarjeta"
-                  onClick={() => setSel({ tipo: 'publicacion', post: p })}
-                  data-testid="publicacion"
-                >
-                  <span className="adm-tarjeta-media">
-                    {img ? (
-                      <img src={img} alt={'Foto de ' + p.autor} loading="lazy" />
-                    ) : (
-                      <span className="adm-tarjeta-km">
-                        <b className="adm-num">{decimal1(p.km)}</b> km
-                      </span>
-                    )}
-                  </span>
-                  <span className="adm-tarjeta-cuerpo">
-                    <span className="adm-fila" style={{ gap: 10 }}>
-                      <FotoAvatar nombre={p.autor} url={fotos.get(p.usuario_id)} tam={30} />
+                <article key={p.id} className="adm-post" data-testid="publicacion">
+                  <header className="adm-post-cab">
+                    <button
+                      type="button"
+                      className="adm-post-autor"
+                      onClick={() => setSel({ tipo: 'usuario', id: p.usuario_id })}
+                      aria-label={'Ver a ' + p.autor}
+                    >
+                      <FotoAvatar nombre={p.autor} url={u?.avatar_url} tam={42} />
                       <span style={{ minWidth: 0 }}>
-                        <b className="adm-ell" style={{ display: 'block', fontSize: 13.5 }}>
+                        <b className="adm-ell" style={{ display: 'block', fontSize: 14.5 }}>
                           {p.autor}
                         </b>
-                        <span className="adm-t3" style={{ fontSize: 12 }}>
+                        <span
+                          className="adm-t3 adm-ell"
+                          style={{ display: 'block', fontSize: 12.5 }}
+                        >
+                          {u ? '@' + u.username + ' · ' : ''}
                           {haceCuanto(p.inicio)}
                         </span>
                       </span>
+                    </button>
+                    <div className="adm-post-menu">
+                      <button
+                        type="button"
+                        className="adm-post-mas"
+                        aria-label="Opciones de la publicación"
+                        aria-expanded={menu === p.id}
+                        onClick={() => setMenu(menu === p.id ? null : p.id)}
+                      >
+                        <Icono nombre="more_horiz" tam={22} />
+                      </button>
+                      {menu === p.id && (
+                        <div className="adm-post-menu-lista" role="menu">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setSel({ tipo: 'publicacion', post: p })
+                              setMenu(null)
+                            }}
+                          >
+                            Ver detalle
+                          </button>
+                          {casos[0] && (
+                            <Link
+                              role="menuitem"
+                              to={href('moderacion', { caso: casos[0].id })}
+                              onClick={() => setMenu(null)}
+                            >
+                              Ver en Moderación
+                            </Link>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </header>
+
+                  <button
+                    type="button"
+                    className={img ? 'adm-post-media' : 'adm-post-media sin-foto'}
+                    onClick={() => setSel({ tipo: 'publicacion', post: p })}
+                    aria-label={'Ver detalle de ' + p.titulo}
+                  >
+                    {img ? (
+                      <img src={img} alt={'Foto de ' + p.autor} loading="lazy" />
+                    ) : (
+                      <span className="adm-post-trazo">
+                        <b className="adm-disp">{decimal1(p.km)}</b>
+                        <small>km</small>
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="adm-post-cuerpo">
+                    <p className="adm-post-texto">
+                      <b>{p.autor}</b> {p.titulo}
+                    </p>
+                    <p className="adm-t2 adm-post-metricas">
+                      {decimal1(p.km)} km · {ritmo(p.ritmo_seg)} /km
+                    </p>
+                  </div>
+
+                  <footer className="adm-post-pie">
+                    <span className="adm-post-dato">
+                      <Icono nombre="favorite" tam={19} />
+                      {entero(p.likes)} me gusta
                     </span>
-                    <span className="adm-ell">{p.titulo}</span>
-                    <span className="adm-t2" style={{ fontSize: 12.5 }}>
-                      {decimal1(p.km)} km · {ritmo(p.ritmo_seg)} /km · {entero(p.likes)} me gusta
-                    </span>
-                  </span>
-                </button>
+                    {nReportes > 0 && (
+                      <Link
+                        className="adm-post-dato rep"
+                        to={href('moderacion', { caso: casos[0].id })}
+                      >
+                        <Icono nombre="flag" tam={19} />
+                        {entero(nReportes)} {nReportes === 1 ? 'reporte' : 'reportes'}
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      className="adm-post-dato adm-post-detalle"
+                      onClick={() => setSel({ tipo: 'publicacion', post: p })}
+                    >
+                      Ver detalle
+                    </button>
+                  </footer>
+                </article>
               )
-            })}
-          </div>
-        )}
-      </Seccion>
+            })
+          )}
+        </section>
+
+        <aside className="adm-feed-lado" aria-label="Resumen del feed">
+          <section className="adm-card adm-pad adm-feed-resumen">
+            <h2 className="adm-seccion-t">Resumen del feed</h2>
+            <dl className="adm-feed-cifras">
+              <div>
+                <dt>Publicaciones</dt>
+                <dd className="adm-num">{feed.datos ? entero(posts.length) : '-'}</dd>
+              </div>
+              <div>
+                <dt>Me gusta</dt>
+                <dd className="adm-num">{feed.datos ? entero(likes) : '-'}</dd>
+              </div>
+              <div>
+                <dt>Km compartidos</dt>
+                <dd className="adm-num">{feed.datos ? decimal1(km) : '-'}</dd>
+              </div>
+              <div>
+                <dt>Personas</dt>
+                <dd className="adm-num">{feed.datos ? entero(autores) : '-'}</dd>
+              </div>
+            </dl>
+          </section>
+          {topLikes.length > 0 && (
+            <section className="adm-card adm-pad">
+              <h2 className="adm-seccion-t">Más gustadas</h2>
+              <ol className="adm-feed-top">
+                {topLikes.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => setSel({ tipo: 'publicacion', post: p })}>
+                      <FotoAvatar
+                        nombre={p.autor}
+                        url={personas.get(p.usuario_id)?.avatar_url}
+                        tam={32}
+                      />
+                      <span className="adm-grow" style={{ minWidth: 0 }}>
+                        <b className="adm-ell" style={{ display: 'block', fontSize: 13.5 }}>
+                          {p.titulo}
+                        </b>
+                        <span className="adm-t3 adm-ell" style={{ display: 'block', fontSize: 12 }}>
+                          {p.autor}
+                        </span>
+                      </span>
+                      <span className="adm-t2 adm-num" style={{ fontSize: 12.5 }}>
+                        {entero(p.likes)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {topKm.length > 0 && (
+            <section className="adm-card adm-pad">
+              <h2 className="adm-seccion-t">Carreras más largas</h2>
+              <ol className="adm-feed-top">
+                {topKm.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => setSel({ tipo: 'publicacion', post: p })}>
+                      <span className="adm-grow" style={{ minWidth: 0 }}>
+                        <b className="adm-ell" style={{ display: 'block', fontSize: 13.5 }}>
+                          {p.titulo}
+                        </b>
+                        <span className="adm-t3 adm-ell" style={{ display: 'block', fontSize: 12 }}>
+                          {p.autor}
+                        </span>
+                      </span>
+                      <span className="adm-t2 adm-num" style={{ fontSize: 12.5 }}>
+                        {decimal1(p.km)} km
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {reportes.datos && (
+            <section className="adm-card adm-pad">
+              <h2 className="adm-seccion-t">Moderación</h2>
+              <p className="adm-t2" style={{ fontSize: 13.5 }}>
+                {reportadas === 0
+                  ? 'Ninguna publicación del feed tiene reportes.'
+                  : entero(reportadas) +
+                    (reportadas === 1
+                      ? ' publicación tiene reportes.'
+                      : ' publicaciones tienen reportes.')}
+              </p>
+              <Link to={href('moderacion')} className="adm-link" style={{ fontSize: 13 }}>
+                Ir a Moderación
+              </Link>
+            </section>
+          )}
+        </aside>
+      </div>
       <FichaPanel
         f={f}
         seleccion={sel}

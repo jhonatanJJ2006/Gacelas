@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEnlaces, useParamUrl } from './enlaces'
 import {
-  Avatar,
   Boton,
   Cabecera,
   Chip,
@@ -10,6 +9,7 @@ import {
   ErrorCarga,
   Icono,
   Flecha,
+  FotoAvatar,
   PanelLateral,
   useAncho,
   MiniBarras,
@@ -188,7 +188,7 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
           {lista.length === 0 ? (
             <Vacio titulo="Sin usuarios en esta lista" texto="Prueba con otra búsqueda o filtro." />
           ) : (
-            <table className="adm-tabla" data-testid="tabla-usuarios">
+            <table className="adm-tabla adm-tabla-usr" data-testid="tabla-usuarios">
               <thead>
                 <tr>
                   <th>Usuario</th>
@@ -218,8 +218,9 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
                     >
                       <td>
                         <div className="adm-fila">
-                          <Avatar
+                          <FotoAvatar
                             nombre={u.full_name ?? u.username}
+                            url={u.avatar_url}
                             tono={u.suspended_at ? 'bad' : 'pri'}
                           />
                           <div style={{ minWidth: 0 }}>
@@ -230,7 +231,7 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Rol">
                         {u.role ? (
                           <Chip tono="info">
                             {u.role === 'admin' ? 'Administrador' : 'Moderador'}
@@ -239,8 +240,10 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
                           <Chip>Corredor</Chip>
                         )}
                       </td>
-                      <td className="adm-num">{entero(u.km)}</td>
-                      <td>
+                      <td className="adm-num" data-label="Km">
+                        {entero(u.km)}
+                      </td>
+                      <td data-label="Estado">
                         {u.suspended_at ? (
                           <Chip tono="bad">Suspendida</Chip>
                         ) : rep > 0 ? (
@@ -249,13 +252,19 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
                           <Chip tono="ok">Activa</Chip>
                         )}
                       </td>
-                      <td className="adm-t2" style={{ fontSize: 13 }} data-testid="ultimo-acceso">
+                      <td
+                        className="adm-t2"
+                        style={{ fontSize: 13 }}
+                        data-label="Último acceso"
+                        data-testid="ultimo-acceso"
+                      >
                         {accesoDe.get(u.id)?.ultimo_acceso
                           ? haceCuanto(accesoDe.get(u.id)!.ultimo_acceso!)
                           : '-'}
                       </td>
                       <td
                         className="adm-num"
+                        data-label="Reportes"
                         style={{ color: rep > 0 ? 'hsl(var(--peligro-texto))' : undefined }}
                       >
                         {rep}
@@ -338,7 +347,7 @@ function Ficha({
       testId="ficha-usuario"
     >
       <div style={{ padding: '22px 18px 6px', textAlign: 'center' }}>
-        <Avatar nombre={nombre} tam={64} tono="pri" />
+        <FotoAvatar nombre={nombre} url={u.avatar_url} tam={72} tono="pri" />
         <h2 className="adm-disp" style={{ fontSize: 26, marginTop: 10 }}>
           {nombre}
         </h2>

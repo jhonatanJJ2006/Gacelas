@@ -8,6 +8,8 @@ import {
   Chip,
   ErrorCarga,
   FotoAvatar,
+  Icono,
+  iniciales,
   Kpi,
   PanelLateral,
   PilaAvatares,
@@ -70,12 +72,14 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
   const [abierto, setAbierto] = useState(Boolean(elegido))
   const [editando, setEditando] = useState<Partial<EventoAdmin> | null>(null)
   const [persona, setPersona] = useState<Seleccion>(null)
+  const [clubSel, setClubSel] = useState<string | null>(null)
   const inscritos = useMemo(
     () => new Map((inscritosRango.datos?.eventos_top ?? []).map((e) => [e.id, e.inscritos])),
     [inscritosRango.datos]
   )
   const todos = ordenarEventos(eventos.datos ?? [])
-  const lista = todos.filter((e) => cumple(e, filtro))
+  const porEstado = todos.filter((e) => cumple(e, filtro))
+  const lista = clubSel ? porEstado.filter((e) => (e.club_id ?? 'sin') === clubSel) : porEstado
   const cuenta = (k: Filtro) => todos.filter((e) => cumple(e, k)).length
   const proximos = todos.filter((e) => cumple(e, 'proximos'))
   const inscritosProx = proximos.reduce((a, e) => a + (inscritos.get(e.id) ?? 0), 0)
@@ -83,6 +87,17 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
   const verFicha = actual != null && (ancho || abierto)
   const nombreClub = (id?: string | null) => (clubes.datos ?? []).find((c) => c.id === id)?.name
   const poner = (k: Filtro) => setFiltroUrl(k === 'todos' ? null : k)
+  const historias = useMemo(() => {
+    const m = new Map<string, { id: string; nombre: string; n: number }>()
+    for (const e of todos) {
+      const id = e.club_id ?? 'sin'
+      const nombre = nombreClub(e.club_id) ?? 'Runcity'
+      const h = m.get(id)
+      m.set(id, { id, nombre, n: (h?.n ?? 0) + 1 })
+    }
+    return [...m.values()]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventos.datos, clubes.datos])
 
   return (
     <div className="adm-dom">
@@ -131,6 +146,41 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
       </div>
 
       <ErrorCarga mensaje={eventos.error} />
+
+      {historias.length > 0 && (
+        <div
+          className="adm-historias"
+          role="group"
+          aria-label="Eventos por club"
+          data-testid="historias-clubes"
+        >
+          <button
+            type="button"
+            className="adm-historia"
+            aria-pressed={clubSel == null}
+            onClick={() => setClubSel(null)}
+          >
+            <span className="adm-historia-aro">
+              <span className="adm-historia-in todos">{entero(todos.length)}</span>
+            </span>
+            <span className="adm-historia-n">Todos</span>
+          </button>
+          {historias.map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              className="adm-historia"
+              aria-pressed={clubSel === h.id}
+              onClick={() => setClubSel(clubSel === h.id ? null : h.id)}
+            >
+              <span className="adm-historia-aro">
+                <span className="adm-historia-in">{iniciales(h.nombre)}</span>
+              </span>
+              <span className="adm-historia-n">{h.nombre}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {eventos.datos?.length === 0 ? (
         <Vacio titulo="Aún no hay eventos" texto="Crea el primero con el botón Crear evento." />
       ) : (
@@ -145,7 +195,7 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
               <ul className="adm-eventos" data-testid="eventos-lista">
                 {lista.map((e) => (
                   <li key={e.id}>
-                    <TarjetaEvento
+                    <FlyerEvento
                       e={e}
                       club={nombreClub(e.club_id)}
                       inscritos={inscritos.get(e.id)}
@@ -199,7 +249,31 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
   )
 }
 
-function TarjetaEvento({
+const DIAS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB']
+const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC']
+
+/** "DOM, 20 DIC 2026" como en los flyers del grupo. */
+function fechaFlyer(iso: string | null) {
+  if (!iso) return 'Fecha por confirmar'
+  const d = new Date(iso)
+  return DIAS[d.getDay()] + ', ' + d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear()
+}
+
+/** "07H30". */
+function horaFlyer(iso: string | null) {
+  if (!iso) return '--H--'
+  const d = new Date(iso)
+  return String(d.getHours()).padStart(2, '0') + 'H' + String(d.getMinutes()).padStart(2, '0')
+}
+
+function partirTitulo(titulo: string) {
+  const palabras = titulo.trim().split(/\s+/)
+  if (palabras.length > 1 && /^(carrera|trail|reto|nocturna|media|marat[oó]n)$/i.test(palabras[0]))
+    return { arriba: palabras[0], nombre: palabras.slice(1).join(' ') }
+  return { arriba: 'Evento', nombre: titulo }
+}
+
+function FlyerEvento({
   e,
   club,
   inscritos,
@@ -213,27 +287,20 @@ function TarjetaEvento({
   onClick: () => void
 }) {
   const pasado = Boolean(e.starts_at) && !esProximo(e)
+  const { arriba, nombre } = partirTitulo(e.title)
   return (
     <button
       type="button"
-      className="adm-card adm-clic adm-evento"
+      className="adm-flyer"
       aria-pressed={elegido}
       onClick={onClick}
       data-testid="tarjeta-evento"
     >
-      <FechaCaja iso={e.starts_at} />
-      <span className="adm-grow" style={{ minWidth: 0 }}>
-        <b className="adm-ell" style={{ display: 'block', fontSize: 15 }}>
-          {e.title}
-        </b>
-        <span className="adm-t2 adm-ell" style={{ display: 'block', fontSize: 13 }}>
-          {fechaEvento(e.starts_at)} · {e.location || 'Sin lugar'}
-        </span>
-        <span className="adm-t3" style={{ display: 'block', fontSize: 12, marginTop: 2 }}>
-          {decimal1(e.distance_km)} km{club ? ' · ' + club : ''}
-        </span>
-      </span>
-      <span className="adm-evento-lado">
+      <span className="adm-flyer-foto" aria-hidden />
+      <span className="adm-flyer-estela a" aria-hidden />
+      <span className="adm-flyer-estela b" aria-hidden />
+      <span className="adm-flyer-marca">Runcity</span>
+      <span className="adm-flyer-estado">
         {!e.published ? (
           <Chip tono="warn">Borrador</Chip>
         ) : pasado ? (
@@ -241,11 +308,32 @@ function TarjetaEvento({
         ) : (
           <Chip tono="ok">Publicado</Chip>
         )}
-        {inscritos != null && (
-          <span className="adm-t2" style={{ fontSize: 12 }}>
-            {entero(inscritos)} inscritos
+      </span>
+      <span className="adm-flyer-cuerpo">
+        <span className="adm-flyer-arriba">{arriba}</span>
+        <span className="adm-flyer-titulo adm-disp">{nombre}</span>
+        <span className="adm-flyer-cuando">
+          <span className="adm-flyer-fecha">
+            <Icono nombre="calendar_month" tam={20} />
+            {fechaFlyer(e.starts_at)}
           </span>
-        )}
+          <span className="adm-flyer-hora adm-disp">{horaFlyer(e.starts_at)}</span>
+        </span>
+        <span className="adm-flyer-lugar">
+          <Icono nombre="location_on" tam={18} />
+          {e.location || 'Lugar por confirmar'}
+        </span>
+        <span className="adm-flyer-mini">
+          <span>
+            <small>Distancia</small>
+            <b className="adm-num">{decimal1(e.distance_km)} km</b>
+          </span>
+          <span>
+            <small>Inscritos</small>
+            <b className="adm-num">{inscritos != null ? entero(inscritos) : '-'}</b>
+          </span>
+        </span>
+        {club && <span className="adm-flyer-club">Organiza {club}</span>}
       </span>
     </button>
   )
