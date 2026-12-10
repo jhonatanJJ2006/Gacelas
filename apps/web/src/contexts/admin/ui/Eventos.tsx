@@ -10,6 +10,7 @@ import {
   FotoAvatar,
   Icono,
   iniciales,
+  useCargaImagen,
   Kpi,
   PanelLateral,
   PilaAvatares,
@@ -288,15 +289,41 @@ function FlyerEvento({
 }) {
   const pasado = Boolean(e.starts_at) && !esProximo(e)
   const { arriba, nombre } = partirTitulo(e.title)
+  const portada = useCargaImagen(e.cover_url)
   return (
     <button
       type="button"
-      className="adm-flyer"
+      className={
+        'adm-flyer ' +
+        (portada.estado === 'sin' || portada.estado === 'error' ? 'sin-foto' : 'con-foto')
+      }
+      data-portada={portada.estado}
       aria-pressed={elegido}
       onClick={onClick}
       data-testid="tarjeta-evento"
     >
-      <span className="adm-flyer-foto" aria-hidden />
+      {e.cover_url && portada.estado !== 'error' && (
+        <>
+          {portada.estado === 'cargando' && (
+            <span
+              className="adm-skeleton adm-flyer-skeleton"
+              data-testid="flyer-skeleton"
+              aria-hidden
+            />
+          )}
+          <img
+            ref={portada.ref}
+            src={e.cover_url}
+            alt=""
+            loading="lazy"
+            className="adm-flyer-img"
+            data-listo={portada.estado === 'listo'}
+            onLoad={portada.onLoad}
+            onError={portada.onError}
+          />
+          <span className="adm-flyer-velo" aria-hidden />
+        </>
+      )}
       <span className="adm-flyer-estela a" aria-hidden />
       <span className="adm-flyer-estela b" aria-hidden />
       <span className="adm-flyer-marca">Runcity</span>

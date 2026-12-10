@@ -346,6 +346,50 @@ describe('panel de administración', () => {
     await waitFor(() => expect(ficha.querySelector('img')).not.toBeNull())
   })
 
+  it('el flyer con portada muestra un skeleton y luego la foto; si falla vuelve al fondo de neon', async () => {
+    renderRuta('/admin/eventos?demo')
+    const skeleton = await screen.findByTestId('flyer-skeleton')
+    const flyer = skeleton.closest('[data-testid="tarjeta-evento"]') as HTMLElement
+    expect(flyer).toHaveAttribute('data-portada', 'cargando')
+    const img = flyer.querySelector('img.adm-flyer-img') as HTMLImageElement
+    fireEvent.load(img)
+    await waitFor(() => expect(flyer).toHaveAttribute('data-portada', 'listo'))
+    expect(screen.queryByTestId('flyer-skeleton')).toBeNull()
+    expect(img).toHaveAttribute('data-listo', 'true')
+  })
+
+  it('si la portada del flyer no carga queda el fondo de neon sin imagen', async () => {
+    renderRuta('/admin/eventos?demo')
+    const skeleton = await screen.findByTestId('flyer-skeleton')
+    const flyer = skeleton.closest('[data-testid="tarjeta-evento"]') as HTMLElement
+    fireEvent.error(flyer.querySelector('img.adm-flyer-img') as HTMLImageElement)
+    await waitFor(() => expect(flyer).toHaveAttribute('data-portada', 'error'))
+    expect(flyer).toHaveClass('sin-foto')
+    expect(flyer.querySelector('img')).toBeNull()
+  })
+
+  it('los eventos sin portada muestran el neon desde el primer momento, sin skeleton', async () => {
+    renderRuta('/admin/eventos?demo')
+    const tarjetas = await screen.findAllByTestId('tarjeta-evento')
+    const sin = tarjetas.filter((x) => x.getAttribute('data-portada') === 'sin')
+    expect(sin.length).toBeGreaterThan(0)
+    sin.forEach((x) => {
+      expect(x).toHaveClass('sin-foto')
+      expect(x.querySelector('[data-testid="flyer-skeleton"]')).toBeNull()
+    })
+  })
+
+  it('las imagenes del feed llevan skeleton hasta cargar y el pie ya no repite "Ver detalle"', async () => {
+    renderRuta('/admin/usuarios?vista=publicaciones&demo')
+    await screen.findAllByTestId('publicacion')
+    const sk = await screen.findAllByTestId('skeleton-imagen')
+    expect(sk.length).toBeGreaterThan(0)
+    const img = sk[0].parentElement!.querySelector('img') as HTMLImageElement
+    fireEvent.load(img)
+    await waitFor(() => expect(img).toHaveAttribute('data-listo', 'true'))
+    expect(screen.queryAllByRole('button', { name: 'Ver detalle' })).toHaveLength(0)
+  })
+
   it('estadisticas usa ?rango= y baja a #ecu911', async () => {
     const bajar = vi.fn()
     Element.prototype.scrollIntoView = bajar

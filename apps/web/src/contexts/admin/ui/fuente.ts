@@ -154,6 +154,8 @@ function conImagenesDemo(f: FuenteAdmin): FuenteAdmin {
       const poner = (x: (typeof r.vigentes)[number]) => ({ ...x, avatar_url: av(x.id) })
       return { vigentes: r.vigentes.map(poner), en_riesgo: r.en_riesgo.map(poner) }
     },
+    eventos: async () =>
+      (await f.eventos()).map((e) => (e.id === 'e3' ? { ...e, cover_url: IMG.mapas[1] } : e)),
     feed: async () =>
       (await f.feed()).map((p, i) => ({ ...p, imagen: i < 3 ? IMG.mapas[i] : p.imagen })),
     clubFicha: async (id) => {

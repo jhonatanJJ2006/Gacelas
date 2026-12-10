@@ -6,6 +6,7 @@ import {
   ErrorCarga,
   FotoAvatar,
   Icono,
+  ImagenCarga,
   Kpi,
   Seccion,
   SubNav,
@@ -272,14 +273,17 @@ function Publicaciones({ f, subnav }: { f: FuenteAdmin; subnav: ReactNode }) {
                     onClick={() => setSel({ tipo: 'publicacion', post: p })}
                     aria-label={'Ver detalle de ' + p.titulo}
                   >
-                    {img ? (
-                      <img src={img} alt={'Foto de ' + p.autor} loading="lazy" />
-                    ) : (
-                      <span className="adm-post-trazo">
-                        <b className="adm-disp">{decimal1(p.km)}</b>
-                        <small>km</small>
-                      </span>
-                    )}
+                    <ImagenCarga
+                      src={img}
+                      alt={'Foto de ' + p.autor}
+                      className="adm-post-img"
+                      respaldo={
+                        <span className="adm-post-trazo">
+                          <b className="adm-disp">{decimal1(p.km)}</b>
+                          <small>km</small>
+                        </span>
+                      }
+                    />
                   </button>
 
                   <div className="adm-post-cuerpo">
@@ -305,13 +309,6 @@ function Publicaciones({ f, subnav }: { f: FuenteAdmin; subnav: ReactNode }) {
                         {entero(nReportes)} {nReportes === 1 ? 'reporte' : 'reportes'}
                       </Link>
                     )}
-                    <button
-                      type="button"
-                      className="adm-post-dato adm-post-detalle"
-                      onClick={() => setSel({ tipo: 'publicacion', post: p })}
-                    >
-                      Ver detalle
-                    </button>
                   </footer>
                 </article>
               )

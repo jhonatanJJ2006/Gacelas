@@ -2310,3 +2310,109 @@ html:not(.tema-claro)
   font-size: 11.5px;
   color: rgb(255 255 255 / 0.7);
 }
+
+/* Skeleton de imagenes (shimmer; sin animacion con "reducir movimiento"). */
+.adm-main .adm-skeleton {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    hsl(var(--superficie-elevada)) 30%,
+    hsl(var(--borde-fuerte) / 0.55) 50%,
+    hsl(var(--superficie-elevada)) 70%
+  );
+  background-size: 220% 100%;
+  animation: adm-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes adm-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-main .adm-skeleton {
+    animation: none;
+  }
+}
+.adm-main .adm-img-caja {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.adm-main .adm-img-carga {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.adm-main .adm-img-carga[data-listo='true'] {
+  opacity: 1;
+}
+.adm-main .adm-post-trazo {
+  width: 100%;
+  height: 100%;
+  justify-content: center;
+  align-items: center;
+  background:
+    radial-gradient(120% 90% at 80% 10%, hsl(var(--primario) / 0.45), transparent 60%),
+    linear-gradient(160deg, #1a0f2e, #0b0714 70%);
+}
+
+/* Flyer con foto: skeleton 4:5 mientras carga, foto con fade y velo para leer el texto. */
+.adm-main .adm-flyer.con-foto {
+  background: #14091c;
+}
+.adm-main .adm-flyer-skeleton {
+  z-index: 0;
+  background: linear-gradient(100deg, #1f1030 30%, #3a1a52 50%, #1f1030 70%);
+  background-size: 220% 100%;
+}
+.adm-main .adm-flyer-img {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  filter: saturate(0.85) contrast(1.05);
+}
+.adm-main .adm-flyer-img[data-listo='true'] {
+  opacity: 1;
+}
+.adm-main .adm-flyer-velo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 55% at 80% 0%, rgb(255 63 164 / 0.28), transparent 65%),
+    linear-gradient(
+      180deg,
+      rgb(18 8 24 / 0.2) 0%,
+      rgb(18 8 24 / 0.55) 42%,
+      rgb(10 5 13 / 0.96) 100%
+    );
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-main .adm-flyer-img,
+  .adm-main .adm-img-carga {
+    transition: none;
+  }
+}
+
+/* Historias: en pantallas angostas el borde derecho se desvanece para indicar que se desliza. */
+@media (max-width: 900px) {
+  .adm-main .adm-historias {
+    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
+    mask-image: linear-gradient(90deg, #000 82%, transparent);
+    padding-right: 28px;
+  }
+}

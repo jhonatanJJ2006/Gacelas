@@ -501,6 +501,61 @@ export function useAncho(min = 1200) {
   return ancho
 }
 
+export type EstadoImagen = 'sin' | 'cargando' | 'listo' | 'error'
+
+/**
+ * Estado de carga de una imagen: "sin" (no hay URL), "cargando" (skeleton), "listo" o "error"
+ * (se vuelve al fondo de respaldo). Cubre imagenes que ya estaban en cache al montar.
+ */
+export function useCargaImagen(src?: string | null) {
+  const [estado, setEstado] = useState<EstadoImagen>(src ? 'cargando' : 'sin')
+  const ref = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    setEstado(src ? 'cargando' : 'sin')
+    const img = ref.current
+    if (src && img?.complete) setEstado(img.naturalWidth > 0 ? 'listo' : 'error')
+  }, [src])
+  return {
+    estado,
+    ref,
+    onLoad: () => setEstado('listo'),
+    onError: () => setEstado('error'),
+  }
+}
+
+/** Imagen con skeleton animado mientras carga y respaldo si falla. */
+export function ImagenCarga({
+  src,
+  alt,
+  respaldo,
+  className,
+}: {
+  src?: string | null
+  alt: string
+  respaldo: ReactNode
+  className?: string
+}) {
+  const c = useCargaImagen(src)
+  if (!src || c.estado === 'error') return <>{respaldo}</>
+  return (
+    <span className={'adm-img-caja ' + (className ?? '')} data-estado={c.estado}>
+      {c.estado === 'cargando' && (
+        <span className="adm-skeleton" data-testid="skeleton-imagen" aria-hidden />
+      )}
+      <img
+        ref={c.ref}
+        src={src}
+        alt={alt}
+        loading="lazy"
+        className="adm-img-carga"
+        data-listo={c.estado === 'listo'}
+        onLoad={c.onLoad}
+        onError={c.onError}
+      />
+    </span>
+  )
+}
+
 /** Foto de perfil real si existe; si no, las iniciales. */
 export function FotoAvatar({
   nombre,
