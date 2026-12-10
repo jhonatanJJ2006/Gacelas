@@ -126,8 +126,47 @@ const vivoDemo: VivoAdmin = {
 export const fuenteSupabase = (): FuenteAdmin | null =>
   supabaseBase(casosSupabase(), analiticaSupabase(), vivoSupabase)
 
-export const fuenteDemo = (): FuenteAdmin => demoBase(casosDemo(), estadisticasDemo, vivoDemo)
+/*
+ * Imagenes del modo demo: recursos propios que ya estan en public/ (avatar del corredor de la
+ * marca y vistas del mapa de Loja). En produccion las imagenes salen de los datos reales.
+ */
+const IMG = {
+  avatar: '/images/d57dbdfb6d01.jpg',
+  mapas: [
+    '/images/landing-mapa-vivo.webp',
+    '/images/landing-mapa-hero.webp',
+    '/images/mapa-login-c4.webp',
+    '/images/mapa-bienvenida.webp',
+  ],
+}
+
+function conImagenesDemo(f: FuenteAdmin): FuenteAdmin {
+  const av = (id: string) => (id === 'u0' ? IMG.avatar : null)
+  return {
+    ...f,
+    usuarios: async () => (await f.usuarios()).map((u) => ({ ...u, avatar_url: av(u.id) })),
+    usuarioFicha: async (id) => {
+      const u = await f.usuarioFicha(id)
+      return u && { ...u, avatar_url: av(id) }
+    },
+    rachas: async () => {
+      const r = await f.rachas()
+      const poner = (x: (typeof r.vigentes)[number]) => ({ ...x, avatar_url: av(x.id) })
+      return { vigentes: r.vigentes.map(poner), en_riesgo: r.en_riesgo.map(poner) }
+    },
+    feed: async () =>
+      (await f.feed()).map((p, i) => ({ ...p, imagen: i < 3 ? IMG.mapas[i] : p.imagen })),
+    clubFicha: async (id) => {
+      const c = await f.clubFicha(id)
+      const i = Number(id.replace(/\D/g, '')) - 1
+      return c && { ...c, cover_path: IMG.mapas[i % IMG.mapas.length] ?? null }
+    },
+  }
+}
+
+export const fuenteDemo = (): FuenteAdmin =>
+  conImagenesDemo(demoBase(casosDemo(), estadisticasDemo, vivoDemo))
 
 /** Igual que fuenteDemo pero con un reloj fijo (pruebas). */
 export const fuenteDemoEn = (ahora: number): FuenteAdmin =>
-  demoBase(casosDemo(), estadisticasDemo, vivoDemo, ahora)
+  conImagenesDemo(demoBase(casosDemo(), estadisticasDemo, vivoDemo, ahora))

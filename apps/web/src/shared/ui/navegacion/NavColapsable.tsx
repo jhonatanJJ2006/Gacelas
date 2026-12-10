@@ -51,6 +51,11 @@ export interface NavColapsableProps {
   /** Contenido extra al pie del riel (por ejemplo un selector de tema). */
   pie?: ReactNode
   className?: string
+  /**
+   * En la barra movil, cuantos items van a la vista; el resto se abre con "Más". Sin valor (o si
+   * caben todos) la barra muestra todos los items, como hasta ahora.
+   */
+  principalesMovil?: number
 }
 
 const iniciales = (n: string) => {
@@ -88,10 +93,13 @@ export function NavColapsable({
   buscador = true,
   pie,
   className = '',
+  principalesMovil,
 }: NavColapsableProps) {
   const { pathname } = useLocation()
   const [colapsado, setColapsado] = useState(() => leerColapsado(claveAlmacen, colapsadoInicial))
   const [buscando, setBuscando] = useState(false)
+  const [masAbierto, setMasAbierto] = useState(false)
+  useEffect(() => setMasAbierto(false), [pathname])
 
   const alternar = () =>
     setColapsado((c) => {
@@ -109,6 +117,18 @@ export function NavColapsable({
     )
     return i
   }, [items, pathname])
+
+  // Barra movil: los principales y, si sobran, un ultimo hueco "Más" con el resto.
+  const recorta = principalesMovil != null && items.length > principalesMovil + 1
+  const enBarra = recorta ? items.slice(0, principalesMovil) : items
+  const resto = recorta ? items.slice(principalesMovil) : []
+  const huecos = enBarra.length + (resto.length ? 1 : 0)
+  const activoEnResto = activo >= enBarra.length
+  const huecoActivo = activo < 0 ? -1 : activoEnResto ? enBarra.length : activo
+  const insResto = resto.reduce(
+    (a, it) => a + (it.insignia && it.insignia > 0 ? it.insignia : 0),
+    0
+  )
 
   useEffect(() => {
     if (!buscador) return
@@ -217,9 +237,9 @@ export function NavColapsable({
       <nav aria-label={`${etiqueta} (móvil)`} className="navc-barra" data-testid="nav-barra">
         <div
           className="navc-barra-i"
-          style={{ ['--n' as string]: items.length, ['--i' as string]: Math.max(activo, 0) }}
+          style={{ ['--n' as string]: huecos, ['--i' as string]: Math.max(huecoActivo, 0) }}
         >
-          {items.map((it, i) => {
+          {enBarra.map((it, i) => {
             const n = cuenta(it.insignia)
             return (
               <Link
@@ -238,11 +258,35 @@ export function NavColapsable({
               </Link>
             )
           })}
+          {resto.length > 0 && (
+            <button
+              type="button"
+              className="navc-slot navc-slot-mas"
+              aria-current={activoEnResto ? 'page' : undefined}
+              aria-expanded={masAbierto}
+              aria-haspopup="dialog"
+              aria-label={
+                activoEnResto
+                  ? `Más secciones, ahora en ${items[activo].etiqueta}`
+                  : 'Más secciones'
+              }
+              onClick={() => setMasAbierto((x) => !x)}
+              data-testid="navm-mas"
+            >
+              <span className="navc-ico">
+                <Icono v="more_horiz" />
+                {cuenta(insResto) && <span className="navc-ins">{cuenta(insResto)}</span>}
+              </span>
+              <span className="navc-slot-t">
+                {activoEnResto ? (items[activo].etiquetaCorta ?? items[activo].etiqueta) : 'Más'}
+              </span>
+            </button>
+          )}
         </div>
         {activo >= 0 && (
           <span
             className="navc-burbuja"
-            style={{ ['--n' as string]: items.length, ['--i' as string]: activo }}
+            style={{ ['--n' as string]: huecos, ['--i' as string]: huecoActivo }}
             aria-hidden
           >
             <Icono v={items[activo].icono} />
@@ -252,6 +296,43 @@ export function NavColapsable({
           </span>
         )}
       </nav>
+
+      {masAbierto && resto.length > 0 && (
+        <div
+          className="navc-velo navc-mas-velo"
+          onMouseDown={(e) => e.target === e.currentTarget && setMasAbierto(false)}
+          onKeyDown={(e) => e.key === 'Escape' && setMasAbierto(false)}
+        >
+          <div
+            className="navc-pal navc-mas"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Más secciones"
+          >
+            <p className="navc-mas-t">Más secciones</p>
+            <ul>
+              {resto.map((it, k) => {
+                const n = cuenta(it.insignia)
+                return (
+                  <li key={it.id}>
+                    <Link
+                      to={it.a}
+                      data-sel={enBarra.length + k === activo}
+                      aria-current={enBarra.length + k === activo ? 'page' : undefined}
+                      onClick={() => setMasAbierto(false)}
+                      data-testid={`navm-${it.id}`}
+                    >
+                      <Icono v={it.icono} tam={22} />
+                      <span style={{ flex: 1 }}>{it.etiqueta}</span>
+                      {n && <span className="navc-ins navc-ins-t">{n}</span>}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
 
       {buscando && <Paleta items={items} onCerrar={() => setBuscando(false)} />}
     </div>

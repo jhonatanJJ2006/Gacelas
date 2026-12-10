@@ -50,7 +50,7 @@ const ritmo = (seg: number | null | undefined) => {
 }
 
 function urlFoto(path: string | null | undefined) {
-  return path?.startsWith('http') ? path : ''
+  return path && (path.startsWith('http') || path.startsWith('/')) ? path : ''
 }
 
 function Foto({ src, alt }: { src: string; alt: string }) {
@@ -93,7 +93,14 @@ function CuerpoUsuario({ u }: { u: FichaUsuario }) {
         @{u.username}
         {u.location ? ` · ${u.location}` : ''}
       </p>
-      <Foto src={u.avatar_url ?? ''} alt="" />
+      {u.avatar_url && (
+        <img
+          src={u.avatar_url}
+          alt=""
+          className="adm-foto-av"
+          style={{ width: 72, height: 72, margin: '10px 0' }}
+        />
+      )}
       {u.bio && <p style={{ fontSize: 14 }}>{u.bio}</p>}
       <Cifras
         celdas={[

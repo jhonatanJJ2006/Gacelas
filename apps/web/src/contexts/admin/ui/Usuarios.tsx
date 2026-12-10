@@ -30,7 +30,7 @@ const hace = (n: number) => {
 }
 
 /** Usuarios: cifras, tabla con busqueda y ficha del usuario elegido. */
-export function Usuarios({ f }: { f: FuenteAdmin }) {
+export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) {
   const us = useCarga(() => f.usuarios(), [f])
   // Ultimo acceso (migracion 050). Si falla, la tabla sale igual y la columna muestra "-".
   const acc = useCarga(() => f.accesos(), [f])
@@ -140,6 +140,7 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
       >
         Usuarios
       </Cabecera>
+      {subnav && <div style={{ margin: '4px 0 20px' }}>{subnav}</div>}
       <ErrorCarga mensaje={us.error} />
 
       <div className="adm-cuatro" style={{ marginBottom: 16 }} data-testid="usuarios-kpis">

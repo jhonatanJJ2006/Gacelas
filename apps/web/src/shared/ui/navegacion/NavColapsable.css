@@ -502,6 +502,45 @@
   background: color-mix(in srgb, var(--nc-primario) 18%, transparent);
 }
 
+/* ---------- Hoja "Más" de la barra movil (solo con principalesMovil) ---------- */
+.navc-slot-mas {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.navc-mas-velo {
+  align-items: end;
+  padding: 16px 12px calc(96px + env(safe-area-inset-bottom, 0px));
+}
+.navc-mas {
+  max-width: 520px;
+  padding: 14px 10px 10px;
+}
+.navc-mas-t {
+  margin: 0 12px 4px;
+  font:
+    700 11px Archivo,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--nc-texto-3);
+}
+.navc-mas li a {
+  padding: 13px 12px;
+  font-size: 15px;
+}
+.navc-mas li a[aria-current='page'] {
+  color: var(--nc-primario-texto);
+}
+.navc-mas .navc-ins-t {
+  display: inline-block;
+  position: static;
+  border: 0;
+  height: 20px;
+  line-height: 20px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .navc-riel,
   .navc-item,

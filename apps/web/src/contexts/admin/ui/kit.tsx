@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
 /* Piezas comunes del panel "Escenario". Los colores salen de los tokens de escenario.css. */
 
@@ -479,5 +480,196 @@ export function Confirmar({
         {texto}
       </p>
     </Dialogo>
+  )
+}
+
+/** true en pantallas anchas (por defecto 1200 px): la ficha va al lado de la lista. */
+export function useAncho(min = 1200) {
+  const consulta = `(min-width: ${min}px)`
+  const leer = () =>
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? true
+      : window.matchMedia(consulta).matches
+  const [ancho, setAncho] = useState(leer)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const m = window.matchMedia(consulta)
+    const alCambiar = () => setAncho(m.matches)
+    m.addEventListener('change', alCambiar)
+    return () => m.removeEventListener('change', alCambiar)
+  }, [consulta])
+  return ancho
+}
+
+/** Foto de perfil real si existe; si no, las iniciales. */
+export function FotoAvatar({
+  nombre,
+  url,
+  tam = 36,
+  tono = 'pri',
+}: {
+  nombre: string
+  url?: string | null
+  tam?: number
+  tono?: Tono
+}) {
+  const [fallo, setFallo] = useState(false)
+  if (url && !fallo)
+    return (
+      <img
+        src={url}
+        alt=""
+        className="adm-foto-av"
+        style={{ width: tam, height: tam }}
+        loading="lazy"
+        onError={() => setFallo(true)}
+      />
+    )
+  return <Avatar nombre={nombre} tono={tono} tam={tam} />
+}
+
+/** Fila de avatares superpuestos (miembros, inscritos, corredores). */
+export function PilaAvatares({
+  personas,
+  max = 5,
+  tam = 30,
+}: {
+  personas: { nombre: string; url?: string | null }[]
+  max?: number
+  tam?: number
+}) {
+  const extra = personas.length - max
+  return (
+    <span className="adm-avs" aria-hidden>
+      {personas.slice(0, max).map((p, i) => (
+        <FotoAvatar key={`${p.nombre}-${i}`} nombre={p.nombre} url={p.url} tam={tam} />
+      ))}
+      {extra > 0 && (
+        <span className="adm-av c-neu" style={{ width: tam, height: tam, fontSize: 11 }}>
+          +{extra}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** Bloque con titulo y accion opcional; da aire entre grupos de una pantalla. */
+export function Seccion({
+  titulo,
+  extra,
+  children,
+  testId,
+  className = '',
+}: {
+  titulo: string
+  extra?: ReactNode
+  children: ReactNode
+  testId?: string
+  className?: string
+}) {
+  return (
+    <section className={`adm-seccion ${className}`} aria-label={titulo} data-testid={testId}>
+      <div className="adm-seccion-t">
+        <h2 className="adm-h2">{titulo}</h2>
+        {extra}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** Cifra de cabecera: enlace, boton (filtro) o solo lectura. Maximo cuatro por pantalla. */
+export function Kpi({
+  etiqueta,
+  valor,
+  unidad,
+  nota,
+  tono,
+  a,
+  onClick,
+  activo,
+  testId,
+}: {
+  etiqueta: string
+  valor: string
+  unidad?: string
+  nota?: ReactNode
+  tono?: Tono
+  a?: string
+  onClick?: () => void
+  activo?: boolean
+  testId?: string
+}) {
+  const cuerpo = (
+    <>
+      <span className="adm-fila" style={{ justifyContent: 'space-between' }}>
+        <span className="adm-lbl">{etiqueta}</span>
+        {(a || onClick) && <Flecha tam={14} />}
+      </span>
+      <span
+        className={`adm-num adm-kpi-num${tono ? ` c-${tono}` : ''}`}
+        style={tono ? { color: 'hsl(var(--tt))' } : undefined}
+      >
+        {valor}
+        {unidad && <small className="adm-t2 adm-kpi-u">{unidad}</small>}
+      </span>
+      {nota && <span className="adm-t3 adm-kpi-nota">{nota}</span>}
+    </>
+  )
+  if (a)
+    return (
+      <Link
+        to={a}
+        className="adm-kpi adm-clic"
+        aria-current={activo ? 'page' : undefined}
+        data-testid={testId}
+      >
+        {cuerpo}
+      </Link>
+    )
+  if (onClick)
+    return (
+      <button
+        type="button"
+        className="adm-kpi adm-clic"
+        aria-pressed={activo}
+        onClick={onClick}
+        data-testid={testId}
+      >
+        {cuerpo}
+      </button>
+    )
+  return (
+    <div className="adm-kpi" data-testid={testId}>
+      {cuerpo}
+    </div>
+  )
+}
+
+/** Sub-pestanas de un dominio (cada una con su URL). */
+export function SubNav({
+  items,
+  activo,
+  etiqueta,
+}: {
+  items: { id: string; etiqueta: string; a: string; cuenta?: number | null }[]
+  activo: string
+  etiqueta: string
+}) {
+  return (
+    <div className="adm-subnav" role="tablist" aria-label={etiqueta}>
+      {items.map((it) => (
+        <Link
+          key={it.id}
+          to={it.a}
+          role="tab"
+          aria-selected={it.id === activo}
+          data-testid={`subnav-${it.id}`}
+        >
+          {it.etiqueta}
+          {it.cuenta != null && <span className="adm-subnav-n">{entero(it.cuenta)}</span>}
+        </Link>
+      ))}
+    </div>
   )
 }
