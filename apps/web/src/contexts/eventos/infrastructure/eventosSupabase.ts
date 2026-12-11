@@ -28,6 +28,7 @@ export function eventoDesdeFila(f: Fila, uid?: string): Evento {
     tipo: (f.kind as Evento['tipo']) ?? 'grupal',
     clubId: (f.club_id as string) ?? null,
     rutaId: (f.route_id as string) ?? null,
+    portada: (f.cover_url as string) ?? null,
   }
 }
 

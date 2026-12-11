@@ -21,6 +21,7 @@ import { diaSemana, inicioSemana, retoMes, totalesSemana } from '../../shared/ke
 import type { CarreraGuardada } from '../../shared/kernel/tipos'
 import { formatearRitmo, Unidades, decimal } from '../../shared/lib/geo'
 import { Esqueleto } from '../../shared/ui/Esqueletos'
+import { Portada } from '../../shared/ui/Portada'
 import {
   Anillo,
   AvatarIniciales,
@@ -720,53 +721,67 @@ export function TarjetaEventoC2({
   const lleno = evento.cupo != null && evento.participantes >= evento.cupo && !inscrito
   return (
     <article
-      className={`panel-c2 bg-c2-s2/60 border border-c2-linea p-3 flex gap-3 min-w-[250px] lg:min-w-0 ${className}`}
+      className={`panel-c2 bg-c2-s2/60 border border-c2-linea overflow-hidden flex flex-col min-w-[250px] lg:min-w-0 ${className}`}
       data-testid="tarjeta-evento"
     >
-      <div
-        className={`w-12 shrink-0 rounded flex flex-col items-center justify-center py-1.5 ${inscrito ? 'bg-[linear-gradient(180deg,#A855F7,#7B1FA2)]' : 'bg-c2-card border border-c2-linea'}`}
-      >
-        {d ? (
-          <>
-            <span className="text-[9px] font-bold uppercase text-text-primary/80">
-              {DIA_CORTO[d.getDay()]}
-            </span>
-            <span className="cifra-c2 text-[22px] leading-none text-text-primary">
-              {d.getDate()}
-            </span>
-            <span className="text-[9px] font-bold uppercase text-text-primary/80">
-              {MES_CORTO[d.getMonth()]}
-            </span>
-          </>
-        ) : (
-          <span aria-hidden="true" className="material-symbols-outlined text-c2-violeta">
-            event
+      <Link to={`/comunidad/eventos/${evento.id}`} tabIndex={-1} aria-hidden="true">
+        <Portada
+          src={evento.portada}
+          ajuste="flyer"
+          className="h-28 border-b border-c2-linea"
+          testId="portada-tarjeta-evento"
+        >
+          <span className="absolute left-2 bottom-2 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur text-[10.5px] font-semibold text-white">
+            {evento.distanciaKm} km
           </span>
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <h3 className="text-[13.5px] font-bold text-text-primary leading-snug line-clamp-2">
-          <Link to={`/comunidad/eventos/${evento.id}`} className="hover:text-c2-violeta">
-            {evento.titulo}
-          </Link>
-        </h3>
-        <p className="text-[11.5px] text-c2-muted truncate">
-          {evento.ubicacion} · {evento.hora}
-        </p>
-        <p className="text-[11.5px] text-c2-violeta">{evento.distanciaKm} km</p>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-c2-muted">
-            {evento.participantes + (inscrito ? 1 : 0)} van
-          </span>
-          <button
-            type="button"
-            disabled={lleno}
-            onClick={() => void alternar(evento.id)}
-            aria-pressed={inscrito}
-            className={`text-[11px] font-bold px-2 py-1 rounded ${inscrito ? 'bg-c2-menta/15 text-c2-menta' : 'text-c2-violeta hover:text-text-primary'} disabled:opacity-50`}
-          >
-            {inscrito ? 'Inscrita' : lleno ? 'Cupo lleno' : 'Inscribirme'}
-          </button>
+        </Portada>
+      </Link>
+      <div className="p-3 flex gap-3">
+        <div
+          className={`w-12 shrink-0 rounded flex flex-col items-center justify-center py-1.5 ${inscrito ? 'bg-[linear-gradient(180deg,#A855F7,#7B1FA2)]' : 'bg-c2-card border border-c2-linea'}`}
+        >
+          {d ? (
+            <>
+              <span className="text-[9px] font-bold uppercase text-text-primary/80">
+                {DIA_CORTO[d.getDay()]}
+              </span>
+              <span className="cifra-c2 text-[22px] leading-none text-text-primary">
+                {d.getDate()}
+              </span>
+              <span className="text-[9px] font-bold uppercase text-text-primary/80">
+                {MES_CORTO[d.getMonth()]}
+              </span>
+            </>
+          ) : (
+            <span aria-hidden="true" className="material-symbols-outlined text-c2-violeta">
+              event
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[13.5px] font-bold text-text-primary leading-snug line-clamp-2">
+            <Link to={`/comunidad/eventos/${evento.id}`} className="hover:text-c2-violeta">
+              {evento.titulo}
+            </Link>
+          </h3>
+          <p className="text-[11.5px] text-c2-muted truncate">
+            {evento.ubicacion} · {evento.hora}
+          </p>
+          <p className="text-[11.5px] text-c2-violeta">{evento.distanciaKm} km</p>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-c2-muted">
+              {evento.participantes + (inscrito ? 1 : 0)} van
+            </span>
+            <button
+              type="button"
+              disabled={lleno}
+              onClick={() => void alternar(evento.id)}
+              aria-pressed={inscrito}
+              className={`text-[11px] font-bold px-2 py-1 rounded ${inscrito ? 'bg-c2-menta/15 text-c2-menta' : 'text-c2-violeta hover:text-text-primary'} disabled:opacity-50`}
+            >
+              {inscrito ? 'Inscrita' : lleno ? 'Cupo lleno' : 'Inscribirme'}
+            </button>
+          </div>
         </div>
       </div>
     </article>

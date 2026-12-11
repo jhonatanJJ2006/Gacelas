@@ -20,13 +20,7 @@ export function textoCuenta(n: number): string {
  * desde el inicio (sin acumular desfase entre pasos) y la capa va en un portal sobre el body para
  * que ningun contenedor la recorte. Con "reducir movimiento" los numeros cambian sin animar.
  */
-export function CuentaRegresiva({
-  total,
-  onTerminar,
-}: {
-  total: number
-  onTerminar: () => void
-}) {
+export function CuentaRegresiva({ total, onTerminar }: { total: number; onTerminar: () => void }) {
   const [n, setN] = useState(total)
   const [previo, setPrevio] = useState<number | null>(null)
   const terminar = useRef(onTerminar)

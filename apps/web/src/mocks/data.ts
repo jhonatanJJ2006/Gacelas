@@ -72,6 +72,8 @@ export interface Evento {
   tipo?: 'grupal' | 'carrera' | 'entrenamiento'
   clubId?: string | null
   rutaId?: string | null
+  /** Portada o flyer (cover_url); sin ella se muestra el fondo neon. */
+  portada?: string | null
 }
 
 export interface RutaSugerida {
@@ -217,6 +219,10 @@ export function fechaEventoEjemplo(
   }
 }
 
+/** Flyer publico de la Carrera Gacelas 5K (bucket event-covers) para el modo de ejemplo. */
+export const PORTADA_EJEMPLO =
+  'https://yampnicdjlmimeoqmowb.supabase.co/storage/v1/object/public/event-covers/gacelas-5k-2026.webp'
+
 export const eventosMock: Evento[] = [
   {
     id: '1',
@@ -232,6 +238,7 @@ export const eventosMock: Evento[] = [
     cupo: 40,
     tipo: 'grupal',
     rutaId: 'loja-jipiro',
+    portada: PORTADA_EJEMPLO,
   },
   {
     id: '2',

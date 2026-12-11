@@ -1,3 +1,4 @@
+import { EstadoVacio } from '../../../shared/ui/Portada'
 import { CifraTexto, Confeti } from '../../../shared/ui/Animaciones'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -97,10 +98,11 @@ export function ResumenPostCarrera() {
         data-testid="resumen-vacio"
       >
         <h1 className="font-title-md text-title-md text-text-primary">Resumen de Carrera</h1>
-        <p className="font-body-lg text-body-lg text-text-secondary">
-          No hay datos de carrera para guardar
-        </p>
-        <p className="font-body-sm text-body-sm text-text-secondary">Loja, Ecuador</p>
+        <EstadoVacio
+          icono="flag"
+          titulo="No hay datos de carrera para guardar"
+          texto="Empieza una carrera y, al terminarla, aquí verás tu recorrido, ritmo y récords."
+        />
         <Link
           to="/inicio"
           className="forma-boton-c2 bg-primary-600 text-on-primary px-6 h-12 inline-flex items-center font-label-lg"

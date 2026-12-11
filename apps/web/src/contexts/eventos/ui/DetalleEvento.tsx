@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { compartir, useAviso } from '../../../hooks'
 import { eventoPorId } from '../../../mocks/data'
+import { Portada } from '../../../shared/ui/Portada'
 import { Aviso } from '../../../shared/ui/ui'
 import { ModalReporte } from '../../comunidad'
 import { yaReportado } from '../../moderacion/api'
@@ -40,7 +41,13 @@ export function DetalleEvento() {
 
   return (
     <main className="w-full min-h-screen bg-surface flex flex-col lg:max-w-5xl lg:mx-auto lg:px-8 lg:py-8">
-      <div className="h-60 lg:h-80 lg:overflow-hidden bg-gradient-to-b from-primary-600 to-surface relative">
+      <Portada
+        src={evento.portada}
+        alt={`Flyer de ${evento.titulo}`}
+        className="h-72 lg:h-96 lg:rounded-2xl shrink-0"
+        testId="portada-evento"
+        ajuste="flyer"
+      >
         <button
           onClick={() => navigate('/comunidad/eventos')}
           aria-label="Volver"
@@ -55,11 +62,7 @@ export function DetalleEvento() {
         >
           <span className="material-symbols-outlined">share</span>
         </button>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="material-symbols-outlined fill text-[80px] text-text-primary/40">
-            event
-          </span>
-        </div>
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 to-transparent pointer-events-none" />
         <div className="absolute bottom-4 left-4 right-4">
           <div className="bg-primary-600 px-3 py-1 rounded-full inline-flex items-center gap-1">
             <span className="material-symbols-outlined text-[16px] text-text-primary">
@@ -70,7 +73,7 @@ export function DetalleEvento() {
             </span>
           </div>
         </div>
-      </div>
+      </Portada>
 
       <div className="flex-1 px-6 py-6 pb-24 lg:px-0 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:content-start">
         <h1 className="font-headline-lg text-headline-lg text-text-primary mb-2 lg:col-span-2">

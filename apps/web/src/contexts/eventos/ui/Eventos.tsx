@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useAviso } from '../../../hooks'
 import { eventosMock, type Evento } from '../../../mocks/data'
 import { ModalC2, ResumenModal } from '../../../shared/ui/modales'
+import { Portada } from '../../../shared/ui/Portada'
 import { MiniMapa, Panel, Progreso } from '../../../shared/ui/Visual'
 import { useEsEscritorio } from '../../../shared/lib/useEsEscritorio'
 import { Aviso, BotonTexto, Dialogo, MensajeError } from '../../../shared/ui/ui'
@@ -504,6 +505,21 @@ function HeroEvento({
       data-testid="evento"
       className="fondo-hero panel-c2 relative overflow-hidden border lg:grid lg:grid-cols-[minmax(0,1fr)_38%]"
     >
+      {evento.portada && (
+        <Link
+          to={`/comunidad/eventos/${evento.id}`}
+          aria-label={`Ver ${evento.titulo}`}
+          className="block lg:hidden"
+        >
+          <Portada
+            src={evento.portada}
+            alt={`Flyer de ${evento.titulo}`}
+            ajuste="flyer"
+            className="h-56 border-b border-c2-linea"
+            testId="portada-hero"
+          />
+        </Link>
+      )}
       <div className="p-5 lg:p-7 min-w-0">
         <div className="flex flex-wrap gap-1.5 mb-3">
           <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-alerta/15 text-alerta">
@@ -575,7 +591,15 @@ function HeroEvento({
           <span className="text-[12px] text-c2-muted">{participantes} participantes</span>
         </div>
       </div>
-      {ruta?.puntos?.length ? (
+      {evento.portada ? (
+        <Portada
+          src={evento.portada}
+          alt={`Flyer de ${evento.titulo}`}
+          ajuste="flyer"
+          className="hidden lg:block border-l border-c2-linea min-h-[300px]"
+          testId="portada-hero-escritorio"
+        />
+      ) : ruta?.puntos?.length ? (
         <div className="hidden lg:block relative border-l border-c2-linea mapa-c2">
           <MiniMapa
             puntos={ruta.puntos}
@@ -613,7 +637,15 @@ function FilaEvento({
       className={`mov-escalon panel-c2 bg-c2-card border border-c2-linea p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 hover:border-c2-morado/60 transition-colors ${evento.pasado ? 'opacity-80' : ''}`}
     >
       <BloqueFecha ms={evento.inicioMs} destacado={hoy} />
-      {ruta?.puntos?.length ? (
+      {evento.portada ? (
+        <Portada
+          src={evento.portada}
+          alt=""
+          icono={null}
+          className="w-14 h-14 md:w-24 md:h-16 rounded shrink-0"
+          testId="portada-fila"
+        />
+      ) : ruta?.puntos?.length ? (
         <MiniMapa
           puntos={ruta.puntos}
           ancho={96}
