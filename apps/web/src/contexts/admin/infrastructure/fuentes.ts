@@ -176,6 +176,10 @@ export interface EventoAdmin {
   club_id?: string | null
   /** Portada del evento (flyer): URL publica de Storage. Opcional. */
   cover_url?: string | null
+  /** Recorrido asociado (routes.id). */
+  route_id?: string | null
+  /** Cupo maximo de inscritos (1 a 5000); sin valor no hay limite. */
+  max_participants?: number | null
 }
 export interface PuntoGeo {
   lat: number
@@ -190,6 +194,9 @@ export interface RutaAdmin {
   is_official: boolean
   /** Trazado de la ruta (puede venir vacio). */
   path: PuntoGeo[]
+  description?: string
+  /** false: archivada (no se ve en la app). */
+  is_public?: boolean
 }
 export interface CorredorVivo extends PuntoGeo {
   id?: string
@@ -270,6 +277,18 @@ export interface ClubAdmin {
   id: string
   name: string
   description: string
+  location?: string
+  city?: string
+  meeting_place?: string
+  /** Fecha en que se archivo (oculto en la app); null si esta activo. */
+  hidden_at?: string | null
+}
+/** Datos del perfil que un admin puede corregir (RPC admin_editar_perfil, migracion 057). */
+export interface PerfilEditable {
+  username: string
+  full_name: string | null
+  bio: string | null
+  location: string | null
 }
 export interface AjusteApp {
   key: string
@@ -321,10 +340,38 @@ export interface FuenteAdmin<R, A, E> {
   rutaFicha(id: string): Promise<FichaRuta | null>
   eventoFicha(id: string): Promise<FichaEvento | null>
   clubFicha(id: string): Promise<FichaClub | null>
+  // CRUD completo del panel (docs/ADMIN.md, seccion CRUD).
+  borrarEvento(id: string): Promise<void>
+  /** Sube la portada al bucket event-covers y devuelve su URL publica. */
+  subirPortadaEvento(archivo: File): Promise<string>
+  guardarRuta(r: Partial<RutaAdmin> & { name: string }): Promise<void>
+  guardarClub(c: Partial<ClubAdmin> & { name: string }): Promise<void>
+  archivarClub(id: string, archivar: boolean): Promise<void>
+  /** Necesita la migracion 057 (admin_editar_perfil). */
+  editarPerfil(id: string, p: PerfilEditable): Promise<void>
+  borrarPublicacion(id: string): Promise<void>
 }
 
-function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
-  if (r.error) throw new Error(r.error.message)
+/** Errores de Postgres que el panel traduce a un mensaje claro. */
+export function mensajeError(e: { message: string; code?: string }): string {
+  const m = e.message ?? ''
+  if (e.code === '23505' || /duplicate key|unique/i.test(m))
+    return 'Ya existe un registro con ese nombre.'
+  if (e.code === 'PGRST202' || /admin_editar_perfil/.test(m))
+    return 'Falta aplicar la migración 057 en el servidor.'
+  if (e.code === '42501' || /row-level security|permission denied/i.test(m))
+    return 'Tu cuenta no tiene permiso para este cambio.'
+  if (e.code === '23514' || /check constraint/i.test(m)) return 'Algún dato no es válido.'
+  return m || 'Error desconocido'
+}
+
+/** Solo copia las claves presentes (asi un update parcial no pisa columnas). */
+function soloDefinidas<T extends object>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>
+}
+
+function ok<T>(r: { data: T | null; error: { message: string; code?: string } | null }): T {
+  if (r.error) throw new Error(mensajeError(r.error))
   return r.data as T
 }
 
@@ -402,7 +449,9 @@ export function fuenteSupabase<R, A, E>(
       return ok(
         await sb
           .from('events')
-          .select('id,title,description,starts_at,location,distance_km,published,club_id,cover_url')
+          .select(
+            'id,title,description,starts_at,location,distance_km,published,club_id,cover_url,route_id,max_participants'
+          )
           .order('starts_at', { ascending: false })
       ) as EventoAdmin[]
     },
@@ -410,7 +459,7 @@ export function fuenteSupabase<R, A, E>(
       const fila = {
         title: e.title,
         description: e.description ?? '',
-        starts_at: e.starts_at,
+        starts_at: e.starts_at || null,
         location: e.location ?? '',
         distance_km: e.distance_km ?? 0,
         published: e.published ?? false,
@@ -421,6 +470,12 @@ export function fuenteSupabase<R, A, E>(
               minute: '2-digit',
             })
           : '',
+        ...soloDefinidas({
+          club_id: e.club_id,
+          route_id: e.route_id,
+          max_participants: e.max_participants,
+          cover_url: e.cover_url,
+        }),
       }
       if (e.id) ok(await sb.from('events').update(fila).eq('id', e.id))
       else ok(await sb.from('events').insert(fila))
@@ -429,7 +484,9 @@ export function fuenteSupabase<R, A, E>(
       const filas = ok(
         await sb
           .from('routes')
-          .select('id,name,distance_km,difficulty,elevation_m,is_official,path')
+          .select(
+            'id,name,distance_km,difficulty,elevation_m,is_official,path,description,is_public'
+          )
           .order('name')
       ) as (Omit<RutaAdmin, 'path'> & { path: unknown })[]
       return filas.map((f) => ({
@@ -437,6 +494,7 @@ export function fuenteSupabase<R, A, E>(
         distance_km: Number(f.distance_km ?? 0),
         elevation_m: Number(f.elevation_m ?? 0),
         is_official: Boolean(f.is_official),
+        is_public: f.is_public !== false,
         path: Array.isArray(f.path) ? (f.path as PuntoGeo[]) : [],
       }))
     },
@@ -446,7 +504,12 @@ export function fuenteSupabase<R, A, E>(
       ok(await sb.from('routes').delete().eq('id', id))
     },
     async clubes() {
-      return ok(await sb.from('clubs').select('id,name,description').order('name')) as ClubAdmin[]
+      return ok(
+        await sb
+          .from('clubs')
+          .select('id,name,description,location,city,meeting_place,hidden_at')
+          .order('name')
+      ) as ClubAdmin[]
     },
     async borrarClub(id) {
       ok(await sb.from('clubs').delete().eq('id', id))
@@ -572,7 +635,85 @@ export function fuenteSupabase<R, A, E>(
           : sb.storage.from('route-photos').getPublicUrl(path).data.publicUrl
       return { ...c, cover_path: publica(c.cover_path), logo_path: publica(c.logo_path) }
     },
+    async borrarEvento(id) {
+      ok(await sb.from('events').delete().eq('id', id))
+    },
+    async subirPortadaEvento(archivo) {
+      const error = errorPortada(archivo)
+      if (error) throw new Error(error)
+      const ext =
+        archivo.type === 'image/png' ? 'png' : archivo.type === 'image/webp' ? 'webp' : 'jpg'
+      const ruta = 'admin/' + crypto.randomUUID() + '.' + ext
+      const r = await sb.storage
+        .from('event-covers')
+        .upload(ruta, archivo, { contentType: archivo.type, upsert: false })
+      if (r.error) throw new Error(mensajeError(r.error))
+      return sb.storage.from('event-covers').getPublicUrl(ruta).data.publicUrl
+    },
+    async guardarRuta(r) {
+      const fila = soloDefinidas({
+        name: r.name,
+        distance_km: r.distance_km,
+        difficulty: r.difficulty,
+        elevation_m: r.elevation_m,
+        description: r.description,
+        is_public: r.is_public,
+        is_official: r.is_official,
+        // Solo las rutas sin autor pueden ser oficiales (routes_official_check, 022).
+        ...(r.is_official ? { author_id: null, origin: 'oficial' } : {}),
+      })
+      if (r.id) ok(await sb.from('routes').update(fila).eq('id', r.id))
+      else ok(await sb.from('routes').insert({ origin: 'dibujada', path: [], ...fila }))
+    },
+    async guardarClub(c) {
+      const fila = soloDefinidas({
+        name: c.name,
+        description: c.description,
+        location: c.location,
+        city: c.city,
+        meeting_place: c.meeting_place,
+      })
+      if (c.id) ok(await sb.from('clubs').update(fila).eq('id', c.id))
+      else {
+        const yo = (await sb.auth.getUser()).data.user?.id
+        if (!yo) throw new Error('La sesión expiró. Vuelve a entrar.')
+        ok(await sb.from('clubs').insert({ kind: 'grupo', owner_id: yo, ...fila }))
+      }
+    },
+    async archivarClub(id, archivar) {
+      ok(
+        await sb
+          .from('clubs')
+          .update({ hidden_at: archivar ? new Date().toISOString() : null })
+          .eq('id', id)
+      )
+    },
+    async editarPerfil(id, p) {
+      ok(
+        await sb.rpc('admin_editar_perfil', {
+          uid: id,
+          p_username: p.username.trim(),
+          p_full_name: p.full_name?.trim() || null,
+          p_bio: p.bio?.trim() || null,
+          p_location: p.location?.trim() || null,
+        })
+      )
+    },
+    async borrarPublicacion(id) {
+      ok(await sb.from('activities').delete().eq('id', id))
+    },
   }
+}
+
+/** Formatos y peso que acepta el bucket event-covers (056): JPG, WEBP o PNG hasta 3 MB. */
+export const PORTADA_TIPOS = ['image/jpeg', 'image/webp', 'image/png']
+export const PORTADA_MAX_BYTES = 3 * 1024 * 1024
+
+/** Motivo por el que una portada no se puede subir, o null si sirve. */
+export function errorPortada(a: { type: string; size: number }): string | null {
+  if (!PORTADA_TIPOS.includes(a.type)) return 'La portada debe ser JPG, WEBP o PNG.'
+  if (a.size > PORTADA_MAX_BYTES) return 'La portada pesa más de 3 MB.'
+  return null
 }
 
 /** Trazo de ejemplo (solo para ?demo) alrededor de un punto. */
@@ -703,9 +844,9 @@ export function fuenteDemo<R extends { status: string }, A, E>(
     [
       ['loja-jipiro', 'Parque Recreacional Jipiro', 3.2, 'Fácil', 12, true, -3.9725, -79.2005],
       ['loja-la-tebaida', 'Parque Lineal La Tebaida', 4.6, 'Fácil', 28, true, -4.0185, -79.2065],
-      ['loja-orillas-zamora', 'Orillas del Zamora', 6.1, 'Moderada', 54, true, -3.9935, -79.2015],
+      ['loja-orillas-zamora', 'Orillas del Zamora', 6.1, 'Moderado', 54, true, -3.9935, -79.2015],
       ['loja-villonaco', 'Subida al Villonaco', 9.4, 'Difícil', 512, true, -3.9985, -79.2635],
-      ['loja-pucara', 'Parque Pucará Podocarpus', 5.3, 'Moderada', 140, true, -4.0105, -79.1945],
+      ['loja-pucara', 'Parque Pucará Podocarpus', 5.3, 'Moderado', 140, true, -4.0105, -79.1945],
       ['r-pavas', 'Mirador Las Pavas', 7.8, 'Difícil', 186, false, -4.0005, -79.1905],
     ] as const
   ).map(([id, name, km, dif, desnivel, oficial, lat, lng], i) => ({
@@ -715,6 +856,8 @@ export function fuenteDemo<R extends { status: string }, A, E>(
     difficulty: dif,
     elevation_m: desnivel,
     is_official: oficial,
+    is_public: true,
+    description: '',
     path: trazoEjemplo(lat, lng, i % 3),
   }))
   const seguridad: Record<string, 'bajo' | 'medio' | 'alto'> = {
@@ -772,9 +915,11 @@ export function fuenteDemo<R extends { status: string }, A, E>(
     mejor: riesgo ? 12 : 18,
     ultima: fechaDemo(ahora, riesgo ? -1 : 0, 7).slice(0, 10),
   })
+  const perfiles = new Map<string, { bio: string | null; location: string | null }>()
   const usuarioFicha = (id: string): FichaUsuario | null => {
     const u = usuarios.find((x) => x.id === id)
     if (!u) return null
+    const perfil = perfiles.get(id)
     const riesgo = id === 'u1' || id === 'u6'
     const propias = actividadDemo().filter((a) => a.usuario_id === id)
     return {
@@ -782,8 +927,8 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       username: u.username,
       full_name: u.full_name,
       avatar_url: null,
-      bio: id === 'u0' ? 'Salgo de Jipiro entre semana, ritmo suave.' : null,
-      location: 'Loja',
+      bio: perfil ? perfil.bio : id === 'u0' ? 'Salgo de Jipiro entre semana, ritmo suave.' : null,
+      location: perfil ? perfil.location : 'Loja',
       created_at: u.created_at,
       suspended_at: u.suspended_at,
       role: u.role,
@@ -895,21 +1040,30 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       resultados: [],
     }
   }
-  const clubesDemo: { id: string; name: string; description: string }[] = [
+  const clubBase = { location: 'Loja', city: 'Loja', hidden_at: null }
+  const clubesDemo: (ClubAdmin & { meeting_place: string })[] = [
     { id: 'c1', name: 'Club Gacelas Loja', description: 'Club principal.' },
     { id: 'c2', name: 'Runners UNL', description: 'Universitarios.' },
     { id: 'c3', name: 'Trail Podocarpus', description: 'Salidas de montaña los domingos.' },
     { id: 'c4', name: 'Madrugadores Jipiro', description: 'Rodajes suaves a las 06:00.' },
-  ]
+  ].map((c) => ({
+    ...clubBase,
+    ...c,
+    meeting_place: c.id === 'c4' ? 'Parque Jipiro' : 'Puerta de la Ciudad',
+  }))
+  const publicacionesBorradas = new Set<string>()
+  /** Mismo control de nombre unico que clubs_nombre_unico (034). */
+  const nombreUsado = (lista: { id: string; name: string }[], name: string, id?: string) =>
+    lista.some((x) => x.id !== id && x.name.trim().toLowerCase() === name.trim().toLowerCase())
   const clubFicha = (id: string): FichaClub | null => {
     const c = clubesDemo.find((x) => x.id === id)
     if (!c) return null
     return {
       ...c,
-      location: 'Loja',
-      city: 'Loja',
+      location: c.location ?? 'Loja',
+      city: c.city ?? 'Loja',
       members_count: 18,
-      meeting_place: c.id === 'c4' ? 'Parque Jipiro' : 'Puerta de la Ciudad',
+      meeting_place: c.meeting_place,
       training_days: [2, 4, 6],
       training_time: '06:00:00',
       level: 'todos',
@@ -932,7 +1086,6 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       ],
     }
   }
-  const nada = () => Promise.resolve()
   return {
     demo: true,
     esAdmin: () => Promise.resolve(true),
@@ -986,7 +1139,10 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       if (i >= 0) rutas.splice(i, 1)
     },
     clubes: () => Promise.resolve(clubesDemo),
-    borrarClub: nada,
+    async borrarClub(id) {
+      const i = clubesDemo.findIndex((c) => c.id === id)
+      if (i >= 0) clubesDemo.splice(i, 1)
+    },
     ajustes: () => Promise.resolve(ajustes),
     async guardarAjuste(key, value) {
       const a = ajustes.find((x) => x.key === key)
@@ -1086,17 +1242,19 @@ export function fuenteDemo<R extends { status: string }, A, E>(
     actividadReciente: () => Promise.resolve(actividadDemo()),
     feed: () =>
       Promise.resolve(
-        actividadDemo().map((a, i) => ({
-          id: a.id,
-          usuario_id: a.usuario_id,
-          autor: a.nombre,
-          titulo: a.titulo,
-          inicio: a.inicio,
-          km: a.km,
-          ritmo_seg: a.ritmo_seg,
-          likes: 3 - (i % 3),
-          imagen: null,
-        }))
+        actividadDemo()
+          .filter((a) => !publicacionesBorradas.has(a.id))
+          .map((a, i) => ({
+            id: a.id,
+            usuario_id: a.usuario_id,
+            autor: a.nombre,
+            titulo: a.titulo,
+            inicio: a.inicio,
+            km: a.km,
+            ritmo_seg: a.ritmo_seg,
+            likes: 3 - (i % 3),
+            imagen: null,
+          }))
       ),
     rachas: () =>
       Promise.resolve({
@@ -1107,5 +1265,65 @@ export function fuenteDemo<R extends { status: string }, A, E>(
     rutaFicha: (id) => Promise.resolve(rutaFicha(id)),
     eventoFicha: (id) => Promise.resolve(eventoFicha(id)),
     clubFicha: (id) => Promise.resolve(clubFicha(id)),
+    async borrarEvento(id) {
+      const i = eventos.findIndex((e) => e.id === id)
+      if (i >= 0) eventos.splice(i, 1)
+    },
+    async subirPortadaEvento(archivo) {
+      const error = errorPortada(archivo)
+      if (error) throw new Error(error)
+      return typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(archivo)
+        : '/images/landing-mapa-hero.webp'
+    },
+    async guardarRuta(r) {
+      if (nombreUsado(rutas, r.name, r.id)) throw new Error('Ya existe una ruta con ese nombre.')
+      const i = rutas.findIndex((x) => x.id === r.id)
+      if (i >= 0) rutas[i] = { ...rutas[i], ...soloDefinidas(r) }
+      else
+        rutas.unshift({
+          distance_km: 0,
+          difficulty: 'Fácil',
+          elevation_m: 0,
+          is_official: false,
+          is_public: true,
+          description: '',
+          path: [],
+          ...soloDefinidas(r),
+          name: r.name,
+          id: 'r' + Date.now().toString(36),
+        })
+    },
+    async guardarClub(c) {
+      if (nombreUsado(clubesDemo, c.name, c.id))
+        throw new Error('Ya existe un club con ese nombre.')
+      const i = clubesDemo.findIndex((x) => x.id === c.id)
+      if (i >= 0) clubesDemo[i] = { ...clubesDemo[i], ...soloDefinidas(c) }
+      else
+        clubesDemo.unshift({
+          ...clubBase,
+          description: '',
+          meeting_place: '',
+          ...soloDefinidas(c),
+          name: c.name,
+          id: 'c' + Date.now().toString(36),
+        })
+    },
+    async archivarClub(id, archivar) {
+      const c = clubesDemo.find((x) => x.id === id)
+      if (c) c.hidden_at = archivar ? new Date().toISOString() : null
+    },
+    async editarPerfil(id, p) {
+      const u = usuarios.find((x) => x.id === id)
+      if (!u) return
+      if (usuarios.some((x) => x.id !== id && x.username === p.username.trim()))
+        throw new Error('Ese nombre de usuario ya está en uso.')
+      u.username = p.username.trim()
+      u.full_name = p.full_name?.trim() || null
+      perfiles.set(id, { bio: p.bio?.trim() || null, location: p.location?.trim() || null })
+    },
+    async borrarPublicacion(id) {
+      publicacionesBorradas.add(id)
+    },
   }
 }

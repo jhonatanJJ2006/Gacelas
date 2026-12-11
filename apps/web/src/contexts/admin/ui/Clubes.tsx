@@ -21,6 +21,8 @@ import {
 } from './kit'
 import { Dato, FechaCaja, esProximo, fechaEvento, urlImagen } from './contenido'
 import { FichaPanel, type Seleccion } from './Fichas'
+import { EditorClub } from './editores'
+import { CargandoLista, Paginador, useDeshacer, usePagina } from './crud'
 import { clicTeclado } from './teclado'
 import type { ClubAdmin, EventoAdmin, FichaClub, FuenteAdmin } from './fuente'
 
@@ -52,8 +54,22 @@ export function Clubes({ f }: { f: FuenteAdmin }) {
   const [abierto, setAbierto] = useState(Boolean(elegido))
   const [borrar, setBorrar] = useState<ClubAdmin | null>(null)
   const [sel, setSel] = useState<Seleccion>(null)
-  const todos = clubes.datos ?? []
-  const lista = todos.filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const [editando, setEditando] = useState<Partial<ClubAdmin> | null>(null)
+  const [verArchivados, setVerArchivados] = useState(false)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
+  const borrado = useDeshacer(clubes.recargar)
+  const archivar = (c: ClubAdmin) => {
+    setErrorAccion(null)
+    void f
+      .archivarClub(c.id, !c.hidden_at)
+      .then(clubes.recargar, (x: Error) => setErrorAccion('No se pudo archivar: ' + x.message))
+  }
+  const todos = (clubes.datos ?? []).filter((c) => c.id !== borrado.oculto)
+  const archivados = todos.filter((c) => c.hidden_at).length
+  const lista = todos
+    .filter((c) => (verArchivados ? Boolean(c.hidden_at) : true))
+    .filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const pag = usePagina(lista, 12, [q, verArchivados])
   const actual = todos.find((c) => c.id === elegido) ?? (ancho ? (lista[0] ?? null) : null) ?? null
   const verFicha = actual != null && (ancho || abierto)
   const mapa = fichas.datos
@@ -71,13 +87,26 @@ export function Clubes({ f }: { f: FuenteAdmin }) {
       <Cabecera
         kicker="Comunidad · Loja"
         extra={
-          <input
-            aria-label="Buscar clubes"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar club"
-            className="adm-input adm-buscar"
-          />
+          <>
+            <input
+              aria-label="Buscar clubes"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar club"
+              className="adm-input adm-buscar"
+            />
+            <button
+              type="button"
+              className="adm-chip c-neu"
+              aria-pressed={verArchivados}
+              onClick={() => setVerArchivados(!verArchivados)}
+            >
+              Archivados {archivados > 0 ? '(' + entero(archivados) + ')' : ''}
+            </button>
+            <Boton tipo="pri" onClick={() => setEditando({ name: '', city: 'Loja' })}>
+              Crear club
+            </Boton>
+          </>
         }
       >
         Clubes
@@ -108,10 +137,17 @@ export function Clubes({ f }: { f: FuenteAdmin }) {
         />
       </div>
       <ErrorCarga mensaje={clubes.error} />
-      {clubes.datos?.length === 0 ? (
+      {errorAccion && (
+        <p role="alert" className="adm-campo-error adm-form-error">
+          {errorAccion}
+        </p>
+      )}
+      {!clubes.datos && !clubes.error ? (
+        <CargandoLista etiqueta="Cargando clubes" />
+      ) : clubes.datos?.length === 0 ? (
         <Vacio
           titulo="Aún no hay clubes"
-          texto="Los clubes que creen los corredores aparecerán aquí."
+          texto="Crea uno con Crear club o espera a que los corredores creen los suyos."
         />
       ) : (
         <div className="adm-maestro">
@@ -123,7 +159,7 @@ export function Clubes({ f }: { f: FuenteAdmin }) {
               <Vacio titulo="Sin clubes" texto="Ningún club coincide con la búsqueda." />
             ) : (
               <div className="adm-rejilla" data-testid="clubes-lista">
-                {lista.map((c) => (
+                {pag.visibles.map((c) => (
                   <TarjetaClub
                     key={c.id}
                     c={c}
@@ -137,6 +173,7 @@ export function Clubes({ f }: { f: FuenteAdmin }) {
                 ))}
               </div>
             )}
+            <Paginador {...pag} nombre="clubes" />
           </Seccion>
           {actual && (
             <PanelLateral
@@ -153,6 +190,8 @@ export function Clubes({ f }: { f: FuenteAdmin }) {
                 onPersona={(id) => setSel({ tipo: 'usuario', id })}
                 onEvento={(id) => setSel({ tipo: 'evento', id })}
                 onBorrar={() => setBorrar(actual)}
+                onEditar={() => setEditando(actual)}
+                onArchivar={() => archivar(actual)}
               />
             </PanelLateral>
           )}
@@ -168,13 +207,30 @@ export function Clubes({ f }: { f: FuenteAdmin }) {
         abierto={borrar != null}
         titulo="¿Eliminar el club?"
         texto={
-          'Se elimina ' + (borrar?.name ?? '') + ' para todos los usuarios. No se puede deshacer.'
+          'Se elimina ' +
+          (borrar?.name ?? '') +
+          ' con sus miembros y eventos. Tendrás unos segundos para deshacerlo; si solo quieres ocultarlo, archívalo.'
         }
         confirmar="Eliminar"
         onCerrar={() => setBorrar(null)}
         onConfirmar={() => {
-          if (borrar) void f.borrarClub(borrar.id).then(clubes.recargar)
+          if (borrar) {
+            const c = borrar
+            if (elegido === c.id) setElegido(null)
+            borrado.programar(c.id, 'Club eliminado: ' + c.name, () => f.borrarClub(c.id))
+          }
           setBorrar(null)
+        }}
+      />
+      {borrado.aviso}
+      <EditorClub
+        f={f}
+        editando={editando}
+        setEditando={setEditando}
+        alGuardar={() => {
+          setEditando(null)
+          clubes.recargar()
+          fichas.recargar()
         }}
       />
     </div>
@@ -219,7 +275,10 @@ function TarjetaClub({
     >
       <Portada c={c} ficha={ficha} alto={110} />
       <span className="adm-tarjeta-cuerpo" style={{ paddingTop: 24 }}>
-        <b className="adm-ell">{c.name}</b>
+        <b className="adm-ell">
+          {c.name}
+          {c.hidden_at ? ' · Archivado' : ''}
+        </b>
         <span className="adm-t2 adm-ell">{c.description || 'Sin descripción'}</span>
         <span className="adm-t3">
           {ficha
@@ -238,6 +297,8 @@ function FichaClubCuerpo({
   onPersona,
   onEvento,
   onBorrar,
+  onEditar,
+  onArchivar,
 }: {
   c: ClubAdmin
   ficha?: FichaClub
@@ -245,12 +306,19 @@ function FichaClubCuerpo({
   onPersona: (id: string) => void
   onEvento: (id: string) => void
   onBorrar: () => void
+  onEditar: () => void
+  onArchivar: () => void
 }) {
   const { href } = useEnlaces()
   const proximos = eventos.filter((e) => esProximo(e))
   return (
     <div className="adm-ficha">
       <Portada c={c} ficha={ficha} alto={150} />
+      {c.hidden_at && (
+        <p className="adm-chip c-warn" style={{ marginTop: 10 }} data-testid="club-archivado">
+          Archivado: no se ve en la app
+        </p>
+      )}
       <p className="adm-t2" style={{ fontSize: 14, lineHeight: 1.55, marginTop: 14 }}>
         {c.description || 'Sin descripción.'}
       </p>
@@ -343,7 +411,13 @@ function FichaClubCuerpo({
           ))}
         </div>
       )}
-      <div>
+      <div className="adm-fila adm-envuelve" style={{ gap: 8 }}>
+        <Boton chico onClick={onEditar} testId="editar-club">
+          Editar
+        </Boton>
+        <Boton chico tipo="gho" onClick={onArchivar} testId="archivar-club">
+          {c.hidden_at ? 'Reactivar' : 'Archivar'}
+        </Boton>
         <Boton chico tipo="bad" aria={'Eliminar ' + c.id} onClick={onBorrar}>
           Eliminar club
         </Boton>

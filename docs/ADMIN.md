@@ -129,3 +129,30 @@ Propuesta de diciembre de 2026, inspirada en un tablero deportivo oscuro y adapt
 - Tema oscuro en negro ciruela con tarjetas de vidrio; el tema claro conserva sus tokens.
 - Animaciones: tarjetas que entran escalonadas con fundido y desenfoque, cifras que cuentan, barras que crecen, arcos y linea que se trazan, puntos que aparecen, guia al pasar el cursor, cambio de seccion con fundido, navegacion lateral escalonada con pildora activa y marca magenta, flyers que se elevan con estelas al pasar y aros de historias que giran.
 - Con "reducir movimiento" no se anima nada y las cifras muestran su valor final.
+
+## Navegación móvil y CRUD del panel (propuesta)
+
+### Navegación en móvil y pantallas angostas
+
+Por debajo de 1024 px el panel ya no usa la hoja "Más". Pinta su propia barra inferior (`BarraSecciones` en `NavegacionAdmin.tsx`) con las 9 secciones en una sola fila desplazable:
+
+- un degradado y una flecha en el borde indican que hay más secciones;
+- una pista de posición arriba de la barra muestra qué parte de la fila se ve;
+- la sección activa queda centrada al entrar;
+- las insignias (SOS activos y casos pendientes) se ven sobre cada icono.
+
+En el Resumen, solo en móvil, el lanzador (`LanzadorSecciones`) muestra las 9 secciones en una rejilla de 3 x 3 para ver todo el panel de un vistazo. La barra móvil de `NavColapsable` se apaga con `barraMovil={false}`; la prop vale `true` por defecto, así que la app de usuario no cambia. Los estilos están en `secciones.css`, con alcance `.adm`.
+
+### CRUD por entidad
+
+| Entidad       | Operaciones                                                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Eventos       | Crear, editar, publicar o despublicar, eliminar con deshacer, subir portada a `event-covers`, buscar, filtrar y paginar |
+| Rutas         | Crear, editar, archivar o restaurar (`is_public`), eliminar con deshacer, buscar, filtrar y paginar                     |
+| Clubes        | Crear, editar, archivar o reactivar (`hidden_at`), eliminar con deshacer, buscar y paginar                              |
+| Usuarios      | Listar, buscar, filtrar, paginar, editar perfil, suspender o reactivar y cambiar rol                                    |
+| Publicaciones | Ver y eliminar con deshacer                                                                                             |
+
+Los formularios validan con las mismas reglas que la base (`crud.tsx`). Muestran el error del servidor sin cerrar el diálogo y deshabilitan Guardar mientras envían. Eliminar pide confirmación; el elemento desaparece al instante y el borrado se envía a los 6 segundos, salvo que se pulse Deshacer. El modo demo implementa todas las operaciones en memoria.
+
+Editar perfil usa la RPC `admin_editar_perfil` de la migración 057 (`supabase/migrations/057_admin_editar_perfil.sql`, rollback en `supabase/rollback/057_admin_editar_perfil.down.sql`). Mientras no esté aplicada, el panel muestra "Falta aplicar la migración 057 en el servidor".

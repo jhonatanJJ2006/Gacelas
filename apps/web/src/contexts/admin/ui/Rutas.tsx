@@ -24,10 +24,12 @@ import {
 } from './kit'
 import { Dato, SeguridadRuta, enDias, hoyISO, urlImagen } from './contenido'
 import { FichaPanel, type Seleccion } from './Fichas'
+import { EditorRuta } from './editores'
+import { CargandoLista, Paginador, useDeshacer, usePagina } from './crud'
 import { clicTeclado } from './teclado'
 import type { FuenteAdmin, RutaAdmin } from './fuente'
 
-type Filtro = 'todas' | 'oficiales' | 'comunitarias'
+type Filtro = 'todas' | 'oficiales' | 'comunitarias' | 'archivadas'
 
 /**
  * Rutas: cifras arriba (que tambien filtran), tarjetas con la vista previa del trazado y la
@@ -45,19 +47,35 @@ export function Rutas({ f }: { f: FuenteAdmin }) {
   const [abierta, setAbierta] = useState(Boolean(elegida))
   const [borrar, setBorrar] = useState<RutaAdmin | null>(null)
   const [persona, setPersona] = useState<Seleccion>(null)
+  const [editando, setEditando] = useState<Partial<RutaAdmin> | null>(null)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
+  const borrado = useDeshacer(rutas.recargar)
+  const archivar = (r: RutaAdmin) => {
+    setErrorAccion(null)
+    void f
+      .guardarRuta({ id: r.id, name: r.name, is_public: r.is_public === false })
+      .then(rutas.recargar, (x: Error) => setErrorAccion('No se pudo archivar: ' + x.message))
+  }
 
   const usos = useMemo(
     () => new Map((uso.datos?.rutas_top ?? []).map((r) => [r.id, r] as const)),
     [uso.datos]
   )
-  const todas = rutas.datos ?? []
+  const todas = (rutas.datos ?? []).filter((r) => r.id !== borrado.oculto)
+  const archivadas = todas.filter((r) => r.is_public === false).length
   const oficiales = todas.filter((r) => r.is_official).length
   const recorridos = [...usos.values()].reduce((a, r) => a + r.corridas, 0)
   const lista = useMemo(
     () =>
       [...todas]
         .filter((r) =>
-          filtro === 'oficiales' ? r.is_official : filtro === 'comunitarias' ? !r.is_official : true
+          filtro === 'archivadas'
+            ? r.is_public === false
+            : filtro === 'oficiales'
+              ? r.is_official
+              : filtro === 'comunitarias'
+                ? !r.is_official
+                : true
         )
         .filter((r) => r.name.toLowerCase().includes(buscar.trim().toLowerCase()))
         .sort(
@@ -67,6 +85,7 @@ export function Rutas({ f }: { f: FuenteAdmin }) {
         ),
     [todas, usos, buscar, filtro]
   )
+  const pag = usePagina(lista, 12, [filtro, buscar])
   const actual = todas.find((r) => r.id === elegida) ?? (ancho ? (lista[0] ?? null) : null) ?? null
   const verFicha = actual != null && (ancho || abierta)
 
@@ -75,13 +94,37 @@ export function Rutas({ f }: { f: FuenteAdmin }) {
       <Cabecera
         kicker="Comunidad · Loja"
         extra={
-          <input
-            aria-label="Buscar rutas"
-            value={buscar}
-            onChange={(e) => setBuscar(e.target.value)}
-            placeholder="Buscar ruta"
-            className="adm-input adm-buscar"
-          />
+          <>
+            <input
+              aria-label="Buscar rutas"
+              value={buscar}
+              onChange={(e) => setBuscar(e.target.value)}
+              placeholder="Buscar ruta"
+              className="adm-input adm-buscar"
+            />
+            <button
+              type="button"
+              className="adm-chip c-neu"
+              aria-pressed={filtro === 'archivadas'}
+              onClick={() => setFiltro(filtro === 'archivadas' ? 'todas' : 'archivadas')}
+            >
+              Archivadas {archivadas > 0 ? '(' + entero(archivadas) + ')' : ''}
+            </button>
+            <Boton
+              tipo="pri"
+              onClick={() =>
+                setEditando({
+                  name: '',
+                  difficulty: 'Fácil',
+                  elevation_m: 0,
+                  is_public: true,
+                  is_official: false,
+                })
+              }
+            >
+              Crear ruta
+            </Boton>
+          </>
         }
       >
         Rutas
@@ -119,6 +162,11 @@ export function Rutas({ f }: { f: FuenteAdmin }) {
       </div>
 
       <ErrorCarga mensaje={rutas.error} />
+      {errorAccion && (
+        <p role="alert" className="adm-campo-error adm-form-error">
+          {errorAccion}
+        </p>
+      )}
       <div className="adm-maestro">
         <Seccion
           titulo={
@@ -126,18 +174,22 @@ export function Rutas({ f }: { f: FuenteAdmin }) {
               ? 'Más corridas primero'
               : filtro === 'oficiales'
                 ? 'Rutas oficiales'
-                : 'Rutas comunitarias'
+                : filtro === 'archivadas'
+                  ? 'Rutas archivadas'
+                  : 'Rutas comunitarias'
           }
           extra={<span className="adm-t3">{entero(lista.length)} rutas</span>}
         >
-          {lista.length === 0 && rutas.datos ? (
+          {!rutas.datos && !rutas.error ? (
+            <CargandoLista etiqueta="Cargando rutas" />
+          ) : lista.length === 0 && rutas.datos ? (
             <Vacio
               titulo={buscar ? 'Ninguna ruta coincide' : 'Aún no hay rutas'}
               texto={buscar ? 'Prueba con otro nombre.' : 'Las rutas aparecerán aquí.'}
             />
           ) : (
             <div className="adm-rejilla" data-testid="rutas-lista">
-              {lista.map((r) => (
+              {pag.visibles.map((r) => (
                 <TarjetaRuta
                   key={r.id}
                   r={r}
@@ -151,6 +203,7 @@ export function Rutas({ f }: { f: FuenteAdmin }) {
               ))}
             </div>
           )}
+          <Paginador {...pag} nombre="rutas" />
         </Seccion>
         {actual && (
           <PanelLateral
@@ -166,6 +219,8 @@ export function Rutas({ f }: { f: FuenteAdmin }) {
               corridas={usos.get(actual.id)?.corridas ?? 0}
               corredores={usos.get(actual.id)?.corredores ?? 0}
               onBorrar={() => setBorrar(actual)}
+              onEditar={() => setEditando(actual)}
+              onArchivar={() => archivar(actual)}
               onPersona={(id) => setPersona({ tipo: 'usuario', id })}
             />
           </PanelLateral>
@@ -176,13 +231,29 @@ export function Rutas({ f }: { f: FuenteAdmin }) {
         abierto={borrar != null}
         titulo="¿Eliminar la ruta?"
         texto={
-          'Se elimina ' + (borrar?.name ?? '') + ' para todos los usuarios. No se puede deshacer.'
+          'Se elimina ' +
+          (borrar?.name ?? '') +
+          ' para todos los usuarios. Tendrás unos segundos para deshacerlo; si solo quieres ocultarla, archívala.'
         }
         confirmar="Eliminar"
         onCerrar={() => setBorrar(null)}
         onConfirmar={() => {
-          if (borrar) void f.borrarRuta(borrar.id).then(rutas.recargar)
+          if (borrar) {
+            const r = borrar
+            if (elegida === r.id) setElegida(null)
+            borrado.programar(r.id, 'Ruta eliminada: ' + r.name, () => f.borrarRuta(r.id))
+          }
           setBorrar(null)
+        }}
+      />
+      {borrado.aviso}
+      <EditorRuta
+        f={f}
+        editando={editando}
+        setEditando={setEditando}
+        alGuardar={() => {
+          setEditando(null)
+          rutas.recargar()
         }}
       />
     </div>
@@ -214,7 +285,9 @@ function TarjetaRuta({
         ) : (
           <span className="adm-tarjeta-vacia adm-t3">Sin trazado guardado</span>
         )}
-        <span className="adm-tarjeta-sello">{r.is_official ? 'Oficial' : 'Comunitaria'}</span>
+        <span className="adm-tarjeta-sello">
+          {r.is_public === false ? 'Archivada' : r.is_official ? 'Oficial' : 'Comunitaria'}
+        </span>
       </span>
       <span className="adm-tarjeta-cuerpo">
         <b className="adm-ell">{r.name}</b>
@@ -235,6 +308,8 @@ function FichaRutaCuerpo({
   corridas,
   corredores,
   onBorrar,
+  onEditar,
+  onArchivar,
   onPersona,
 }: {
   f: FuenteAdmin
@@ -242,6 +317,8 @@ function FichaRutaCuerpo({
   corridas: number
   corredores: number
   onBorrar: () => void
+  onEditar: () => void
+  onArchivar: () => void
   onPersona: (id: string) => void
 }) {
   const { href } = useEnlaces()
@@ -258,6 +335,7 @@ function FichaRutaCuerpo({
       )}
       <div className="adm-fila adm-envuelve" style={{ gap: 8 }}>
         <Chip tono={r.is_official ? 'ok' : 'neu'}>{r.is_official ? 'Oficial' : 'Comunitaria'}</Chip>
+        {r.is_public === false && <Chip tono="warn">Archivada</Chip>}
         {d?.rating_avg != null && (
           <span className="adm-t2" style={{ fontSize: 13 }}>
             Valoración {decimal1(Number(d.rating_avg))} de 5 ({entero(d.rating_count)})
@@ -339,6 +417,12 @@ function FichaRutaCuerpo({
         <Link to={href('estadisticas', { rango: 90 })} className="adm-btn adm-b-sec sm">
           Ver en Estadísticas
         </Link>
+        <Boton chico onClick={onEditar} testId="editar-ruta">
+          Editar
+        </Boton>
+        <Boton chico tipo="gho" onClick={onArchivar} testId="archivar-ruta">
+          {r.is_public === false ? 'Restaurar' : 'Archivar'}
+        </Boton>
         <Boton chico tipo="bad" aria={'Eliminar ' + r.id} onClick={onBorrar}>
           Eliminar
         </Boton>

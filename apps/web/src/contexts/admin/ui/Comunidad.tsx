@@ -15,7 +15,9 @@ import {
   entero,
   haceCuanto,
   useCarga,
+  Confirmar,
 } from './kit'
+import { CargandoLista, useDeshacer } from './crud'
 import { FichaPanel, type Seleccion } from './Fichas'
 import { Usuarios } from './Usuarios'
 import { urlImagen } from './contenido'
@@ -167,6 +169,8 @@ function Publicaciones({ f, subnav }: { f: FuenteAdmin; subnav: ReactNode }) {
   const [menu, setMenu] = useState<string | null>(null)
   const { href } = useEnlaces()
   const feed = useCarga(() => f.feed(), [f])
+  const [borrar, setBorrar] = useState<{ id: string; titulo: string } | null>(null)
+  const borrado = useDeshacer(feed.recargar)
   const usuarios = useCarga(() => f.usuarios(), [f])
   const reportes = useCarga(() => f.reportes(), [f])
   const personas = useMemo(
@@ -182,7 +186,7 @@ function Publicaciones({ f, subnav }: { f: FuenteAdmin; subnav: ReactNode }) {
     }
     return m
   }, [reportes.datos])
-  const posts = feed.datos ?? []
+  const posts = (feed.datos ?? []).filter((p) => p.id !== borrado.oculto)
   const likes = posts.reduce((a, p) => a + p.likes, 0)
   const km = posts.reduce((a, p) => a + p.km, 0)
   const topLikes = [...posts].sort((a, b) => b.likes - a.likes).slice(0, 3)
@@ -197,7 +201,9 @@ function Publicaciones({ f, subnav }: { f: FuenteAdmin; subnav: ReactNode }) {
       <ErrorCarga mensaje={feed.error} />
       <div className="adm-feed-layout">
         <section className="adm-feed-col" aria-label="Feed público" data-testid="feed">
-          {posts.length === 0 ? (
+          {!feed.datos && !feed.error ? (
+            <CargandoLista etiqueta="Cargando publicaciones" />
+          ) : posts.length === 0 ? (
             <Vacio
               titulo="Sin publicaciones"
               texto={feed.error ?? 'Nadie ha compartido una carrera.'}
@@ -262,6 +268,17 @@ function Publicaciones({ f, subnav }: { f: FuenteAdmin; subnav: ReactNode }) {
                               Ver en Moderación
                             </Link>
                           )}
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="adm-menu-peligro"
+                            onClick={() => {
+                              setBorrar({ id: p.id, titulo: p.titulo })
+                              setMenu(null)
+                            }}
+                          >
+                            Eliminar publicación
+                          </button>
                         </div>
                       )}
                     </div>
@@ -415,6 +432,25 @@ function Publicaciones({ f, subnav }: { f: FuenteAdmin; subnav: ReactNode }) {
         onCerrar={() => setSel(null)}
         onPersona={(id) => setSel({ tipo: 'usuario', id })}
       />
+      <Confirmar
+        abierto={borrar != null}
+        titulo="¿Eliminar la publicación?"
+        texto={
+          'Se elimina ' +
+          (borrar?.titulo ?? '') +
+          ' del feed y del perfil de su autor. Tendrás unos segundos para deshacerlo.'
+        }
+        confirmar="Eliminar"
+        onCerrar={() => setBorrar(null)}
+        onConfirmar={() => {
+          if (borrar) {
+            const x = borrar
+            borrado.programar(x.id, 'Publicación eliminada', () => f.borrarPublicacion(x.id))
+          }
+          setBorrar(null)
+        }}
+      />
+      {borrado.aviso}
     </div>
   )
 }

@@ -358,6 +358,7 @@ export function Dialogo({
   children,
   acciones,
   testId,
+  ancho,
 }: {
   abierto: boolean
   titulo: string
@@ -365,6 +366,8 @@ export function Dialogo({
   children?: ReactNode
   acciones: ReactNode
   testId?: string
+  /** Ancho maximo en px (formularios); por defecto 440. */
+  ancho?: number
 }) {
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
@@ -386,6 +389,7 @@ export function Dialogo({
         aria-labelledby={id}
         data-testid={testId}
         className="adm-dialogo"
+        style={ancho ? { maxWidth: ancho } : undefined}
       >
         <h2 id={id} className="adm-h2" style={{ marginBottom: 8 }}>
           {titulo}

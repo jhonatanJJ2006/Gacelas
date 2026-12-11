@@ -4,6 +4,7 @@ import { MiniMapa } from '../../../shared/ui/Visual'
 import { MapaAdmin } from './MapaAdmin'
 import { useEnlaces } from './enlaces'
 import { siguienteCaso, motivoDe, idCorto } from './casos'
+import { LanzadorSecciones, type Destino } from './NavegacionAdmin'
 import {
   BarrasDia,
   Chip,
@@ -54,7 +55,18 @@ const orden = (n: number) => ({ '--e': n }) as CSSProperties
  * el mapa real y la cola de casos. Las tarjetas entran escalonadas y las cifras cuentan; con
  * "reducir movimiento" todo aparece quieto.
  */
-export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?: string }) {
+export function Resumen({
+  f,
+  nombre,
+  sufijo = '',
+  secciones,
+}: {
+  f: FuenteAdmin
+  nombre: string
+  sufijo?: string
+  /** Destinos del panel para el lanzador movil (las 9 secciones a la vista). */
+  secciones?: Destino[]
+}) {
   const { href, ir } = useEnlaces()
   const m = useCarga(() => f.metricas(), [f])
   const cola = useCarga(() => f.reportes(), [f])
@@ -148,6 +160,8 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
           </span>
         </Link>
       )}
+
+      {secciones && <LanzadorSecciones destinos={secciones} sufijo={sufijo} />}
 
       <div className="adm-tb">
         <section

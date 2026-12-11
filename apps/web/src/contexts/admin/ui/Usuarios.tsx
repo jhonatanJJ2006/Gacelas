@@ -20,7 +20,9 @@ import {
   useCarga,
 } from './kit'
 import { motivoDe, estaAbierto } from './casos'
-import type { AccesoUsuario, FuenteAdmin, UsuarioAdmin } from './fuente'
+import { CargandoLista, Paginador, usePagina } from './crud'
+import { EditorPerfil } from './editores'
+import type { AccesoUsuario, FuenteAdmin, PerfilEditable, UsuarioAdmin } from './fuente'
 
 type Filtro = 'todos' | 'activos' | 'reportes' | 'suspendidos' | 'equipo'
 
@@ -62,6 +64,8 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
     }
   }, [usuarioUrl])
   const [confirmar, setConfirmar] = useState(false)
+  const [perfil, setPerfil] = useState<PerfilEditable | null>(null)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
 
   // Reportes abiertos contra cada usuario (casos de tipo usuario por id del perfil).
   const reportesDe = useMemo(() => {
@@ -93,6 +97,7 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
               ? !!u.role
               : true
     )
+  const pag = usePagina(lista, 20, [q, filtro])
   // En escritorio la ficha nunca nace vacia: sin eleccion se muestra la primera fila.
   const actual = lista.find((u) => u.id === abierto) ?? lista[0] ?? null
   const equipo = todos.filter((u) => u.role)
@@ -147,6 +152,11 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
       </Cabecera>
       {subnav && <div style={{ margin: '4px 0 20px' }}>{subnav}</div>}
       <ErrorCarga mensaje={us.error} />
+      {errorAccion && (
+        <p role="alert" className="adm-campo-error adm-form-error">
+          {errorAccion}
+        </p>
+      )}
 
       <div className="adm-cuatro" style={{ marginBottom: 16 }} data-testid="usuarios-kpis">
         <KpiFiltro
@@ -185,7 +195,9 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
 
       <div className="adm-g2 adm-g-usr">
         <section className="adm-card adm-pad" style={{ alignSelf: 'start', overflowX: 'auto' }}>
-          {lista.length === 0 ? (
+          {!us.datos && !us.error ? (
+            <CargandoLista etiqueta="Cargando usuarios" filas={6} />
+          ) : lista.length === 0 ? (
             <Vacio titulo="Sin usuarios en esta lista" texto="Prueba con otra búsqueda o filtro." />
           ) : (
             <table className="adm-tabla adm-tabla-usr" data-testid="tabla-usuarios">
@@ -200,7 +212,7 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
                 </tr>
               </thead>
               <tbody>
-                {lista.map((u) => {
+                {pag.visibles.map((u) => {
                   const rep = reportesDe.get(u.id)?.n ?? 0
                   return (
                     <tr
@@ -275,6 +287,7 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
               </tbody>
             </table>
           )}
+          <Paginador {...pag} nombre="usuarios" />
           <p className="adm-t3" style={{ fontSize: 12, marginTop: 10 }}>
             Último acceso: el inicio de sesión o la última vez que la persona abrió la app (desde
             Android 1.0.2 y la web actual). Un guion indica que no hay registro.
@@ -288,7 +301,18 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
             rep={reportesDe.get(actual.id) ?? null}
             f={f}
             recargar={us.recargar}
+            onError={setErrorAccion}
             onSuspender={() => setConfirmar(true)}
+            onEditar={() =>
+              void f.usuarioFicha(actual.id).then((d) =>
+                setPerfil({
+                  username: actual.username,
+                  full_name: actual.full_name,
+                  bio: d?.bio ?? null,
+                  location: d?.location ?? null,
+                })
+              )
+            }
             abierto={!oculto}
             onCerrar={() => setOculto(true)}
           />
@@ -307,8 +331,24 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
         peligro={!actual?.suspended_at}
         onCerrar={() => setConfirmar(false)}
         onConfirmar={() => {
-          if (actual) void f.suspender(actual.id, !actual.suspended_at).then(us.recargar)
+          setErrorAccion(null)
+          if (actual)
+            void f
+              .suspender(actual.id, !actual.suspended_at)
+              .then(us.recargar, (x: Error) =>
+                setErrorAccion('No se pudo cambiar la cuenta: ' + x.message)
+              )
           setConfirmar(false)
+        }}
+      />
+      <EditorPerfil
+        f={f}
+        id={actual?.id ?? null}
+        editando={perfil}
+        setEditando={setPerfil}
+        alGuardar={() => {
+          setPerfil(null)
+          us.recargar()
         }}
       />
     </>
@@ -321,7 +361,9 @@ function Ficha({
   rep,
   f,
   recargar,
+  onError,
   onSuspender,
+  onEditar,
   abierto,
   onCerrar,
 }: {
@@ -330,7 +372,9 @@ function Ficha({
   rep: Reportes | null
   f: FuenteAdmin
   recargar: () => void
+  onError: (m: string | null) => void
   onSuspender: () => void
+  onEditar: () => void
   abierto: boolean
   onCerrar: () => void
 }) {
@@ -428,6 +472,9 @@ function Ficha({
             <Flecha tam={14} />
           </Link>
         )}
+        <Boton completo onClick={onEditar} testId="editar-perfil">
+          Editar perfil
+        </Boton>
         <Boton tipo={u.suspended_at ? 'pri' : 'bad'} completo onClick={onSuspender}>
           {u.suspended_at ? 'Reactivar cuenta' : 'Suspender cuenta'}
         </Boton>
@@ -436,11 +483,12 @@ function Ficha({
           <select
             aria-label="Rol del usuario"
             value={u.role ?? ''}
-            onChange={(e) =>
+            onChange={(e) => {
+              onError(null)
               void f
                 .cambiarRol(u.id, (e.target.value || null) as UsuarioAdmin['role'])
-                .then(recargar)
-            }
+                .then(recargar, (x: Error) => onError('No se pudo cambiar el rol: ' + x.message))
+            }}
             className="adm-input"
           >
             <option value="">Corredor</option>
