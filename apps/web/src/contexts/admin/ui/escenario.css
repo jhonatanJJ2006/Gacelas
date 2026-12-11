@@ -2392,16 +2392,45 @@ html:not(.tema-claro)
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background:
-    radial-gradient(90% 55% at 80% 0%, rgb(255 63 164 / 0.28), transparent 65%),
-    linear-gradient(
-      180deg,
-      rgb(18 8 24 / 0.2) 0%,
-      rgb(10 4 14 / 0.6) 12%,
-      rgb(7 3 10 / 0.93) 24%,
-      rgb(5 2 8 / 0.99) 36%,
-      rgb(4 1 6 / 1) 100%
-    );
+  /* La mitad superior queda casi limpia: la oscuridad solo va detras del bloque de texto. */
+  background: linear-gradient(
+    180deg,
+    rgb(18 8 24 / 0) 0%,
+    rgb(18 8 24 / 0.08) 38%,
+    rgb(12 5 17 / 0.45) 55%,
+    rgb(8 3 11 / 0.78) 72%,
+    rgb(6 2 9 / 0.9) 100%
+  );
+}
+/* Con foto la legibilidad sale de sombras en el texto, no de tapar la imagen. */
+.adm-main .adm-flyer.con-foto .adm-flyer-arriba,
+.adm-main .adm-flyer.con-foto .adm-flyer-fecha,
+.adm-main .adm-flyer.con-foto .adm-flyer-hora,
+.adm-main .adm-flyer.con-foto .adm-flyer-lugar,
+.adm-main .adm-flyer.con-foto .adm-flyer-club {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.9),
+    0 0 12px rgb(0 0 0 / 0.75);
+}
+.adm-main .adm-flyer.con-foto .adm-flyer-titulo {
+  text-shadow:
+    0 2px 4px rgb(0 0 0 / 0.85),
+    0 0 22px rgb(0 0 0 / 0.6),
+    0 0 18px rgb(255 63 164 / 0.7);
+}
+/* Titulo algo mas compacto con foto para que el bloque de texto no suba sobre el flyer. */
+.adm-main .adm-flyer.con-foto .adm-flyer-titulo {
+  font-size: clamp(24px, 2.3vw, 32px);
+}
+.adm-main .adm-flyer.con-foto .adm-flyer-cuerpo {
+  gap: 6px;
+}
+.adm-main .adm-flyer.con-foto .adm-flyer-mini > span {
+  background: rgb(14 6 20 / 0.62);
+  backdrop-filter: blur(8px);
+}
+.adm-main .adm-flyer.con-foto .adm-flyer-img {
+  filter: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .adm-main .adm-flyer-img,
