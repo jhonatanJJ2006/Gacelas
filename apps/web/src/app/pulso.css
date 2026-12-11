@@ -1,0 +1,143 @@
+/*
+ * Paleta y movimiento "Pulso" en la app de usuario (ronda 2, dic 2026). Lleva el lenguaje del
+ * tablero Pulso del panel (negro ciruela, tarjetas de vidrio con brillo violeta, magenta de
+ * acento) a las pantallas de usuario. No toca el panel: todo se excluye cuando hay un .adm-app.
+ * Con "reducir movimiento" no hay animaciones.
+ */
+html:not(.tema-claro):not(:has(.adm-app)) {
+  --c-bg-primary: 11 8 19;
+  --c-background: 11 8 19;
+  --c-bg-secondary: 24 18 36;
+  --c-c2-bg: 11 8 19;
+  --c-c2-card: 24 18 36;
+  --c-c2-s2: 37 28 54;
+  --c-c2-linea: 54 42 78;
+  --c-surface: 11 8 19;
+  --c-surface-container: 26 20 40;
+  --c-surface-container-high: 34 26 50;
+  --c-surface-container-highest: 44 34 64;
+  --c-surface-container-lowest: 7 5 13;
+  --c-border-subtle: 54 42 78;
+}
+html:not(.tema-claro):not(:has(.adm-app)) body {
+  background:
+    radial-gradient(1100px 620px at 88% -12%, rgb(168 85 247 / 0.18), transparent 60%),
+    radial-gradient(900px 520px at -10% 108%, rgb(236 72 153 / 0.1), transparent 60%), rgb(11 8 19);
+  background-attachment: fixed;
+}
+.tema-claro:not(:has(.adm-app)) body {
+  background:
+    radial-gradient(1100px 620px at 88% -12%, rgb(168 85 247 / 0.12), transparent 60%),
+    radial-gradient(900px 520px at -10% 108%, rgb(236 72 153 / 0.06), transparent 60%),
+    rgb(var(--c-bg-primary));
+  background-attachment: fixed;
+}
+
+/* Tarjetas de vidrio: degradado, filo de luz arriba y un brillo violeta en la esquina. */
+html:not(:has(.adm-app)) .panel-c2.bg-c2-card,
+html:not(:has(.adm-app)) .tarjeta-c2 {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(168 85 247 / 0.16), transparent 55%),
+    linear-gradient(180deg, rgb(32 24 48), rgb(20 15 32));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    inset 0 0 0 1px rgb(192 132 252 / 0.05);
+  transition:
+    border-color 0.25s ease,
+    translate 0.25s ease,
+    background-color 0.25s ease;
+}
+html.tema-claro:not(:has(.adm-app)) .panel-c2.bg-c2-card,
+html.tema-claro:not(:has(.adm-app)) .tarjeta-c2 {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(168 85 247 / 0.1), transparent 55%),
+    linear-gradient(180deg, #ffffff, #faf7ff);
+  border-color: rgb(196 170 232 / 0.7);
+  box-shadow: inset 0 1px 0 #fff;
+}
+@media (hover: hover) {
+  html:not(:has(.adm-app)) .panel-c2.bg-c2-card:hover {
+    border-color: rgb(var(--c-c2-violeta) / 0.45);
+  }
+}
+
+/* Paneles hero: el halo morado y magenta respira despacio. */
+html:not(:has(.adm-app)) .fondo-hero {
+  background:
+    radial-gradient(60% 80% at 85% 10%, rgb(236 72 153 / 0.22), transparent 60%),
+    radial-gradient(70% 90% at 10% 100%, rgb(168 85 247 / 0.35), transparent 60%),
+    linear-gradient(160deg, #2e0c45 0%, #1c0b33 55%, #140d24 100%);
+  background-size:
+    160% 160%,
+    160% 160%,
+    100% 100%;
+  animation: pulso-respira 9s ease-in-out infinite alternate;
+}
+html.tema-claro:not(:has(.adm-app)) .fondo-hero {
+  background:
+    radial-gradient(60% 80% at 85% 10%, rgb(236 72 153 / 0.12), transparent 60%),
+    radial-gradient(70% 90% at 10% 100%, rgb(168 85 247 / 0.18), transparent 60%),
+    linear-gradient(160deg, #ede2fa 0%, #f5eefc 55%, #ffffff 100%);
+  background-size:
+    160% 160%,
+    160% 160%,
+    100% 100%;
+}
+/* Cifras con brillo: violeta a magenta en las grandes del hero. */
+html:not(.tema-claro):not(:has(.adm-app)) .fondo-hero .cifra-c2 {
+  text-shadow: 0 0 22px rgb(192 132 252 / 0.35);
+}
+
+/* Entrada de paneles: suben con fundido al montar (los que no tienen escalon propio). */
+html:not(:has(.adm-app)) section.panel-c2:not(.mov-escalon) {
+  animation: pulso-entrar 480ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+html:not(:has(.adm-app)) section.panel-c2:nth-of-type(2) {
+  animation-delay: 60ms;
+}
+html:not(:has(.adm-app)) section.panel-c2:nth-of-type(3) {
+  animation-delay: 120ms;
+}
+html:not(:has(.adm-app)) section.panel-c2:nth-of-type(n + 4) {
+  animation-delay: 180ms;
+}
+
+/* Portadas con zoom suave al pasar el cursor sobre la tarjeta. */
+.tarjeta-viva .portada-zoom .portada-img-lista {
+  transition: transform 700ms cubic-bezier(0.2, 0, 0, 1);
+}
+@media (hover: hover) {
+  .tarjeta-viva:hover .portada-zoom .portada-img-lista {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes pulso-respira {
+  from {
+    background-position:
+      0% 0%,
+      100% 100%,
+      0 0;
+  }
+  to {
+    background-position:
+      100% 40%,
+      0% 60%,
+      0 0;
+  }
+}
+@keyframes pulso-entrar {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(:has(.adm-app)) .fondo-hero,
+  html:not(:has(.adm-app)) section.panel-c2 {
+    animation: none;
+  }
+  .tarjeta-viva .portada-zoom .portada-img-lista {
+    transition: none;
+  }
+}

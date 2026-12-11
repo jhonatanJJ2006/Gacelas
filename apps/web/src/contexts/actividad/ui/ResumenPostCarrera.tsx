@@ -32,6 +32,7 @@ import { ritmoPromedio, tituloPorHora } from '../domain/runTracker'
 import { descargarTexto } from './descargar'
 import { GraficoElevacion, GraficoRitmo } from './GraficosCarrera'
 import { CelebracionRacha } from './Racha'
+import { BotonRacha } from './VistaRacha'
 
 export function ResumenPostCarrera() {
   const navigate = useNavigate()
@@ -188,6 +189,9 @@ export function ResumenPostCarrera() {
         </section>
 
         <CelebracionRacha antes={racha.antes} despues={racha.despues} />
+        <div className="flex justify-center mb-4">
+          <BotonRacha conTexto testId="abrir-racha-resumen" />
+        </div>
 
         <section className="rounded-3xl bg-surface-container border border-border-subtle overflow-hidden mb-4">
           <div className="h-48 relative">

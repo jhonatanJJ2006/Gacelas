@@ -22,7 +22,7 @@ import {
   Progreso,
   Rotulo,
 } from '../../../../shared/ui/Visual'
-import { useRacha } from '../../../actividad'
+import { BotonRacha, useRacha } from '../../../actividad'
 import { useActividad } from '../../../actividad/api'
 import { ListaLogros, useEstadoLogros } from '../../../comunidad'
 import { useComunidad } from '../../../comunidad/api'
@@ -623,7 +623,8 @@ function Constancia({
     .slice(0, 2)
   return (
     <Panel titulo="Constancia" className={className} testId="tarjeta-racha">
-      <div className="flex flex-wrap gap-2 mb-4">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <BotonRacha conTexto testId="abrir-racha-perfil" />
         <span
           className={`text-[11.5px] font-semibold px-2.5 py-1 rounded-full ${rachaEnRiesgo(r, Date.now()) ? 'bg-alerta/15 text-alerta' : 'bg-c2-morado/20 text-c2-violeta'}`}
         >

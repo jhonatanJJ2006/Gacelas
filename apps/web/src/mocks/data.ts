@@ -223,6 +223,12 @@ export function fechaEventoEjemplo(
 export const PORTADA_EJEMPLO =
   'https://yampnicdjlmimeoqmowb.supabase.co/storage/v1/object/public/event-covers/gacelas-5k-2026.webp'
 
+/** Portadas generadas (paisajes de Loja) subidas al bucket publico event-covers. */
+export const portadaRonda2 = (nombre: string) =>
+  'https://yampnicdjlmimeoqmowb.supabase.co/storage/v1/object/public/event-covers/ronda2/' +
+  nombre +
+  '.webp'
+
 export const eventosMock: Evento[] = [
   {
     id: '1',
@@ -253,6 +259,7 @@ export const eventosMock: Evento[] = [
     creadoPorUsuario: false,
     cupo: 20,
     tipo: 'carrera',
+    portada: portadaRonda2('cajanuma'),
   },
   {
     id: '3',
@@ -267,6 +274,7 @@ export const eventosMock: Evento[] = [
     creadoPorUsuario: false,
     cupo: 25,
     tipo: 'entrenamiento',
+    portada: portadaRonda2('villonaco-series'),
   },
   {
     id: '4',
@@ -284,6 +292,7 @@ export const eventosMock: Evento[] = [
     pasado: true,
     creadoPorUsuario: false,
     tipo: 'entrenamiento',
+    portada: portadaRonda2('zamora-huayco'),
   },
 ]
 
