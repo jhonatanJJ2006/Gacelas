@@ -1,3 +1,4 @@
+import { EstadoVacio } from '../../../shared/ui/Portada'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { formatearHms, formatearRitmo, Unidades } from '../../../shared/lib/geo'
@@ -72,9 +73,12 @@ export function ListaEnVivo() {
         </Link>
         {sesiones === null && <p className="text-text-secondary">Buscando corredores…</p>}
         {sesiones?.length === 0 && (
-          <div className="tarjeta-c2 p-4 text-text-secondary">
-            Nadie a quien sigues está corriendo en vivo ahora.
-          </div>
+          <EstadoVacio
+            className="tarjeta-c2"
+            icono="sensors"
+            titulo="Nadie a quien sigues está corriendo en vivo ahora."
+            texto="Cuando alguien comparta su carrera en vivo aparecerá aquí con su recorrido."
+          />
         )}
         <ul className="space-y-3">
           {sesiones?.map((s) => (

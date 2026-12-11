@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import '../index.css'
+import './pulso.css'
 import { cerrarTecladoAlTocarFuera } from '../shared/lib/teclado'
 import { esperarFinIntro } from '../shared/lib/intro'
 import App from './App.tsx'

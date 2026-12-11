@@ -1,3 +1,4 @@
+import { Portada } from '../../../shared/ui/Portada'
 import { estiloEscalon } from '../../../shared/lib/movimiento'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -217,8 +218,23 @@ export function Clubes() {
       <li
         key={c.id}
         style={estiloEscalon(indice)}
-        className="mov-escalon panel-c2 bg-c2-card border border-c2-linea p-4 flex flex-col gap-3 min-w-0"
+        className="mov-escalon panel-c2 tarjeta-viva bg-c2-card border border-c2-linea p-4 flex flex-col gap-3 min-w-0 overflow-hidden"
       >
+        <Link
+          to={`/comunidad/clubes/${c.id}`}
+          tabIndex={-1}
+          aria-hidden="true"
+          className="-mx-4 -mt-4 mb-1 block"
+        >
+          <Portada
+            src={urlPublica(c.portada)}
+            icono={c.tipo === 'comunidad' ? 'diversity_3' : 'directions_run'}
+            className="h-36 sm:h-40 portada-zoom"
+            testId="portada-club"
+          >
+            <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/50 to-transparent" />
+          </Portada>
+        </Link>
         <Link
           to={`/comunidad/clubes/${c.id}`}
           data-testid="tarjeta-club"

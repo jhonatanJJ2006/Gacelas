@@ -1,13 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useActividad } from '../../contexts/actividad/api'
-import { useRacha } from '../../contexts/actividad/ui/useRacha'
+import { BotonRacha } from '../../contexts/actividad/ui/VistaRacha'
 import { useEstadoClima } from '../../contexts/clima/api'
 import { useComunidad } from '../../contexts/comunidad/api'
 import { useIdentidad } from '../../contexts/identidad/api'
 import { MESES_CORTOS, resumenMes, totalesSemana } from '../../shared/kernel/estadisticas'
 import { nivelCorredor } from '../../shared/kernel/nivel'
-import { rachaEnRiesgo } from '../../shared/kernel/rachas'
 import { formatearRitmo, Unidades } from '../../shared/lib/geo'
 import { AvisoNavegacion } from '../../shared/ui/AvisoNavegacion'
 import { EsqueletoEscena3D } from '../../shared/ui/Esqueletos'
@@ -117,7 +116,6 @@ function Hero({ className = '' }: { className?: string }) {
   const m = useIdentidad((s) => s.ajustes.unidadesMetricas)
   const metaCarreras = useIdentidad((s) => s.ajustes.metaSemanal) ?? 3
   const meta = useMetaSemanal()
-  const racha = useRacha()
   const clima = useEstadoClima().clima
   const ventana = textoVentana(clima)
   const ahora = Date.now()
@@ -130,7 +128,6 @@ function Hero({ className = '' }: { className?: string }) {
   const nombreMesPrevio = MESES_CORTOS[(new Date(ahora).getMonth() + 11) % 12]!.toLowerCase()
   const s = meta.semana
   const u = Unidades.etiquetaDistancia(m)
-  const riesgo = rachaEnRiesgo(racha, ahora)
   const diasRestantes = 7 - ((new Date(ahora).getDay() + 6) % 7)
   const variacion =
     mesPrevio.km > 0 ? Math.round(((mes.km - mesPrevio.km) / mesPrevio.km) * 100) : null
@@ -148,13 +145,7 @@ function Hero({ className = '' }: { className?: string }) {
 
   const chips = (movil: boolean) => (
     <>
-      <span
-        data-testid={movil ? 'insignia-racha' : undefined}
-        className={`text-[11px] font-semibold px-2 py-1 rounded-full ${riesgo ? 'bg-alerta/15 text-alerta' : 'bg-c2-menta/15 text-c2-menta'}`}
-      >
-        Racha {racha.diaria} {racha.diaria === 1 ? 'día' : 'días'}
-        {riesgo ? ', en riesgo' : ''}
-      </span>
+      <BotonRacha conTexto testId={movil ? 'insignia-racha' : 'abrir-racha-hero'} />
       <span
         data-testid={movil ? 'insignia-nivel' : undefined}
         className="text-[11px] font-semibold px-2 py-1 rounded-full bg-c2-morado/20 text-c2-violeta"

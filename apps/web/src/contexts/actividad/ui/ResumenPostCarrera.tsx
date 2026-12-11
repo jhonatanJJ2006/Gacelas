@@ -1,3 +1,4 @@
+import { EstadoVacio } from '../../../shared/ui/Portada'
 import { CifraTexto, Confeti } from '../../../shared/ui/Animaciones'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -31,6 +32,7 @@ import { ritmoPromedio, tituloPorHora } from '../domain/runTracker'
 import { descargarTexto } from './descargar'
 import { GraficoElevacion, GraficoRitmo } from './GraficosCarrera'
 import { CelebracionRacha } from './Racha'
+import { BotonRacha } from './VistaRacha'
 
 export function ResumenPostCarrera() {
   const navigate = useNavigate()
@@ -97,10 +99,11 @@ export function ResumenPostCarrera() {
         data-testid="resumen-vacio"
       >
         <h1 className="font-title-md text-title-md text-text-primary">Resumen de Carrera</h1>
-        <p className="font-body-lg text-body-lg text-text-secondary">
-          No hay datos de carrera para guardar
-        </p>
-        <p className="font-body-sm text-body-sm text-text-secondary">Loja, Ecuador</p>
+        <EstadoVacio
+          icono="flag"
+          titulo="No hay datos de carrera para guardar"
+          texto="Empieza una carrera y, al terminarla, aquí verás tu recorrido, ritmo y récords."
+        />
         <Link
           to="/inicio"
           className="forma-boton-c2 bg-primary-600 text-on-primary px-6 h-12 inline-flex items-center font-label-lg"
@@ -186,6 +189,9 @@ export function ResumenPostCarrera() {
         </section>
 
         <CelebracionRacha antes={racha.antes} despues={racha.despues} />
+        <div className="flex justify-center mb-4">
+          <BotonRacha conTexto testId="abrir-racha-resumen" />
+        </div>
 
         <section className="rounded-3xl bg-surface-container border border-border-subtle overflow-hidden mb-4">
           <div className="h-48 relative">
