@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { MiniMapa } from '../../../shared/ui/Visual'
 import { MapaAdmin } from './MapaAdmin'
@@ -18,6 +18,7 @@ import {
   useCarga,
   type Tono,
 } from './kit'
+import { Anillos, Cifra, Dona, LineaDia, type AnilloDato } from './tablero'
 import { FechaCaja, enDias, esProximo, fechaEvento, hoyISO, msEvento } from './contenido'
 import { definicionTipo, type FuenteAdmin, type Prioridad } from './fuente'
 
@@ -42,10 +43,16 @@ function saludo(h = new Date().getHours()) {
   return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'
 }
 
+const suma = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+/** Meta semanal: 10 % mas que la semana anterior. */
+const meta = (anterior: number) => Math.max(1, Math.round(anterior * 1.1))
+const orden = (n: number) => ({ '--e': n }) as CSSProperties
+
 /**
- * Resumen: vista general ligera. Lo urgente (SOS activo y casos por revisar), Loja ahora en el
- * mapa real, cuatro cifras y tres tarjetas que llevan a cada dominio. El detalle vive en cada
- * seccion.
+ * Resumen en forma de tablero: una tarjeta principal con el pulso de Loja, anillos de la semana
+ * frente a la anterior, la cola por prioridad, cuatro cifras, dos graficos por dia, la comunidad,
+ * el mapa real y la cola de casos. Las tarjetas entran escalonadas y las cifras cuentan; con
+ * "reducir movimiento" todo aparece quieto.
  */
 export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?: string }) {
   const { href, ir } = useEnlaces()
@@ -63,7 +70,8 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
     () => (cola.datos ?? []).filter((r) => r.status === 'pendiente'),
     [cola.datos]
   )
-  const altas = pendientes.filter((r) => r.prioridad === 'alta').length
+  const porPrioridad = (p: Prioridad) => pendientes.filter((r) => r.prioridad === p).length
+  const altas = porPrioridad('alta')
   const d = m.datos
   const ultimo = ecu.datos?.[0]
   const total = cola.datos ? pendientes.length : (d?.reportes_pendientes ?? 0)
@@ -72,32 +80,62 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
     day: 'numeric',
     month: 'long',
   })
-  const kmDia = (serie.datos?.serie ?? []).map((s) => ({
-    etiqueta: s.dia.slice(5).split('-').reverse().join('/'),
-    valor: Math.round(s.km),
-  }))
-  const proximo = (eventos.datos ?? [])
+  const dias = serie.datos?.serie ?? []
+  const etiquetaDia = (dia: string) => dia.slice(5).split('-').reverse().join('/')
+  const kmDia = dias.map((s) => ({ etiqueta: etiquetaDia(s.dia), valor: Math.round(s.km) }))
+  const carrerasDia = dias.map((s) => ({ etiqueta: etiquetaDia(s.dia), valor: s.carreras }))
+  // Semana actual frente a una meta: la semana anterior mas un 10 % (los 14 dias de la serie).
+  const esta = dias.slice(-7)
+  const antes = dias.slice(-14, -7)
+  const anillos: AnilloDato[] = [
+    {
+      etiqueta: 'Km',
+      valor: Math.round(suma(esta.map((s) => s.km))),
+      referencia: meta(suma(antes.map((s) => s.km))),
+      unidad: 'km',
+      icono: 'route',
+      tono: 'pri',
+    },
+    {
+      etiqueta: 'Carreras',
+      valor: suma(esta.map((s) => s.carreras)),
+      referencia: meta(suma(antes.map((s) => s.carreras))),
+      icono: 'directions_run',
+      tono: 'bad',
+    },
+    {
+      etiqueta: 'Nuevos',
+      valor: suma(esta.map((s) => s.nuevos)),
+      referencia: meta(suma(antes.map((s) => s.nuevos))),
+      icono: 'person_add',
+      tono: 'info',
+    },
+  ]
+  const activosHoy = dias.length ? dias[dias.length - 1].activos : null
+  const proximos = (eventos.datos ?? [])
     .filter((e) => e.published && e.starts_at && esProximo(e))
-    .sort((a, b) => msEvento(a) - msEvento(b))[0]
+    .sort((a, b) => msEvento(a) - msEvento(b))
+    .slice(0, 2)
   const topId = serie.datos?.rutas_top?.[0]?.id
   const ruta = (rutas.datos ?? []).find((r) => r.id === topId) ?? rutas.datos?.[0]
+  const segmentos = [
+    { etiqueta: 'Alta', valor: altas, tono: 'bad' as Tono },
+    { etiqueta: 'Media', valor: porPrioridad('media'), tono: 'pri' as Tono },
+    { etiqueta: 'Baja', valor: porPrioridad('baja'), tono: 'info' as Tono },
+  ]
+  const sinPrioridad = pendientes.length - suma(segmentos.map((s) => s.valor))
+  if (sinPrioridad > 0)
+    segmentos.push({ etiqueta: 'Sin prioridad', valor: sinPrioridad, tono: 'neu' })
 
   return (
-    <div className="adm-dom">
-      <header className="adm-cab">
-        <div>
-          <p className="adm-kicker">{hoy} · Loja</p>
-          <h1 className="adm-h1">
-            {saludo()}, {nombre}
-          </h1>
-        </div>
-      </header>
+    <div className="adm-dom adm-tablero">
       <ErrorCarga mensaje={m.error} />
 
       {activas[0] && (
         <Link
           to={href('en-vivo', { sos: activas[0].id })}
-          className="adm-alerta"
+          className="adm-alerta adm-tb-entra"
+          style={orden(0)}
           data-testid="alerta-sos"
         >
           <Icono nombre="sos" tam={22} />
@@ -111,69 +149,310 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
         </Link>
       )}
 
-      <div className="adm-g2 adm-g-espejo">
+      <div className="adm-tb">
         <section
-          className="adm-card adm-hero adm-cut adm-hero-casos"
-          aria-label="Casos por revisar"
+          className="adm-card adm-tb-card adm-tb-hero adm-tb-entra"
+          style={orden(1)}
+          aria-label="Pulso de Loja"
         >
-          {altas > 0 && (
-            <Link
-              to={href('moderacion', { prioridad: 'alta' })}
-              className="adm-chip c-pri adm-clic"
-              style={{ alignSelf: 'flex-start' }}
-            >
-              {altas} de prioridad alta
-            </Link>
-          )}
-          <h2 className="adm-disp" style={{ fontSize: 'clamp(32px, 3.4vw, 44px)' }}>
-            {total > 0 ? (
-              <>
-                Tienes {entero(total)} {total === 1 ? 'caso' : 'casos'}
-                <br />
-                <span style={{ color: 'hsl(var(--primario-texto))' }}>por revisar hoy</span>
-              </>
-            ) : (
-              <>
-                La cola
-                <br />
-                <span style={{ color: 'hsl(var(--primario-texto))' }}>está al día</span>
-              </>
-            )}
-          </h2>
-          <p className="adm-t2" style={{ fontSize: 14, maxWidth: 520, lineHeight: 1.55 }}>
-            {siguiente
-              ? 'El más antiguo: ' +
-                siguiente.resumen +
-                ' (' +
-                idCorto(siguiente) +
-                ', ' +
-                haceCuanto(siguiente.created_at) +
-                ').'
-              : 'Cuando alguien reporte contenido aparecerá aquí.'}
-          </p>
-          <div className="adm-fila adm-envuelve" style={{ marginTop: 'auto', gap: 10 }}>
-            <button
-              type="button"
-              className="adm-btn adm-b-pri"
-              style={{ height: 44 }}
-              disabled={!siguiente}
-              onClick={() => siguiente && ir('moderacion', { caso: siguiente.id })}
-              data-testid="atender-siguiente"
-            >
-              {siguiente ? 'Atender siguiente caso' : 'Sin casos pendientes'}
-              {siguiente && <Icono nombre="arrow_forward" tam={18} />}
-            </button>
-            <Link to={href('moderacion')} className="adm-btn adm-b-sec" style={{ height: 44 }}>
-              Ver la cola
-            </Link>
+          <div className="adm-tb-hero-txt">
+            <p className="adm-kicker">
+              {saludo()}, {nombre} · {hoy}
+            </p>
+            <h1 className="adm-tb-titulo">
+              Pulso de Loja
+              <span className="adm-tb-insignia" aria-hidden>
+                <Icono nombre="ecg_heart" tam={20} />
+              </span>
+            </h1>
+            <p className="adm-t2 adm-tb-sub">
+              La comunidad sigue en movimiento. Esto es lo que pasa ahora en la ciudad.
+            </p>
+            <div className="adm-tb-mini3">
+              <Link to={href('en-vivo', { capa: 'corredores' })} className="adm-tb-mini">
+                <span className="adm-tb-ico">
+                  <Icono nombre="directions_run" tam={16} />
+                </span>
+                <span className="adm-lbl">Corriendo</span>
+                <b className="adm-num">
+                  {vivo.datos ? <Cifra valor={vivo.datos.corredores.length} /> : '-'}
+                </b>
+                <small className="adm-tb-ok">Ahora</small>
+              </Link>
+              <Link to={href('estadisticas', { rango: 7 })} className="adm-tb-mini">
+                <span className="adm-tb-ico">
+                  <Icono nombre="route" tam={16} />
+                </span>
+                <span className="adm-lbl">Km 7 días</span>
+                <b className="adm-num">
+                  {d ? <Cifra valor={d.km_7d} formato={(n) => decimal1(n)} /> : '-'}
+                </b>
+                <small className="adm-tb-ok">En la ciudad</small>
+              </Link>
+              <Link to={href('estadisticas')} className="adm-tb-mini">
+                <span className="adm-tb-ico">
+                  <Icono nombre="bolt" tam={16} />
+                </span>
+                <span className="adm-lbl">Activos hoy</span>
+                <b className="adm-num">{activosHoy != null ? <Cifra valor={activosHoy} /> : '-'}</b>
+                <small className="adm-tb-ok">Corredores</small>
+              </Link>
+            </div>
+          </div>
+          <div className="adm-tb-hero-vis" aria-hidden>
+            <span className="adm-tb-hero-img" />
+            <svg className="adm-tb-hero-ruta" viewBox="0 0 220 220">
+              <path
+                d="M30 170 C 60 120, 50 90, 95 80 S 150 40, 175 60 S 200 120, 160 150 S 90 190, 70 150"
+                pathLength={1}
+              />
+            </svg>
+            <span className="adm-tb-latido" />
           </div>
         </section>
 
-        <section className="adm-card adm-pad adm-ahora" aria-label="Loja ahora">
-          <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
+        <section
+          className="adm-card adm-tb-card adm-tb-entra adm-tb-col3"
+          style={orden(2)}
+          aria-label="Actividad semanal"
+        >
+          <div className="adm-tb-cab">
+            <h2 className="adm-h2">Actividad</h2>
+            <span className="adm-tb-pild">
+              <Icono nombre="calendar_today" tam={14} /> 7 días
+            </span>
+          </div>
+          <div className="adm-tb-centro-caja">
+            <Anillos
+              datos={anillos}
+              testId="anillos-semana"
+              centro={<Icono nombre="directions_run" tam={22} />}
+            />
+          </div>
+          <div className="adm-tb-leyenda3">
+            {anillos.map((a, i) => (
+              <span key={a.etiqueta} className={'adm-tb-ley adm-tb-a' + i}>
+                <span className="adm-tb-ley-ico">
+                  <Icono nombre={a.icono} tam={14} />
+                </span>
+                <span className="adm-lbl">{a.etiqueta}</span>
+                <b className="adm-num">
+                  {serie.datos ? <Cifra valor={a.valor} /> : '-'}
+                  <small> / {entero(a.referencia)}</small>
+                </b>
+              </span>
+            ))}
+          </div>
+          <p className="adm-t3 adm-tb-nota">Meta: 10 % más que la semana anterior</p>
+        </section>
+
+        <section
+          className="adm-card adm-tb-card adm-tb-entra adm-tb-col3"
+          style={orden(3)}
+          aria-label="Cola por prioridad"
+        >
+          <div className="adm-tb-cab">
+            <h2 className="adm-h2">Prioridades</h2>
+            <Link to={href('moderacion')} className="adm-tb-pild">
+              Ver cola <Flecha tam={12} />
+            </Link>
+          </div>
+          <div className="adm-tb-centro-caja">
+            <Dona
+              segmentos={segmentos}
+              total={<Cifra valor={total} />}
+              unidad={total === 1 ? 'caso' : 'casos'}
+              testId="dona-prioridad"
+            />
+          </div>
+          <div className="adm-tb-leyenda3">
+            {segmentos.slice(0, 3).map((s) => (
+              <span key={s.etiqueta} className={'adm-tb-ley c-' + s.tono}>
+                <span className="adm-lbl">
+                  <i className="adm-tb-bola" /> {s.etiqueta}
+                </span>
+                <b className="adm-num">
+                  {pendientes.length ? Math.round((s.valor / pendientes.length) * 100) : 0}%
+                </b>
+                <small className="adm-t3">
+                  {s.valor} {s.valor === 1 ? 'caso' : 'casos'}
+                </small>
+              </span>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="adm-kpis adm-tb-kpis" data-testid="kpis">
+        <Kpi
+          etiqueta="Usuarios"
+          valor={d ? <Cifra valor={d.usuarios} /> : '-'}
+          nota={d ? '+' + entero(d.usuarios_7d) + ' en 7 días' : ''}
+          a={href('usuarios')}
+        />
+        <Kpi
+          etiqueta="Carreras 7 días"
+          valor={d ? <Cifra valor={d.carreras_7d} /> : '-'}
+          nota={d ? entero(Math.round(d.carreras_7d / 7)) + ' por día' : ''}
+          a={href('estadisticas', { rango: 7 })}
+        />
+        <Kpi
+          etiqueta="Eventos próximos"
+          valor={d ? <Cifra valor={d.eventos_proximos} /> : '-'}
+          nota="Publicados"
+          tono="pri"
+          a={href('eventos')}
+        />
+        <Kpi
+          etiqueta="Clubes"
+          valor={d ? <Cifra valor={d.clubes} /> : '-'}
+          nota={d ? entero(d.rutas) + ' rutas' : ''}
+          a={href('clubes')}
+        />
+      </div>
+
+      <div className="adm-tb">
+        <section
+          className="adm-card adm-tb-card adm-tb-entra adm-tb-col4"
+          style={orden(4)}
+          aria-label="Kilómetros por día"
+        >
+          <Link
+            to={href('estadisticas')}
+            className="adm-tb-cab"
+            style={{ color: 'inherit', textDecoration: 'none' }}
+            data-testid="km-a-estadisticas"
+          >
+            <h2 className="adm-h2">Kilómetros por día</h2>
+            <span className="adm-tb-pild">
+              14 días <Flecha tam={12} />
+            </span>
+          </Link>
+          <p className="adm-tb-grande">
+            <span className="adm-num">
+              {d ? <Cifra valor={d.km_7d} formato={(n) => decimal1(n)} /> : '-'}
+            </span>
+            <span className="adm-t2"> km en 7 días</span>
+          </p>
+          {kmDia.length > 0 ? (
+            <BarrasDia datos={kmDia} alto={120} unidad=" km" llenar testId="km-dia" />
+          ) : (
+            <Vacio
+              titulo={serie.error ? 'No se pudo leer la serie' : 'Sin datos de los últimos días'}
+            />
+          )}
+        </section>
+
+        <section
+          className="adm-card adm-tb-card adm-tb-entra adm-tb-col4"
+          style={orden(5)}
+          aria-label="Carreras por día"
+        >
+          <div className="adm-tb-cab">
+            <h2 className="adm-h2">Carreras por día</h2>
+            <span className="adm-tb-pild">14 días</span>
+          </div>
+          <p className="adm-tb-grande">
+            <span className="adm-num">
+              {serie.datos ? <Cifra valor={suma(esta.map((s) => s.carreras))} /> : '-'}
+            </span>
+            <span className="adm-t2"> esta semana</span>
+          </p>
+          {carrerasDia.length > 1 ? (
+            <LineaDia datos={carrerasDia} alto={130} testId="carreras-dia" />
+          ) : (
+            <Vacio titulo="Sin datos de los últimos días" />
+          )}
+        </section>
+
+        <section
+          className="adm-card adm-tb-card adm-tb-entra adm-tb-col4"
+          style={orden(6)}
+          aria-label="Comunidad"
+        >
+          <div className="adm-tb-cab">
+            <h2 className="adm-h2">En la comunidad</h2>
+            <Link to={href('eventos')} className="adm-tb-pild">
+              Ver todo <Flecha tam={12} />
+            </Link>
+          </div>
+          <div className="adm-tb-lista">
+            {proximos.map((e) => (
+              <Link key={e.id} to={href('eventos', { evento: e.id })} className="adm-tb-fila">
+                <span
+                  className={'adm-tb-miniatura' + (e.cover_url ? '' : ' neon')}
+                  style={e.cover_url ? { backgroundImage: `url(${e.cover_url})` } : undefined}
+                  aria-hidden
+                >
+                  {!e.cover_url && <FechaCaja iso={e.starts_at} chica />}
+                </span>
+                <span style={{ minWidth: 0 }} className="adm-grow">
+                  <b className="adm-ell" style={{ display: 'block' }}>
+                    {e.title}
+                  </b>
+                  <span className="adm-t3" style={{ fontSize: 12 }}>
+                    {fechaEvento(e.starts_at)}
+                  </span>
+                </span>
+                <Chip tono="pri">Evento</Chip>
+              </Link>
+            ))}
+            {ruta && (
+              <Link to={href('rutas', { ruta: ruta.id })} className="adm-tb-fila">
+                <span className="adm-tb-miniatura trazo" aria-hidden>
+                  <MiniMapa
+                    puntos={ruta.path}
+                    ancho={52}
+                    alto={40}
+                    etiqueta={'Trazado de ' + ruta.name}
+                  />
+                </span>
+                <span style={{ minWidth: 0 }} className="adm-grow">
+                  <b className="adm-ell" style={{ display: 'block' }}>
+                    {ruta.name}
+                  </b>
+                  <span className="adm-t3" style={{ fontSize: 12 }}>
+                    Ruta más corrida · {decimal1(ruta.distance_km)} km
+                  </span>
+                </span>
+                <Chip>Ruta</Chip>
+              </Link>
+            )}
+            <Link
+              to={href('estadisticas#ecu911')}
+              className="adm-tb-fila"
+              aria-label="Importación ECU 911"
+              role="link"
+            >
+              <span className="adm-tb-miniatura ico c-ok" aria-hidden>
+                <Icono nombre="database" tam={18} />
+              </span>
+              <span style={{ minWidth: 0 }} className="adm-grow">
+                <b style={{ display: 'block' }}>
+                  {ultimo ? entero(ultimo.agrupaciones) + ' agrupaciones' : 'Sin cargas'}
+                </b>
+                <span className="adm-t3" style={{ fontSize: 12 }}>
+                  {ultimo
+                    ? 'Datos ECU 911 · ' + MESES[ultimo.mes] + ' ' + ultimo.anio
+                    : (ecu.error ?? 'Datos ECU 911 aún sin cargar')}
+                </span>
+              </span>
+              {ultimo && <Chip tono="ok">Al día</Chip>}
+            </Link>
+          </div>
+        </section>
+      </div>
+
+      <div className="adm-tb">
+        <section
+          className="adm-card adm-tb-card adm-tb-entra adm-tb-col5 adm-ahora"
+          style={orden(7)}
+          aria-label="Loja ahora"
+        >
+          <div className="adm-tb-cab">
             <h2 className="adm-h2">Loja ahora</h2>
-            <Link to={href('en-vivo')} className="adm-link">
-              Abrir mapa <Flecha tam={14} />
+            <Link to={href('en-vivo')} className="adm-tb-pild">
+              Abrir mapa <Flecha tam={12} />
             </Link>
           </div>
           <div className="adm-mapa-caja adm-ahora-mapa">
@@ -212,42 +491,72 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
             </Link>
           </div>
         </section>
-      </div>
 
-      <div className="adm-kpis" data-testid="kpis">
-        <Kpi
-          etiqueta="Usuarios"
-          valor={d ? entero(d.usuarios) : '-'}
-          nota={d ? '+' + entero(d.usuarios_7d) + ' en 7 días' : ''}
-          a={href('usuarios')}
-        />
-        <Kpi
-          etiqueta="Carreras 7 días"
-          valor={d ? entero(d.carreras_7d) : '-'}
-          nota={d ? entero(Math.round(d.carreras_7d / 7)) + ' por día' : ''}
-          a={href('estadisticas', { rango: 7 })}
-        />
-        <Kpi
-          etiqueta="Eventos próximos"
-          valor={d ? entero(d.eventos_proximos) : '-'}
-          nota="Publicados"
-          tono="pri"
-          a={href('eventos')}
-        />
-        <Kpi
-          etiqueta="Clubes"
-          valor={d ? entero(d.clubes) : '-'}
-          nota={d ? entero(d.rutas) + ' rutas' : ''}
-          a={href('clubes')}
-        />
-      </div>
+        <section
+          className="adm-card adm-tb-card adm-tb-entra adm-tb-col3 adm-tb-banner"
+          style={orden(8)}
+          aria-label="Casos por revisar"
+        >
+          <span className="adm-tb-banner-brillo" aria-hidden />
+          <p className="adm-tb-banner-k">Moderación</p>
+          {altas > 0 && (
+            <Link
+              to={href('moderacion', { prioridad: 'alta' })}
+              className="adm-chip c-pri adm-clic"
+              style={{ alignSelf: 'flex-start' }}
+            >
+              {altas} de prioridad alta
+            </Link>
+          )}
+          <h2 className="adm-disp adm-tb-banner-t">
+            {total > 0 ? (
+              <>
+                Tienes {entero(total)} {total === 1 ? 'caso' : 'casos'} <span>por revisar hoy</span>
+              </>
+            ) : (
+              <>
+                La cola <span>está al día</span>
+              </>
+            )}
+          </h2>
+          <p className="adm-t2" style={{ fontSize: 13, lineHeight: 1.5 }}>
+            {siguiente
+              ? 'El más antiguo: ' +
+                siguiente.resumen +
+                ' (' +
+                idCorto(siguiente) +
+                ', ' +
+                haceCuanto(siguiente.created_at) +
+                ').'
+              : 'Cuando alguien reporte contenido aparecerá aquí.'}
+          </p>
+          <div className="adm-fila adm-envuelve" style={{ marginTop: 'auto', gap: 8 }}>
+            <button
+              type="button"
+              className="adm-btn adm-b-pri"
+              style={{ height: 42 }}
+              disabled={!siguiente}
+              onClick={() => siguiente && ir('moderacion', { caso: siguiente.id })}
+              data-testid="atender-siguiente"
+            >
+              {siguiente ? 'Atender siguiente caso' : 'Sin casos pendientes'}
+              {siguiente && <Icono nombre="arrow_forward" tam={18} />}
+            </button>
+            <Link to={href('moderacion')} className="adm-btn adm-b-sec" style={{ height: 42 }}>
+              Ver la cola
+            </Link>
+          </div>
+        </section>
 
-      <div className="adm-g2 adm-g-espejo-3">
-        <section className="adm-card adm-pad adm-col" aria-label="Requiere atención">
-          <div className="adm-seccion-t">
+        <section
+          className="adm-card adm-tb-card adm-tb-entra adm-tb-col4"
+          style={orden(9)}
+          aria-label="Requiere atención"
+        >
+          <div className="adm-tb-cab">
             <h2 className="adm-h2">Requiere atención</h2>
-            <Link to={href('moderacion')} className="adm-link">
-              Ver todo <Flecha tam={14} />
+            <Link to={href('moderacion')} className="adm-tb-pild">
+              Ver todo <Flecha tam={12} />
             </Link>
           </div>
           {pendientes.length === 0 ? (
@@ -275,99 +584,6 @@ export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string; sufijo?
               ))}
             </ul>
           )}
-        </section>
-
-        <section className="adm-card adm-pad adm-col" aria-label="Kilómetros por día">
-          <Link
-            to={href('estadisticas')}
-            className="adm-seccion-t"
-            style={{ color: 'inherit', textDecoration: 'none' }}
-            data-testid="km-a-estadisticas"
-          >
-            <h2 className="adm-h2">Kilómetros por día</h2>
-            <span className="adm-t3 adm-fila" style={{ fontSize: 12, gap: 4 }}>
-              14 días <Flecha tam={14} />
-            </span>
-          </Link>
-          <p style={{ margin: '0 0 8px' }}>
-            <span className="adm-num" style={{ fontSize: 28 }}>
-              {d ? decimal1(d.km_7d) : '-'}
-            </span>
-            <span className="adm-t2" style={{ fontSize: 12 }}>
-              {' '}
-              km en 7 días
-            </span>
-          </p>
-          {kmDia.length > 0 ? (
-            <BarrasDia datos={kmDia} alto={120} unidad=" km" llenar testId="km-dia" />
-          ) : (
-            <Vacio
-              titulo={serie.error ? 'No se pudo leer la serie' : 'Sin datos de los últimos días'}
-            />
-          )}
-        </section>
-
-        <section className="adm-card adm-pad adm-col" aria-label="Comunidad">
-          <div className="adm-seccion-t">
-            <h2 className="adm-h2">En la comunidad</h2>
-          </div>
-          {proximo && (
-            <Link to={href('eventos', { evento: proximo.id })} className="adm-mini-fila">
-              <FechaCaja iso={proximo.starts_at} chica />
-              <span style={{ minWidth: 0 }}>
-                <span className="adm-lbl">Próximo evento</span>
-                <b className="adm-ell" style={{ display: 'block' }}>
-                  {proximo.title}
-                </b>
-                <span className="adm-t3" style={{ fontSize: 12 }}>
-                  {fechaEvento(proximo.starts_at)}
-                </span>
-              </span>
-            </Link>
-          )}
-          {ruta && (
-            <Link to={href('rutas', { ruta: ruta.id })} className="adm-mini-fila">
-              <span className="adm-mini-trazo">
-                <MiniMapa
-                  puntos={ruta.path}
-                  ancho={64}
-                  alto={44}
-                  etiqueta={'Trazado de ' + ruta.name}
-                />
-              </span>
-              <span style={{ minWidth: 0 }}>
-                <span className="adm-lbl">Ruta más corrida</span>
-                <b className="adm-ell" style={{ display: 'block' }}>
-                  {ruta.name}
-                </b>
-                <span className="adm-t3" style={{ fontSize: 12 }}>
-                  {decimal1(ruta.distance_km)} km
-                </span>
-              </span>
-            </Link>
-          )}
-          <Link
-            to={href('estadisticas#ecu911')}
-            className="adm-mini-fila"
-            aria-label="Importación ECU 911"
-            role="link"
-          >
-            <span className="adm-mini-foto adm-mini-ico c-ok">
-              <Icono nombre="database" tam={18} />
-            </span>
-            <span style={{ minWidth: 0 }}>
-              <span className="adm-lbl">Datos ECU 911</span>
-              <b style={{ display: 'block' }}>
-                {ultimo ? entero(ultimo.agrupaciones) + ' agrupaciones' : 'Sin cargas'}
-              </b>
-              <span className="adm-t3" style={{ fontSize: 12 }}>
-                {ultimo
-                  ? 'Al día · ' + MESES[ultimo.mes] + ' ' + ultimo.anio
-                  : (ecu.error ?? 'Aún sin datos')}
-              </span>
-            </span>
-            {ultimo && <Chip tono="ok">Al día</Chip>}
-          </Link>
         </section>
       </div>
       {f.demo && (

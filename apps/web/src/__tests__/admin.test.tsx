@@ -81,6 +81,21 @@ describe('panel de administración', () => {
     expect(screen.getByRole('link', { name: 'Importación ECU 911' })).toBeInTheDocument()
   })
 
+  it('el tablero del resumen dibuja anillos, dona por prioridad y la linea de carreras', async () => {
+    renderRuta('/admin?demo')
+    expect(await screen.findByRole('region', { name: 'Pulso de Loja' })).toBeInTheDocument()
+    const anillos = await screen.findByTestId('anillos-semana')
+    await waitFor(() =>
+      expect(within(anillos).getByRole('img').getAttribute('aria-label')).toMatch(
+        /Km: \d+%, Carreras: \d+%, Nuevos: \d+%/
+      )
+    )
+    const dona = screen.getByTestId('dona-prioridad')
+    await waitFor(() => expect(dona).toHaveTextContent(/\d+casos?/))
+    expect(within(dona).getByRole('img').getAttribute('aria-label')).toContain('Alta:')
+    expect(await screen.findByTestId('carreras-dia')).toBeInTheDocument()
+  })
+
   it('el enlace viejo /admin/mapa abre SOS y en vivo y la ficha de un SOS', async () => {
     renderRuta('/admin/mapa?demo')
     const [fila] = await screen.findAllByTestId('fila-sos')
