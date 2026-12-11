@@ -330,6 +330,18 @@ export function Anillo({
 }
 
 /** Barras verticales con etiqueta abajo (dias de la semana, semanas). */
+/** Cada cuantas barras se rotula el eje para que las fechas no se amontonen (hasta 8 rotulos). */
+export function saltoEtiquetas(n: number, maximo = 8): number {
+  return n > maximo ? Math.ceil(n / Math.max(1, maximo - 1)) : 1
+}
+
+/** Rotulo visible: cada [salto] barras, siempre la resaltada y nunca uno pegado a ella. */
+export function etiquetaVisible(i: number, salto: number, n: number, resaltar?: number): boolean {
+  if (salto <= 1 || i === resaltar) return true
+  if (resaltar != null && Math.abs(i - resaltar) < salto) return false
+  return (n - 1 - i) % salto === 0
+}
+
 export function Barras({
   valores,
   etiquetas,
@@ -348,6 +360,7 @@ export function Barras({
   className?: string
 }) {
   const max = Math.max(...valores, 0.0001)
+  const salto = saltoEtiquetas(valores.length)
   return (
     <div
       className={`flex items-end gap-2 ${className}`}
@@ -368,7 +381,7 @@ export function Barras({
             />
           </div>
           <span
-            className={`text-[10px] font-semibold ${i === resaltar ? 'text-text-primary' : 'text-c2-muted'}`}
+            className={`text-[10px] font-semibold whitespace-nowrap ${i === resaltar ? 'text-text-primary' : 'text-c2-muted'} ${etiquetaVisible(i, salto, valores.length, resaltar) ? '' : 'invisible'}`}
           >
             {etiquetas[i]}
           </span>

@@ -1,3 +1,4 @@
+import { EstadoVacio } from '../../../shared/ui/Portada'
 import { estiloEscalon } from '../../../shared/lib/movimiento'
 import { EsqueletoLista } from '../../../shared/ui/Esqueletos'
 import { useEffect, useState } from 'react'
@@ -65,11 +66,16 @@ export function Corredores() {
         {resultados === null ? (
           <EsqueletoLista filas={4} testId="cargando-corredores" />
         ) : resultados.length === 0 ? (
-          <p className="text-center text-text-secondary py-10" data-testid="corredores-vacio">
-            {consulta.trim()
-              ? 'No encontramos corredores con ese nombre.'
-              : 'Aún no hay otros corredores.'}
-          </p>
+          <EstadoVacio
+            testId="corredores-vacio"
+            icono="person_search"
+            titulo={
+              consulta.trim()
+                ? 'No encontramos corredores con ese nombre.'
+                : 'Aún no hay otros corredores.'
+            }
+            texto="Prueba con otro nombre o usuario, o invita a tu grupo de running a Runcity."
+          />
         ) : (
           <ul className="grid gap-3 lg:grid-cols-2">
             {resultados.map((c, indice) => {

@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { notificacionesVisibles, useAvisos } from '../contexts/avisos/api'
+import { BotonRacha } from '../contexts/actividad/ui/VistaRacha'
 import { useEstadoClima } from '../contexts/clima/api'
 import { useIdentidad } from '../contexts/identidad/api'
 import { useEsEscritorio } from '../shared/lib/useEsEscritorio'
@@ -194,6 +195,7 @@ function BarraSuperiorEscritorio() {
           Ctrl K
         </span>
       </button>
+      <BotonRacha conTexto testId="abrir-racha" />
       <ChipClima onAbrir={abrirClima} />
       <BotonNotificaciones />
     </header>

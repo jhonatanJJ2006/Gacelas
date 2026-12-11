@@ -42,6 +42,10 @@ describe('rutas', () => {
     const gps = instalarGpsFalso()
     renderRuta('/rutas')
     await userEvent.click(await screen.findByRole('link', { name: 'Abrir Cerro Villonaco' }))
+    // El clic abre el modal de la ruta; desde ahi se va al detalle completo.
+    const modal = await screen.findByRole('dialog', { name: 'Cerro Villonaco' })
+    expect(modal).toHaveTextContent('Correr esta ruta')
+    await userEvent.click(screen.getByRole('link', { name: /Ver detalle, reseñas y seguridad/ }))
     await screen.findByTestId('correr-ruta', {}, { timeout: 4000 })
     await userEvent.click(screen.getByTestId('correr-ruta'))
     const opcion = await screen.findByRole('button', { name: /Cerro Villonaco/, pressed: true })

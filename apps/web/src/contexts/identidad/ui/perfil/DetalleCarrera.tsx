@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { formatearMs, formatearRitmo, Unidades } from '../../../../shared/lib/geo'
+import { estiloEscalon } from '../../../../shared/lib/movimiento'
+import { CifraTexto } from '../../../../shared/ui/Animaciones'
 import { TrazadoRuta } from '../../../../shared/ui/TrazadoRuta'
 import { BotonTexto, Dialogo } from '../../../../shared/ui/ui'
 import {
@@ -12,12 +14,14 @@ import {
 } from '../../../actividad/api'
 import { useActividad } from '../../../actividad/api'
 import { useIdentidad } from '../../application/estado'
+import { ComparativaCarrera } from './ComparativaCarrera'
 
 /** Detalle de una carrera guardada: igual que DetalleCarreraContenido de Android. */
 export function DetalleCarrera() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const c = useActividad((s) => s.carreras.find((x) => x.id === id))
+  const todas = useActividad((s) => s.carreras)
+  const c = todas.find((x) => x.id === id)
   const m = useIdentidad((s) => s.ajustes.unidadesMetricas)
   const eliminar = useActividad((s) => s.eliminarCarrera)
   const [confirmar, setConfirmar] = useState(false)
@@ -64,23 +68,32 @@ export function DetalleCarrera() {
             <TrazadoRuta puntos={c.puntos} className="w-full h-full p-4" />
           </div>
         )}
-        <section className="grid grid-cols-4 gap-2 p-4 rounded-2xl bg-surface-container border border-border-subtle text-center">
+        <section
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+          data-testid="detalle-carrera-cifras"
+        >
           {[
-            [Unidades.texto(c.distanciaKm, m), Unidades.etiquetaDistancia(m), 'text-primary-400'],
+            [Unidades.texto(c.distanciaKm, m), Unidades.etiquetaDistancia(m), 'text-c2-violeta'],
             [formatearMs(c.segundos), 'Tiempo', 'text-text-primary'],
-            [
-              formatearRitmo(Unidades.ritmo(ritmo, m)),
-              Unidades.etiquetaRitmo(m),
-              'text-text-primary',
-            ],
-            [`${Math.round(c.desnivelM)} m`, 'Desnivel', 'text-text-primary'],
-          ].map(([v, e, color]) => (
-            <div key={e}>
-              <div className={`font-headline-sm text-headline-sm ${color}`}>{v}</div>
-              <div className="font-label-md text-label-md text-text-secondary">{e}</div>
+            [formatearRitmo(Unidades.ritmo(ritmo, m)), Unidades.etiquetaRitmo(m), 'text-c2-menta'],
+            [`${Math.round(c.desnivelM)} m`, 'Desnivel', 'text-c2-cielo'],
+          ].map(([v, e, color], i) => (
+            <div
+              key={e}
+              style={estiloEscalon(i)}
+              className="mov-escalon panel-c2 bg-c2-card border border-c2-linea px-4 py-3.5 min-w-0"
+            >
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-c2-muted">
+                {e}
+              </div>
+              <CifraTexto
+                texto={v}
+                className={`cifra-c2 block mt-1 text-[26px] leading-tight truncate ${color}`}
+              />
             </div>
           ))}
         </section>
+        <ComparativaCarrera carrera={c} todas={todas} />
         <GraficoRitmo parciales={c.parciales} />
         <GraficoElevacion puntos={c.puntos} />
         {c.puntos.length > 0 && (

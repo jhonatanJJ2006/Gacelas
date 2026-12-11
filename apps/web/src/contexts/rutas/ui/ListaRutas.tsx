@@ -4,9 +4,11 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ID_USUARIO, type Ruta } from '../../../mocks/data'
 import { Unidades, decimal } from '../../../shared/lib/geo'
-import { useAnchoMinimo, useEsEscritorio } from '../../../shared/lib/useEsEscritorio'
+import { useEsEscritorio } from '../../../shared/lib/useEsEscritorio'
+import { CifraTexto } from '../../../shared/ui/Animaciones'
+import { Hoja } from '../../../shared/ui/Hoja'
 import { MapaRutas } from '../../../shared/ui/MapaEditable'
-import { MiniMapa, Panel, PerfilElevacion, Rotulo } from '../../../shared/ui/Visual'
+import { MiniMapa, PerfilElevacion, Rotulo } from '../../../shared/ui/Visual'
 import { useSeguridadDeRutas, textoNivelSeguridad, type SeguridadRuta } from '../../../app/datosApp'
 import { ritmoHistorico } from '../../../app/inicio/PanelesInicio'
 import { useRutaSugerida } from '../../../app/inicio/SeccionesInicio'
@@ -105,7 +107,6 @@ export function ListaRutas() {
   const [filtros, setFiltros] = useState(FILTROS_INICIALES)
   const [verMapa, setVerMapa] = useState(false)
   const [orden, setOrden] = useState<Orden>('Recomendadas')
-  const [seleccion, setSeleccion] = useState<string | null>(null)
   /** Ruta que la camara del mapa muestra entera (marcador o boton "Ver en el mapa"). */
   const [enMapa, setEnMapa] = useState<string | null>(null)
   const zonaMapa = useRef<HTMLDivElement>(null)
@@ -115,7 +116,6 @@ export function ListaRutas() {
   const [cerca, setCerca] = useState<Record<string, number> | null>(null)
   const [buscandoCerca, setBuscandoCerca] = useState(false)
   const escritorio = useEsEscritorio()
-  const conPanel = useAnchoMinimo(1280)
   const seguridad = useSeguridadDeRutas()
   const filtradas = aplicarFiltros(
     filtrarRutas(todas, pestana, guardadas, ID_USUARIO, consulta),
@@ -124,7 +124,8 @@ export function ListaRutas() {
   const rutas = cerca
     ? ordenarPorCercania(filtradas, cerca)
     : ordenarRutas(filtradas, orden, seguridad)
-  const elegida = rutas.find((r) => r.id === seleccion) ?? rutas[0]
+  const [abierta, setAbierta] = useState<string | null>(null)
+  const rutaAbierta = todas.find((r) => r.id === abierta) ?? null
   const rutasMapa = useMemo(
     () =>
       rutas
@@ -140,7 +141,6 @@ export function ListaRutas() {
   )
   const abrirRuta = useCallback((id: string) => navigate(`/rutas/${id}`), [navigate])
   const verEnMapa = (id: string) => {
-    setSeleccion(id)
     setEnMapa(id)
     zonaMapa.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
@@ -254,9 +254,7 @@ export function ListaRutas() {
 
       {escritorio && <Destacadas rutas={todas} m={m} />}
 
-      <div
-        className={`lg:grid lg:gap-5 lg:items-start ${conPanel ? 'lg:grid-cols-[210px_minmax(0,1fr)_340px]' : 'lg:grid-cols-[210px_minmax(0,1fr)]'}`}
-      >
+      <div className="lg:grid lg:gap-5 lg:items-start lg:grid-cols-[210px_minmax(0,1fr)]">
         <aside
           aria-label="Filtros de rutas"
           className="lg:panel-c2 lg:bg-c2-card lg:border lg:border-c2-linea lg:p-4 lg:sticky lg:top-[84px] space-y-2 lg:space-y-4 mb-3 lg:mb-0"
@@ -410,7 +408,6 @@ export function ListaRutas() {
                 elegida={enMapa}
                 onElegir={(id) => {
                   setEnMapa(id)
-                  if (id) setSeleccion(id)
                 }}
                 rutas={rutasMapa}
               />
@@ -434,14 +431,12 @@ export function ListaRutas() {
             {!cargando &&
               rutas.map((ruta, indice) => {
                 const guardada = guardadas.includes(ruta.id)
-                const activa = conPanel && elegida?.id === ruta.id
+                const activa = abierta === ruta.id
                 const categoria = CATEGORIAS_RUTA.find(([k]) => k === ruta.categoria)?.[1]
                 return (
                   <article
                     key={ruta.id}
                     style={estiloEscalon(indice)}
-                    onMouseEnter={() => setSeleccion(ruta.id)}
-                    onFocus={() => setSeleccion(ruta.id)}
                     className={`mov-escalon panel-c2 relative overflow-hidden border transition-colors ${
                       activa
                         ? 'fondo-acento !border-c2-morado/60'
@@ -450,6 +445,13 @@ export function ListaRutas() {
                   >
                     <Link
                       to={`/rutas/${ruta.id}`}
+                      data-testid="abrir-ruta"
+                      onClick={(e) => {
+                        // Clic normal: modal con el detalle. Ctrl, Cmd o clic central: pagina completa.
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+                        e.preventDefault()
+                        setAbierta(ruta.id)
+                      }}
                       className="flex gap-3 p-3 pr-11"
                       aria-label={`Abrir ${ruta.nombre}`}
                     >
@@ -539,22 +541,30 @@ export function ListaRutas() {
           </div>
         </div>
 
-        {conPanel && elegida && !cargando && (
-          <PanelRuta
-            ruta={elegida}
-            m={m}
-            seg={seguridad?.get(elegida.id)}
-            guardada={guardadas.includes(elegida.id)}
-            onGuardar={() => void alternar(elegida.id)}
-            onCorrer={() => correr(elegida)}
-          />
-        )}
+        <Hoja
+          abierta={!!rutaAbierta}
+          onCerrar={() => setAbierta(null)}
+          titulo={rutaAbierta?.nombre ?? 'Ruta'}
+          ocultarTitulo
+          testId="modal-ruta"
+        >
+          {rutaAbierta && (
+            <PanelRuta
+              ruta={rutaAbierta}
+              m={m}
+              seg={seguridad?.get(rutaAbierta.id)}
+              guardada={guardadas.includes(rutaAbierta.id)}
+              onGuardar={() => void alternar(rutaAbierta.id)}
+              onCorrer={() => correr(rutaAbierta)}
+            />
+          )}
+        </Hoja>
       </div>
     </div>
   )
 }
 
-/** Panel derecho (desde 1280 px): la ruta elegida con mapa, cifras, elevacion y acciones. */
+/** Contenido del modal de una ruta: mapa, cifras que cuentan, elevacion y acciones. */
 function PanelRuta({
   ruta,
   m,
@@ -574,18 +584,20 @@ function PanelRuta({
   const ritmo = ritmoHistorico(carreras)
   const minutos = Math.round((ruta.distanciaKm * (ritmo ?? 390)) / 60)
   return (
-    <Panel sinPadding className="overflow-hidden sticky top-[84px]" testId="panel-ruta-elegida">
+    <div data-testid="panel-ruta-elegida" className="pt-2">
       <MiniMapa
         puntos={ruta.puntos}
-        ancho={340}
-        alto={210}
-        grosor={3.5}
-        className="w-full h-[210px]"
+        ancho={560}
+        alto={240}
+        grosor={4}
+        className="mov-escalon mapa-c2 w-full h-[220px] sm:h-[240px]"
         etiqueta={`Mapa de ${ruta.nombre}`}
       />
       <div className="p-5">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="titulo-panel !text-[21px]">{ruta.nombre}</h2>
+          <p className="titulo-panel !text-[24px]" aria-hidden="true">
+            {ruta.nombre}
+          </p>
           <ChipSeguridad s={seg} />
         </div>
         <p className="mt-1 text-[12.5px] text-c2-muted line-clamp-3">{ruta.descripcion}</p>
@@ -594,9 +606,13 @@ function PanelRuta({
             [Unidades.texto(ruta.distanciaKm, m, 1), Unidades.etiquetaDistancia(m)],
             [`+${ruta.elevacionM}`, 'm desnivel'],
             [`${minutos}`, ritmo ? 'min a tu ritmo' : 'min a 6:30/km'],
-          ].map(([v, u]) => (
-            <div key={u} className="rounded bg-c2-s2 px-2 py-2 text-center">
-              <span className="block cifra-c2 text-[18px] text-text-primary">{v}</span>
+          ].map(([v, u], i) => (
+            <div
+              key={u}
+              style={estiloEscalon(i + 1)}
+              className="mov-escalon rounded-lg bg-c2-s2 border border-c2-violeta/15 px-2 py-2.5 text-center"
+            >
+              <CifraTexto texto={v} className="block cifra-c2 text-[22px] text-text-primary" />
               <span className="block text-[10px] text-c2-muted">{u}</span>
             </div>
           ))}
@@ -640,7 +656,7 @@ function PanelRuta({
           </span>
         </Link>
       </div>
-    </Panel>
+    </div>
   )
 }
 

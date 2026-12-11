@@ -1,3 +1,4 @@
+import { Portada } from '../../../shared/ui/Portada'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAviso } from '../../../hooks'
@@ -127,11 +128,15 @@ export function DetalleClub() {
           </button>
         )}
       </header>
-      {portada && (
-        <div className="px-margin lg:px-0 mb-4">
-          <img src={portada} alt="" className="w-full max-h-[200px] object-cover rounded-2xl" />
-        </div>
-      )}
+      <div className="px-margin lg:px-0 mb-4">
+        <Portada
+          src={portada}
+          alt={`Portada de ${club.nombre}`}
+          icono={club.tipo === 'comunidad' ? 'diversity_3' : 'directions_run'}
+          className="h-48 lg:h-64 rounded-2xl"
+          testId="portada-detalle-club"
+        />
+      </div>
       <div className="px-margin lg:px-0 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 space-y-6 lg:space-y-0">
         <div className="space-y-6">
           <section className="tarjeta-c2 p-5 space-y-3">
