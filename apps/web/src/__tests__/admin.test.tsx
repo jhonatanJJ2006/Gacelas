@@ -57,10 +57,10 @@ describe('panel de administración', () => {
     expect(kpis).toHaveTextContent('52')
     expect(await screen.findAllByTestId('marca-corredor')).toHaveLength(17)
     expect(screen.getAllByTestId('marca-incidente')).toHaveLength(9)
-    // SOS de las ultimas 24 h: la activa sale en el mapa con su posicion y en la lista.
-    await waitFor(() => expect(screen.getByTestId('sos-chip')).toHaveTextContent('SOS activos: 1'))
-    expect(screen.getAllByTestId('marca-sos')).toHaveLength(1)
-    expect(screen.getByTestId('lista-sos')).toHaveTextContent('Andrea Montaño')
+    // El SOS activo sale en el mapa y en el aviso que lleva a SOS y en vivo.
+    await waitFor(() => expect(screen.getAllByTestId('marca-sos')).toHaveLength(1))
+    expect(await screen.findByTestId('alerta-sos')).toHaveTextContent('Andrea Montaño')
+    expect(screen.getByTestId('alerta-sos').getAttribute('href')).toBe('/admin/en-vivo?sos=s1&demo')
     const atender = await screen.findByTestId('atender-siguiente')
     await waitFor(() => expect(atender).toBeEnabled())
     fireEvent.click(atender)
@@ -72,22 +72,21 @@ describe('panel de administración', () => {
     const banner = await screen.findByRole('region', { name: 'Casos por revisar' })
     await waitFor(() => expect(banner).toHaveTextContent(/Tienes \d+ casos?/))
     expect(banner).toHaveTextContent('por revisar hoy')
-    expect(within(banner).getByTestId('kpis')).toHaveTextContent('Carreras 7 días')
+    expect(screen.getByTestId('kpis')).toHaveTextContent('Carreras 7 días')
     const casos = await screen.findAllByTestId('caso-resumen')
     expect(casos.length).toBeGreaterThan(0)
-    expect(casos.length).toBeLessThanOrEqual(5)
+    expect(casos.length).toBeLessThanOrEqual(3)
     const km = screen.getByRole('region', { name: 'Kilómetros por día' })
     expect(await within(km).findByRole('img')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Importación ECU 911' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Importación ECU 911' })).toBeInTheDocument()
   })
 
-  it('el mapa abre la ficha de un SOS', async () => {
+  it('el enlace viejo /admin/mapa abre SOS y en vivo y la ficha de un SOS', async () => {
     renderRuta('/admin/mapa?demo')
-    const botones = await screen.findAllByRole('button', { name: /Andrea Montaño/ })
-    const sos = botones.find((b) => /Activa/.test(b.textContent ?? ''))
-    if (!sos) throw new Error('sin sos')
-    fireEvent.click(sos)
-    expect(await screen.findByTestId('panel-ficha')).toHaveTextContent('Activa')
+    const [fila] = await screen.findAllByTestId('fila-sos')
+    expect(fila).toHaveTextContent('Activa')
+    fireEvent.click(fila)
+    expect(await screen.findByTestId('detalle-sos')).toHaveTextContent('Activa')
   })
 
   it('los decimales del panel usan coma (es-EC), como el panel movil', () => {
@@ -118,8 +117,10 @@ describe('panel de administración', () => {
     // Las fechas de ejemplo son relativas a hoy: siempre hay eventos proximos.
     renderRuta('/admin/rutas?demo')
     expect((await screen.findAllByText('Parque Recreacional Jipiro')).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('rutas-lista')).toBeInTheDocument()
+    renderRuta('/admin/eventos?demo')
     expect((await screen.findAllByText('Trail Podocarpus')).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: 'Crear evento' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Crear evento' }).length).toBeGreaterThan(0)
   })
 
   it('los datos de ejemplo usan fechas relativas a ahora', async () => {
@@ -228,22 +229,21 @@ describe('panel de administración', () => {
       .map((a) => a.getAttribute('href'))
     expect(hrefs).toContain('/admin/usuarios?demo')
     expect(hrefs).toContain('/admin/estadisticas?rango=7&demo')
-    expect(hrefs).toContain('/admin/rutas?tab=eventos&demo')
-    expect(hrefs).toContain('/admin/rutas?tab=clubes&demo')
-    const ecu = screen.getByRole('region', { name: 'Importación ECU 911' })
-    await waitFor(() =>
-      expect(within(ecu).getByRole('link').getAttribute('href')).toBe(
-        '/admin/estadisticas?demo#ecu911'
-      )
+    expect(hrefs).toContain('/admin/eventos?demo')
+    expect(hrefs).toContain('/admin/clubes?demo')
+    expect(screen.getByRole('link', { name: 'Importación ECU 911' }).getAttribute('href')).toBe(
+      '/admin/estadisticas?demo#ecu911'
     )
   })
 
-  it('el resumen abre el detalle de un SOS y resalta capas del mapa', async () => {
-    renderRuta('/admin?demo')
+  it('SOS y en vivo abre el detalle de un SOS y resalta capas del mapa', async () => {
+    renderRuta('/admin/en-vivo?demo')
     const [fila] = await screen.findAllByTestId('fila-sos')
     fireEvent.click(fila)
     expect(await screen.findByTestId('detalle-sos')).toHaveTextContent('SOS de Andrea Montaño')
-    fireEvent.click(screen.getByRole('button', { name: /Incidentes/ }))
+    fireEvent.click(
+      within(screen.getByTestId('escenario-cifras')).getByRole('button', { name: /Incidentes/ })
+    )
     expect(screen.getByTestId('capa-mapa')).toHaveTextContent('incidentes de corredores')
   })
 
@@ -300,9 +300,94 @@ describe('panel de administración', () => {
   it('?tab= abre la pestana de eventos o clubes con su ficha preseleccionada', async () => {
     renderRuta('/admin/rutas?tab=eventos&demo')
     expect(await screen.findByTestId('ficha-evento')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /Eventos/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('nav-eventos')).toHaveAttribute('aria-current', 'page')
     renderRuta('/admin/rutas?tab=clubes&demo')
     expect(await screen.findByTestId('ficha-club')).toHaveTextContent(/Club Gacelas Loja/i)
+  })
+
+  it('cada dominio tiene su seccion en el riel y en movil van cuatro mas "Más"', async () => {
+    renderRuta('/admin?demo')
+    for (const id of [
+      'resumen',
+      'en-vivo',
+      'moderacion',
+      'usuarios',
+      'rutas',
+      'eventos',
+      'clubes',
+      'estadisticas',
+      'ajustes',
+    ])
+      expect(await screen.findByTestId('nav-' + id)).toBeInTheDocument()
+    const barra = screen.getByTestId('nav-barra')
+    expect(within(barra).getAllByRole('link')).toHaveLength(4)
+    fireEvent.click(within(barra).getByTestId('navm-mas'))
+    const hoja = screen.getByRole('dialog', { name: 'Más secciones' })
+    expect(within(hoja).getAllByRole('link')).toHaveLength(5)
+  })
+
+  it('los enlaces viejos de rachas y comunidad abren sus sub-pestanas de Usuarios', async () => {
+    renderRuta('/admin/rachas?demo')
+    expect(await screen.findByTestId('subnav-rachas')).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByTestId('rachas-riesgo')).toHaveTextContent('Kevin Jaramillo')
+    renderRuta('/admin/comunidad?demo')
+    await waitFor(() =>
+      expect(screen.getAllByTestId('subnav-publicaciones').at(-1)).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+    )
+    expect((await screen.findAllByTestId('publicacion')).length).toBeGreaterThan(0)
+  })
+
+  it('?tab= en otra seccion lleva a su ruta propia y clubes muestra portadas', async () => {
+    renderRuta('/admin/eventos?tab=clubes&demo')
+    const ficha = await screen.findByTestId('ficha-club')
+    await waitFor(() => expect(ficha.querySelector('img')).not.toBeNull())
+  })
+
+  it('el flyer con portada muestra un skeleton y luego la foto; si falla vuelve al fondo de neon', async () => {
+    renderRuta('/admin/eventos?demo')
+    const skeleton = await screen.findByTestId('flyer-skeleton')
+    const flyer = skeleton.closest('[data-testid="tarjeta-evento"]') as HTMLElement
+    expect(flyer).toHaveAttribute('data-portada', 'cargando')
+    const img = flyer.querySelector('img.adm-flyer-img') as HTMLImageElement
+    fireEvent.load(img)
+    await waitFor(() => expect(flyer).toHaveAttribute('data-portada', 'listo'))
+    expect(screen.queryByTestId('flyer-skeleton')).toBeNull()
+    expect(img).toHaveAttribute('data-listo', 'true')
+  })
+
+  it('si la portada del flyer no carga queda el fondo de neon sin imagen', async () => {
+    renderRuta('/admin/eventos?demo')
+    const skeleton = await screen.findByTestId('flyer-skeleton')
+    const flyer = skeleton.closest('[data-testid="tarjeta-evento"]') as HTMLElement
+    fireEvent.error(flyer.querySelector('img.adm-flyer-img') as HTMLImageElement)
+    await waitFor(() => expect(flyer).toHaveAttribute('data-portada', 'error'))
+    expect(flyer).toHaveClass('sin-foto')
+    expect(flyer.querySelector('img')).toBeNull()
+  })
+
+  it('los eventos sin portada muestran el neon desde el primer momento, sin skeleton', async () => {
+    renderRuta('/admin/eventos?demo')
+    const tarjetas = await screen.findAllByTestId('tarjeta-evento')
+    const sin = tarjetas.filter((x) => x.getAttribute('data-portada') === 'sin')
+    expect(sin.length).toBeGreaterThan(0)
+    sin.forEach((x) => {
+      expect(x).toHaveClass('sin-foto')
+      expect(x.querySelector('[data-testid="flyer-skeleton"]')).toBeNull()
+    })
+  })
+
+  it('las imagenes del feed llevan skeleton hasta cargar y el pie ya no repite "Ver detalle"', async () => {
+    renderRuta('/admin/usuarios?vista=publicaciones&demo')
+    await screen.findAllByTestId('publicacion')
+    const sk = await screen.findAllByTestId('skeleton-imagen')
+    expect(sk.length).toBeGreaterThan(0)
+    const img = sk[0].parentElement!.querySelector('img') as HTMLImageElement
+    fireEvent.load(img)
+    await waitFor(() => expect(img).toHaveAttribute('data-listo', 'true'))
+    expect(screen.queryAllByRole('button', { name: 'Ver detalle' })).toHaveLength(0)
   })
 
   it('estadisticas usa ?rango= y baja a #ecu911', async () => {

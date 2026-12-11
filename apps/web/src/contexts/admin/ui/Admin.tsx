@@ -13,10 +13,13 @@ import { Ajustes } from './Ajustes'
 import { Estadisticas } from './Estadisticas'
 import { Moderacion } from './Moderacion'
 import { NavegacionAdmin, type Destino } from './NavegacionAdmin'
-import { Comunidad, MapaVivo, Rachas } from './Pantallas'
+import { UsuariosDominio } from './Comunidad'
+import { EnVivo } from './EnVivo'
+import { Clubes } from './Clubes'
+import { Eventos } from './Eventos'
+import { Rutas } from './Rutas'
+import { ConTab, Redirigir } from './Redirecciones'
 import { Resumen } from './Resumen'
-import { RutasEventos } from './RutasEventos'
-import { Usuarios } from './Usuarios'
 import { Boton, Icono, useCarga } from './kit'
 import { fuenteDemo, fuenteSupabase, type FuenteAdmin } from './fuente'
 import { LoginPulso } from './pulso/LoginPulso'
@@ -76,38 +79,44 @@ export function Admin() {
 function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: string }) {
   const lugar = useLocation()
   const m = useCarga(() => f.metricas(), [f])
+  const sos = useCarga(() => f.sos(), [f])
   const pendientes = m.datos?.reportes_pendientes
+  const sosActivas = (sos.datos ?? []).filter((a) => a.activa).length
+  // Una seccion por dominio. En movil, los cuatro primeros van a la barra y el resto a "Más".
   const destinos: Destino[] = [
-    { ruta: '', etiqueta: 'Pulso', etiquetaCorta: 'Pulso', icono: 'dashboard', grupo: 'operacion' },
+    { ruta: '', etiqueta: 'Resumen', icono: 'dashboard', grupo: 'operacion' },
     {
-      ruta: 'mapa',
-      etiqueta: 'Mapa en vivo',
-      etiquetaCorta: 'Mapa',
+      ruta: 'en-vivo',
+      etiqueta: 'SOS y en vivo',
+      etiquetaCorta: 'En vivo',
       icono: 'my_location',
       grupo: 'operacion',
+      tambien: ['mapa'],
+      insignia: sosActivas || undefined,
+      globo: sosActivas
+        ? `SOS y en vivo · ${sosActivas} ${sosActivas === 1 ? 'SOS activo' : 'SOS activos'}`
+        : undefined,
     },
-    { ruta: 'comunidad', etiqueta: 'Comunidad', icono: 'groups', grupo: 'comunidad' },
-    { ruta: 'rutas', etiqueta: 'Rutas', icono: 'route', grupo: 'comunidad' },
-    { ruta: 'rachas', etiqueta: 'Rachas', icono: 'local_fire_department', grupo: 'comunidad' },
-    { ruta: 'usuarios', etiqueta: 'Usuarios', icono: 'group', grupo: 'comunidad' },
     {
       ruta: 'moderacion',
-      etiqueta: 'Guardia',
+      etiqueta: 'Moderación',
       icono: 'shield',
       grupo: 'operacion',
       insignia: pendientes,
       globo: pendientes
-        ? `Guardia · ${pendientes} ${pendientes === 1 ? 'caso' : 'casos'}`
+        ? `Moderación · ${pendientes} ${pendientes === 1 ? 'caso' : 'casos'}`
         : undefined,
     },
     {
-      ruta: 'clubes',
-      etiqueta: 'Clubes y eventos',
-      etiquetaCorta: 'Clubes',
-      icono: 'event',
-      tambien: ['eventos'],
+      ruta: 'usuarios',
+      etiqueta: 'Usuarios',
+      icono: 'group',
       grupo: 'comunidad',
+      tambien: ['comunidad', 'rachas'],
     },
+    { ruta: 'rutas', etiqueta: 'Rutas', icono: 'route', grupo: 'comunidad' },
+    { ruta: 'eventos', etiqueta: 'Eventos', icono: 'event', grupo: 'comunidad' },
+    { ruta: 'clubes', etiqueta: 'Clubes', icono: 'groups', grupo: 'comunidad' },
     {
       ruta: 'estadisticas',
       etiqueta: 'Estadísticas',
@@ -133,18 +142,40 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
       <main key={lugar.pathname} className="adm-main mov-escalon" style={estiloEscalon(0)}>
         <Routes>
           <Route index element={<Resumen f={f} nombre={nombre.split(' ')[0]} sufijo={sufijo} />} />
-          <Route path="mapa" element={<MapaVivo f={f} sufijo={sufijo} />} />
-          <Route path="comunidad" element={<Comunidad f={f} sufijo={sufijo} />} />
-          <Route path="rachas" element={<Rachas f={f} />} />
-          <Route path="usuarios" element={<Usuarios f={f} />} />
+          <Route path="en-vivo" element={<EnVivo f={f} />} />
+          <Route path="mapa" element={<Redirigir a="en-vivo" />} />
+          <Route path="usuarios" element={<UsuariosDominio f={f} />} />
+          <Route
+            path="comunidad"
+            element={<Redirigir a="usuarios" extra={{ vista: 'publicaciones' }} />}
+          />
+          <Route path="rachas" element={<Redirigir a="usuarios" extra={{ vista: 'rachas' }} />} />
           <Route path="estadisticas" element={<Estadisticas f={f} />} />
           <Route path="moderacion" element={<Moderacion f={f} />} />
-          <Route path="rutas" element={<RutasEventos f={f} pestana="rutas" sufijo={sufijo} />} />
+          <Route
+            path="rutas"
+            element={
+              <ConTab actual="rutas">
+                <Rutas f={f} />
+              </ConTab>
+            }
+          />
           <Route
             path="eventos"
-            element={<RutasEventos f={f} pestana="eventos" sufijo={sufijo} />}
+            element={
+              <ConTab actual="eventos">
+                <Eventos f={f} />
+              </ConTab>
+            }
           />
-          <Route path="clubes" element={<RutasEventos f={f} pestana="clubes" sufijo={sufijo} />} />
+          <Route
+            path="clubes"
+            element={
+              <ConTab actual="clubes">
+                <Clubes f={f} />
+              </ConTab>
+            }
+          />
           <Route path="ajustes" element={<Ajustes f={f} />} />
           <Route path="push" element={<Navigate to={`/admin/ajustes${sufijo}`} replace />} />
           <Route path="versiones" element={<Navigate to={`/admin/ajustes${sufijo}`} replace />} />

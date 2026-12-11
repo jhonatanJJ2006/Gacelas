@@ -58,6 +58,7 @@ export function NavegacionAdmin({
       claveAlmacen="runcity.admin.nav.v2"
       colapsadoInicial={false}
       className="adm-nav"
+      principalesMovil={4}
     />
   )
 }

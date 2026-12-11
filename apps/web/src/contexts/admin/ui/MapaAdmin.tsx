@@ -1,12 +1,19 @@
-import { claveMapas } from '../../../shared/lib/mapas'
-import { MapaCorredores } from '../../../shared/ui/MapaEditable'
-import { MapaGoogle } from '../../../shared/ui/MapaGoogle'
+import { MapaLoja, type MarcaMapa, type TipoMarca } from './MapaLoja'
 import { MapaEscenario, TrazoRuta, type CapaMapa, type PuntoSos } from './MapaEscenario'
 import type { PuntoGeo } from './fuente'
 
 type PuntoNombrado = PuntoGeo & { id?: string; nombre?: string }
 
-/** Mapa de Google de la app. Sin clave, el esquema que ya usan los tests. */
+const TIPO_CAPA: Record<CapaMapa, TipoMarca> = {
+  corredores: 'corredor',
+  incidentes: 'incidente',
+  sos: 'sos',
+}
+
+/**
+ * Mapa real de Loja (el del login del panel) con quien comparte en vivo, los incidentes y los
+ * SOS. Mientras carga o si no hay WebGL ni teselas, el esquema que ya usan las pruebas.
+ */
 export function MapaAdmin({
   corredores,
   incidentes,
@@ -17,10 +24,11 @@ export function MapaAdmin({
   onSos,
   onIncidente,
   onCorredor,
-  className = '',
+  inclinado = false,
+  interactivo = false,
 }: {
   corredores: PuntoNombrado[]
-  incidentes: PuntoGeo[]
+  incidentes: (PuntoGeo & { id?: string })[]
   sos?: PuntoSos[]
   etiqueta: string
   capa?: CapaMapa | null
@@ -28,67 +36,104 @@ export function MapaAdmin({
   onSos?: (id: string) => void
   onIncidente?: (p: PuntoGeo) => void
   onCorredor?: (p: PuntoGeo) => void
+  inclinado?: boolean
+  interactivo?: boolean
   className?: string
 }) {
-  if (!claveMapas())
-    return (
-      <MapaEscenario
-        corredores={corredores}
-        incidentes={incidentes}
-        sos={sos}
-        etiqueta={etiqueta}
-        capa={capa}
-        sosElegida={sosElegida}
-        onSos={onSos}
-        onIncidente={onIncidente}
-        onCorredor={onCorredor}
-      />
-    )
+  const marcas: MarcaMapa[] = [
+    ...corredores.map((c, i) => ({
+      id: `c:${c.id ?? i}`,
+      tipo: 'corredor' as const,
+      lat: c.lat,
+      lng: c.lng,
+      titulo: c.nombre,
+    })),
+    ...incidentes.map((p, i) => ({
+      id: `i:${p.id ?? i}`,
+      tipo: 'incidente' as const,
+      lat: p.lat,
+      lng: p.lng,
+    })),
+    ...sos.map((s) => ({ id: `s:${s.id}`, tipo: 'sos' as const, lat: s.lat, lng: s.lng })),
+  ]
   return (
-    <div className={className} style={{ height: '100%', minHeight: 180 }}>
-      <MapaCorredores
-        className="h-full"
-        corredores={corredores.map((c, i) => ({
-          id: c.id ?? String(i),
-          nombre: c.nombre && c.nombre !== 'Corredor' ? c.nombre : 'Corredor',
-          punto: { lat: c.lat, lng: c.lng },
-          trazo: [],
-        }))}
-        incidentes={incidentes.map((p, i) => ({
-          id: String(('id' in p && p.id) || i),
-          lat: p.lat,
-          lng: p.lng,
-        }))}
-        sos={sos.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, titulo: s.titulo }))}
-      />
-    </div>
+    <MapaLoja
+      marcas={marcas}
+      etiqueta={etiqueta}
+      capa={capa ? TIPO_CAPA[capa] : null}
+      elegida={sosElegida ? `s:${sosElegida}` : null}
+      inclinado={inclinado}
+      interactivo={interactivo}
+      onMarca={(m) => {
+        if (m.tipo === 'sos') onSos?.(m.id.slice(2))
+        else if (m.tipo === 'incidente') onIncidente?.({ lat: m.lat, lng: m.lng })
+        else if (m.tipo === 'corredor') onCorredor?.({ lat: m.lat, lng: m.lng })
+      }}
+      alternativa={
+        <MapaEscenario
+          corredores={corredores}
+          incidentes={incidentes}
+          sos={sos}
+          etiqueta={etiqueta}
+          capa={capa}
+          sosElegida={sosElegida}
+          onSos={onSos}
+          onIncidente={onIncidente}
+          onCorredor={onCorredor}
+        />
+      }
+    />
   )
 }
 
-/** Un trazo real. Sin clave de Google queda el dibujo de la ruta. */
-export function MapaTrazo({ puntos, etiqueta }: { puntos: PuntoGeo[]; etiqueta: string }) {
+/** Trazado real sobre el mapa, con la salida y la llegada. Sin mapa, el dibujo de la ruta. */
+export function MapaTrazo({
+  puntos,
+  etiqueta,
+  alto = 180,
+}: {
+  puntos: PuntoGeo[]
+  etiqueta: string
+  alto?: number
+}) {
   if (puntos.length < 2) return null
+  const ini = puntos[0]
+  const fin = puntos[puntos.length - 1]
+  const cerrada = Math.abs(ini.lat - fin.lat) + Math.abs(ini.lng - fin.lng) < 0.0004
+  const marcas: MarcaMapa[] = [
+    { id: 'salida', tipo: 'salida', ...ini },
+    ...(cerrada ? [] : [{ id: 'meta', tipo: 'meta' as const, ...fin }]),
+  ]
   return (
-    <div style={{ height: 180 }}>
-      <MapaGoogle
-        puntos={puntos}
-        controles={false}
-        className="h-full"
+    <div className="adm-mapa-caja" style={{ height: alto }}>
+      <MapaLoja
+        trazo={puntos}
+        marcas={marcas}
+        etiqueta={etiqueta}
         alternativa={<TrazoRuta puntos={puntos} etiqueta={etiqueta} />}
       />
     </div>
   )
 }
 
-/** Un punto (SOS o reporte). Sin clave, el esquema centrado en ese punto. */
-export function MapaPunto({ lat, lng, etiqueta }: { lat: number; lng: number; etiqueta: string }) {
+/** Un punto (SOS o reporte) sobre el mapa real. Sin mapa, el esquema centrado en ese punto. */
+export function MapaPunto({
+  lat,
+  lng,
+  etiqueta,
+  alto = 180,
+}: {
+  lat: number
+  lng: number
+  etiqueta: string
+  alto?: number
+}) {
   return (
-    <div style={{ height: 180 }}>
-      <MapaGoogle
-        puntos={[{ lat, lng }]}
-        controles={false}
-        zoom={16}
-        className="h-full"
+    <div className="adm-mapa-caja" style={{ height: alto }}>
+      <MapaLoja
+        marcas={[{ id: 'punto', tipo: 'sos', lat, lng }]}
+        etiqueta={etiqueta}
+        zoomMax={16}
         alternativa={
           <MapaEscenario corredores={[{ lat, lng }]} incidentes={[]} etiqueta={etiqueta} />
         }

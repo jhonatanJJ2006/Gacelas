@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEnlaces, useParamUrl } from './enlaces'
 import {
-  Avatar,
   Boton,
   Cabecera,
   Chip,
@@ -10,7 +9,9 @@ import {
   ErrorCarga,
   Icono,
   Flecha,
+  FotoAvatar,
   PanelLateral,
+  useAncho,
   MiniBarras,
   Vacio,
   decimal1,
@@ -30,7 +31,7 @@ const hace = (n: number) => {
 }
 
 /** Usuarios: cifras, tabla con busqueda y ficha del usuario elegido. */
-export function Usuarios({ f }: { f: FuenteAdmin }) {
+export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) {
   const us = useCarga(() => f.usuarios(), [f])
   // Ultimo acceso (migracion 050). Si falla, la tabla sale igual y la columna muestra "-".
   const acc = useCarga(() => f.accesos(), [f])
@@ -46,7 +47,8 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
   const [q, setQ] = useState(params.get('buscar') ?? '')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [abierto, setAbiertoLocal] = useState<string | null>(usuarioUrl)
-  const [oculto, setOculto] = useState(false)
+  const anchoInicial = useAncho()
+  const [oculto, setOculto] = useState(!anchoInicial && !usuarioUrl)
   const setAbierto = (id: string | null) => {
     setOculto(false)
     setAbiertoLocal(id)
@@ -54,7 +56,10 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
   }
   // Si llega otro ?usuario= (por ejemplo desde Moderacion o Ajustes), se abre su ficha.
   useEffect(() => {
-    if (usuarioUrl) setAbiertoLocal(usuarioUrl)
+    if (usuarioUrl) {
+      setAbiertoLocal(usuarioUrl)
+      setOculto(false)
+    }
   }, [usuarioUrl])
   const [confirmar, setConfirmar] = useState(false)
 
@@ -140,6 +145,7 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
       >
         Usuarios
       </Cabecera>
+      {subnav && <div style={{ margin: '4px 0 20px' }}>{subnav}</div>}
       <ErrorCarga mensaje={us.error} />
 
       <div className="adm-cuatro" style={{ marginBottom: 16 }} data-testid="usuarios-kpis">
@@ -182,7 +188,7 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
           {lista.length === 0 ? (
             <Vacio titulo="Sin usuarios en esta lista" texto="Prueba con otra búsqueda o filtro." />
           ) : (
-            <table className="adm-tabla" data-testid="tabla-usuarios">
+            <table className="adm-tabla adm-tabla-usr" data-testid="tabla-usuarios">
               <thead>
                 <tr>
                   <th>Usuario</th>
@@ -212,8 +218,9 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
                     >
                       <td>
                         <div className="adm-fila">
-                          <Avatar
+                          <FotoAvatar
                             nombre={u.full_name ?? u.username}
+                            url={u.avatar_url}
                             tono={u.suspended_at ? 'bad' : 'pri'}
                           />
                           <div style={{ minWidth: 0 }}>
@@ -224,7 +231,7 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Rol">
                         {u.role ? (
                           <Chip tono="info">
                             {u.role === 'admin' ? 'Administrador' : 'Moderador'}
@@ -233,8 +240,10 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
                           <Chip>Corredor</Chip>
                         )}
                       </td>
-                      <td className="adm-num">{entero(u.km)}</td>
-                      <td>
+                      <td className="adm-num" data-label="Km">
+                        {entero(u.km)}
+                      </td>
+                      <td data-label="Estado">
                         {u.suspended_at ? (
                           <Chip tono="bad">Suspendida</Chip>
                         ) : rep > 0 ? (
@@ -243,13 +252,19 @@ export function Usuarios({ f }: { f: FuenteAdmin }) {
                           <Chip tono="ok">Activa</Chip>
                         )}
                       </td>
-                      <td className="adm-t2" style={{ fontSize: 13 }} data-testid="ultimo-acceso">
+                      <td
+                        className="adm-t2"
+                        style={{ fontSize: 13 }}
+                        data-label="Último acceso"
+                        data-testid="ultimo-acceso"
+                      >
                         {accesoDe.get(u.id)?.ultimo_acceso
                           ? haceCuanto(accesoDe.get(u.id)!.ultimo_acceso!)
                           : '-'}
                       </td>
                       <td
                         className="adm-num"
+                        data-label="Reportes"
                         style={{ color: rep > 0 ? 'hsl(var(--peligro-texto))' : undefined }}
                       >
                         {rep}
@@ -322,10 +337,17 @@ function Ficha({
   const nombre = u.full_name ?? u.username
   const { href } = useEnlaces()
   const ficha = useCarga(() => f.usuarioFicha(u.id), [f, u.id])
+  const ancho = useAncho()
   return (
-    <PanelLateral abierto={abierto} titulo={nombre} onCerrar={onCerrar} testId="ficha-usuario">
+    <PanelLateral
+      abierto={abierto}
+      anclado={ancho}
+      titulo={nombre}
+      onCerrar={onCerrar}
+      testId="ficha-usuario"
+    >
       <div style={{ padding: '22px 18px 6px', textAlign: 'center' }}>
-        <Avatar nombre={nombre} tam={64} tono="pri" />
+        <FotoAvatar nombre={nombre} url={u.avatar_url} tam={72} tono="pri" />
         <h2 className="adm-disp" style={{ fontSize: 26, marginTop: 10 }}>
           {nombre}
         </h2>

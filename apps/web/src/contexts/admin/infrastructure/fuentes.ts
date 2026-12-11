@@ -174,6 +174,8 @@ export interface EventoAdmin {
   distance_km: number
   published: boolean
   club_id?: string | null
+  /** Portada del evento (flyer): URL publica de Storage. Opcional. */
+  cover_url?: string | null
 }
 export interface PuntoGeo {
   lat: number
@@ -400,7 +402,7 @@ export function fuenteSupabase<R, A, E>(
       return ok(
         await sb
           .from('events')
-          .select('id,title,description,starts_at,location,distance_km,published,club_id')
+          .select('id,title,description,starts_at,location,distance_km,published,club_id,cover_url')
           .order('starts_at', { ascending: false })
       ) as EventoAdmin[]
     },

@@ -193,6 +193,7 @@ export function TrazoRuta({ puntos, etiqueta }: { puntos: PuntoGeo[]; etiqueta: 
     .map((p) => ({ x: ox + (p.lng - minLng) * k, y: oy + (maxLat - p.lat) * k }))
   const ini = xy[0]
   const fin = xy[xy.length - 1]
+  const cerrada = Math.hypot(ini.x - fin.x, ini.y - fin.y) < 6
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -217,8 +218,8 @@ export function TrazoRuta({ puntos, etiqueta }: { puntos: PuntoGeo[]; etiqueta: 
         strokeLinejoin="round"
         strokeLinecap="round"
       />
+      {!cerrada && <circle cx={fin.x} cy={fin.y} r="5" fill="hsl(var(--mapa-ruta))" />}
       <circle cx={ini.x} cy={ini.y} r="5" fill="hsl(var(--mapa-vivo))" />
-      <circle cx={fin.x} cy={fin.y} r="5" fill="hsl(var(--mapa-ruta))" />
     </svg>
   )
 }

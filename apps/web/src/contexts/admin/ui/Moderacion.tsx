@@ -19,6 +19,7 @@ import {
   ErrorCarga,
   Flecha,
   PanelLateral,
+  useAncho,
   Vacio,
   Icono,
   entero,
@@ -68,6 +69,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
   const { state } = useLocation() as { state: { caso?: string } | null }
   const [params] = useSearchParams()
   const [casoUrl, setCasoUrl] = useParamUrl('caso')
+  const ancho = useAncho()
   const casoInicial = casoUrl ?? state?.caso ?? null
   const estadoUrl = params.get('estado') as EstadoReporte | null
   const [filtro, setFiltro] = useState<EstadoReporte>(
@@ -83,7 +85,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
   const [elegido, setElegidoLocal] = useState<string | null>(casoInicial)
   const [nota, setNota] = useState('')
   const [porPrioridad, setPorPrioridad] = useState(false)
-  const [oculto, setOculto] = useState(false)
+  const [oculto, setOculto] = useState(!ancho && !casoUrl)
   const [fallo, setFallo] = useState<string | null>(null)
   const [confirmar, setConfirmar] = useState<Pendiente | null>(null)
   const setElegido = (id: string | null) => {
@@ -293,7 +295,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
                       style={{ justifyContent: 'space-between', fontSize: 12 }}
                     >
                       <span className="adm-fila" style={{ gap: 8 }}>
-                        <span className="adm-t3" style={{ fontWeight: 700 }}>
+                        <span className="adm-t3 adm-caso-id" style={{ fontWeight: 700 }}>
                           {idCorto(r)}
                         </span>
                         <Chip>{etiquetaTipo(r.target_type)}</Chip>
@@ -321,6 +323,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
         {actual ? (
           <PanelLateral
             abierto={!oculto}
+            anclado={ancho}
             titulo={actual.resumen}
             onCerrar={() => setOculto(true)}
             testId="detalle-caso"
@@ -342,7 +345,7 @@ export function Moderacion({ f }: { f: FuenteAdmin }) {
             />
           </PanelLateral>
         ) : (
-          <section className="adm-card adm-pad" style={{ gridColumn: 'span 2' }}>
+          <section className="adm-card adm-pad">
             <Vacio
               titulo="Sin caso seleccionado"
               texto="Elige un reporte de la cola para ver su detalle y las acciones."
