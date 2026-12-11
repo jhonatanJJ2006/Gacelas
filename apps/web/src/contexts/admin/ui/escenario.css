@@ -2397,8 +2397,10 @@ html:not(.tema-claro)
     linear-gradient(
       180deg,
       rgb(18 8 24 / 0.2) 0%,
-      rgb(18 8 24 / 0.55) 42%,
-      rgb(10 5 13 / 0.96) 100%
+      rgb(10 4 14 / 0.6) 12%,
+      rgb(7 3 10 / 0.93) 24%,
+      rgb(5 2 8 / 0.99) 36%,
+      rgb(4 1 6 / 1) 100%
     );
 }
 @media (prefers-reduced-motion: reduce) {
