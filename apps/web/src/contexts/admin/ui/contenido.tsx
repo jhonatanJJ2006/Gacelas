@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { consultarSeguridadDeRuta, type Nivel } from '../../seguridad'
-import { Boton, Chip, Dialogo, type Tono } from './kit'
+import { Chip, type Tono } from './kit'
 import type { EventoAdmin, FuenteAdmin } from './fuente'
 
 /* Piezas compartidas por las secciones Rutas, Eventos y Clubes. */
@@ -92,66 +92,6 @@ export function SeguridadRuta({ id, f }: { id: string; f: FuenteAdmin }) {
     >
       Peor día: {nivel}
     </Chip>
-  )
-}
-
-export function EditorEvento({
-  f,
-  editando,
-  setEditando,
-  alGuardar,
-}: {
-  f: FuenteAdmin
-  editando: Partial<EventoAdmin> | null
-  setEditando: (e: Partial<EventoAdmin> | null) => void
-  alGuardar: () => void
-}) {
-  const campo = (k: keyof EventoAdmin, etiqueta: string, tipo = 'text') => (
-    <label className="adm-label">
-      {etiqueta}
-      <input
-        aria-label={etiqueta}
-        type={tipo}
-        value={String(editando?.[k] ?? '')}
-        onChange={(e) =>
-          setEditando({
-            ...editando,
-            [k]: tipo === 'number' ? Number(e.target.value) : e.target.value,
-          })
-        }
-        className="adm-input"
-      />
-    </label>
-  )
-  return (
-    <Dialogo
-      abierto={editando != null}
-      titulo={editando?.id ? 'Editar evento' : 'Nuevo evento'}
-      onCerrar={() => setEditando(null)}
-      acciones={
-        <>
-          <Boton onClick={() => setEditando(null)}>Cancelar</Boton>
-          <Boton
-            tipo="pri"
-            onClick={() => {
-              if (!editando?.title?.trim()) return
-              void f.guardarEvento({ ...editando, title: editando.title.trim() }).then(alGuardar)
-            }}
-          >
-            Guardar
-          </Boton>
-        </>
-      }
-    >
-      <p className="adm-t2" style={{ fontSize: 14 }}>
-        Los eventos publicados aparecen en la app para todos los corredores.
-      </p>
-      {campo('title', 'Título')}
-      {campo('description', 'Descripción')}
-      {campo('location', 'Lugar')}
-      {campo('starts_at', 'Fecha y hora', 'datetime-local')}
-      {campo('distance_km', 'Distancia en km', 'number')}
-    </Dialogo>
   )
 }
 

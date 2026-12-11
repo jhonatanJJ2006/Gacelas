@@ -1,0 +1,438 @@
+/*
+ * Navegacion movil propia del panel y piezas del CRUD (formularios, avisos con deshacer,
+ * paginador, carga). Todo con alcance .adm: la app de usuario no se ve afectada.
+ */
+
+/* Barra de secciones (movil y pantallas angostas): las 9 secciones en una fila desplazable. */
+.adm .adm-secbar {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  padding: 10px 6px 6px;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.9);
+  border: 1px solid rgb(124 58 237 / 0.18);
+  box-shadow:
+    0 12px 32px rgb(46 16 101 / 0.18),
+    0 1px 0 rgb(255 255 255 / 0.6) inset;
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  color: #4c3b63;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-secbar {
+  background: rgb(18 10 26 / 0.86);
+  border-color: rgb(168 85 247 / 0.24);
+  box-shadow:
+    0 16px 40px rgb(0 0 0 / 0.55),
+    0 0 0 1px rgb(255 255 255 / 0.03) inset;
+  color: #b9a8cc;
+}
+@media (min-width: 1024px) {
+  .adm .adm-secbar,
+  .adm .adm-lanzador {
+    display: none;
+  }
+}
+.adm .adm-secbar-pista {
+  position: absolute;
+  top: 4px;
+  left: 28px;
+  right: 28px;
+  height: 3px;
+  border-radius: 3px;
+  background: rgb(124 58 237 / 0.12);
+  overflow: hidden;
+}
+.adm .adm-secbar-pista i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #8b5cf6, #d946ef);
+  transition: left 0.12s linear;
+}
+.adm .adm-secbar-marco {
+  position: relative;
+}
+.adm .adm-secbar-lista {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0 2px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.adm .adm-secbar-lista::-webkit-scrollbar {
+  display: none;
+}
+/* Degradado en el borde con mas secciones: pista visual de que la fila sigue. */
+.adm .adm-secbar-marco[data-der='true'] .adm-secbar-lista {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
+}
+.adm .adm-secbar-marco[data-izq='true'] .adm-secbar-lista {
+  mask-image: linear-gradient(90deg, transparent, #000 56px);
+}
+.adm .adm-secbar-marco[data-izq='true'][data-der='true'] .adm-secbar-lista {
+  mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+}
+.adm .adm-secbar-lista > li {
+  flex: 1 0 auto;
+  scroll-snap-align: center;
+  animation: adm-secbar-entra 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+.adm .adm-secbar-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 66px;
+  height: 56px;
+  padding: 0 8px;
+  border-radius: 17px;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.adm .adm-secbar-item:active {
+  transform: scale(0.96);
+}
+.adm .adm-secbar-item:focus-visible {
+  outline: 2px solid #a855f7;
+  outline-offset: 2px;
+}
+.adm .adm-secbar-item[aria-current='page'] {
+  color: #fff;
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 55%, #d946ef 100%);
+  box-shadow:
+    0 8px 20px rgb(168 85 247 / 0.42),
+    0 0 0 1px rgb(255 255 255 / 0.12) inset;
+}
+.adm .adm-secbar-item[aria-current='page'] .adm-secbar-ico {
+  animation: adm-secbar-salto 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.adm .adm-secbar-ico,
+.adm .adm-lanzador-ico {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.adm .adm-secbar-ins {
+  position: absolute;
+  top: -5px;
+  right: -11px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: #e11d48;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 0 0 2px rgb(18 10 26 / 0.9);
+}
+.adm .adm-secbar-flecha {
+  position: absolute;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin-top: -13px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #c026d3);
+  box-shadow: 0 4px 12px rgb(124 58 237 / 0.45);
+  cursor: pointer;
+}
+.adm .adm-secbar-flecha.der {
+  right: 0;
+  animation: adm-secbar-empuje 1.6s ease-in-out 0.8s 2;
+}
+.adm .adm-secbar-flecha.izq {
+  left: 0;
+}
+@keyframes adm-secbar-entra {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes adm-secbar-salto {
+  40% {
+    transform: translateY(-3px) scale(1.12);
+  }
+}
+@keyframes adm-secbar-empuje {
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+/* Lanzador del Resumen (movil): las 9 secciones a la vista. */
+.adm .adm-lanzador {
+  margin: 0 0 16px;
+}
+.adm .adm-lanzador ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adm .adm-lanzador li {
+  animation: adm-secbar-entra 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.adm .adm-lanzador-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 4px 10px;
+  border-radius: 16px;
+  border: 1px solid hsl(var(--borde));
+  background: hsl(var(--superficie));
+  color: hsl(var(--texto));
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease;
+}
+.adm .adm-lanzador-item:hover,
+.adm .adm-lanzador-item:focus-visible {
+  transform: translateY(-2px);
+  border-color: rgb(168 85 247 / 0.55);
+}
+.adm .adm-lanzador-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  color: #a855f7;
+  background: linear-gradient(135deg, rgb(124 58 237 / 0.18), rgb(217 70 239 / 0.14));
+}
+.adm .adm-lanzador-t {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Formularios del CRUD */
+.adm .adm-form {
+  display: grid;
+  gap: 12px;
+}
+.adm .adm-form-nota {
+  font-size: 13.5px;
+}
+.adm .adm-form-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 520px) {
+  .adm .adm-form-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.adm .adm-campo {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.adm .adm-campo .adm-input {
+  width: 100%;
+}
+.adm .adm-area {
+  height: auto;
+  min-height: 84px;
+  padding: 10px 12px;
+  line-height: 1.45;
+  resize: vertical;
+  font: inherit;
+}
+.adm .adm-campo[data-error='true'] .adm-input {
+  border-color: hsl(var(--peligro));
+  box-shadow: 0 0 0 3px hsl(var(--peligro) / 0.15);
+}
+.adm .adm-input:focus-visible {
+  outline: none;
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgb(168 85 247 / 0.22);
+}
+.adm .adm-campo-error {
+  color: hsl(var(--peligro-texto));
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.adm .adm-campo-ayuda {
+  color: hsl(var(--texto-3));
+  font-size: 12px;
+}
+.adm .adm-form-error {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: hsl(var(--peligro) / 0.1);
+  border: 1px solid hsl(var(--peligro) / 0.35);
+  margin-bottom: 12px;
+}
+.adm .adm-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.adm .adm-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #a855f7;
+}
+.adm .adm-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.adm .adm-portada-campo {
+  display: grid;
+  gap: 8px;
+}
+.adm .adm-portada-caja {
+  aspect-ratio: 16 / 7;
+  border-radius: 14px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 0;
+  border: 1px solid hsl(var(--borde-fuerte));
+  background:
+    radial-gradient(120% 90% at 20% 10%, rgb(168 85 247 / 0.28), transparent 60%),
+    radial-gradient(90% 80% at 90% 90%, rgb(217 70 239 / 0.22), transparent 60%),
+    hsl(var(--superficie-elevada));
+}
+.adm .adm-portada-caja[data-vacia='true'] {
+  border-style: dashed;
+  padding: 12px;
+}
+.adm .adm-portada-caja img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: adm-aviso-entra 0.35s ease backwards;
+}
+.adm .adm-portada-skel {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.adm .adm-menu-peligro {
+  color: hsl(var(--peligro-texto)) !important;
+}
+
+/* Aviso con deshacer */
+.adm .adm-aviso-zona {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: min(520px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+@media (max-width: 1023.98px) {
+  .adm .adm-aviso-zona {
+    bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+}
+.adm .adm-aviso {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 16px;
+  font-size: 14px;
+  color: #f5efff;
+  background: rgb(26 14 38 / 0.96);
+  border: 1px solid rgb(168 85 247 / 0.4);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.4);
+  animation: adm-aviso-entra 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.adm .adm-aviso-error {
+  border-color: rgb(225 29 72 / 0.7);
+}
+@keyframes adm-aviso-entra {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+/* Paginador y carga */
+.adm .adm-paginador {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+.adm .adm-paginador .adm-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.adm .adm-cargando {
+  display: grid;
+  gap: 10px;
+}
+.adm .adm-cargando-fila {
+  display: block;
+  height: 64px;
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm .adm-secbar-lista > li,
+  .adm .adm-lanzador li,
+  .adm .adm-secbar-item[aria-current='page'] .adm-secbar-ico,
+  .adm .adm-secbar-flecha.der,
+  .adm .adm-aviso,
+  .adm .adm-portada-caja img {
+    animation: none;
+  }
+  .adm .adm-secbar-item,
+  .adm .adm-lanzador-item,
+  .adm .adm-secbar-pista i {
+    transition: none;
+  }
+}

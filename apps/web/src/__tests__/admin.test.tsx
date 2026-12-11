@@ -320,7 +320,7 @@ describe('panel de administración', () => {
     expect(await screen.findByTestId('ficha-club')).toHaveTextContent(/Club Gacelas Loja/i)
   })
 
-  it('cada dominio tiene su seccion en el riel y en movil van cuatro mas "Más"', async () => {
+  it('cada dominio tiene su seccion en el riel y en movil las 9 estan a la vista, sin "Más"', async () => {
     renderRuta('/admin?demo')
     for (const id of [
       'resumen',
@@ -334,11 +334,17 @@ describe('panel de administración', () => {
       'ajustes',
     ])
       expect(await screen.findByTestId('nav-' + id)).toBeInTheDocument()
-    const barra = screen.getByTestId('nav-barra')
-    expect(within(barra).getAllByRole('link')).toHaveLength(4)
-    fireEvent.click(within(barra).getByTestId('navm-mas'))
-    const hoja = screen.getByRole('dialog', { name: 'Más secciones' })
-    expect(within(hoja).getAllByRole('link')).toHaveLength(5)
+    const barra = screen.getByTestId('nav-secciones')
+    expect(within(barra).getAllByRole('link')).toHaveLength(9)
+    expect(screen.queryByTestId('navm-mas')).toBeNull()
+    expect(screen.queryByTestId('nav-barra')).toBeNull()
+    expect(within(barra).getByTestId('navm-resumen')).toHaveAttribute('aria-current', 'page')
+    expect(within(barra).getByTestId('navm-moderacion')).toHaveAttribute(
+      'aria-label',
+      expect.stringMatching(/Moderación, \d+ pendientes/)
+    )
+    const lanzador = await screen.findByTestId('lanzador-secciones')
+    expect(within(lanzador).getAllByRole('link')).toHaveLength(9)
   })
 
   it('los enlaces viejos de rachas y comunidad abren sus sub-pestanas de Usuarios', async () => {

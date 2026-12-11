@@ -7,6 +7,7 @@ import {
 import { analiticaSupabase, estadisticasDemo, type Estadisticas } from '../../analitica/api'
 import { listarCorredores } from '../../envivo/api'
 import { listarIncidentesRecientes } from '../../seguridad'
+export { errorPortada, mensajeError, PORTADA_MAX_BYTES, PORTADA_TIPOS } from '../api'
 import {
   fuenteDemo as demoBase,
   fuenteSupabase as supabaseBase,
@@ -53,6 +54,7 @@ export type {
   EventoAdmin,
   ImportacionEcu,
   Metricas,
+  PerfilEditable,
   PuntoGeo,
   RutaAdmin,
   UsuarioAdmin,

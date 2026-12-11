@@ -6,6 +6,7 @@ import {
   Boton,
   Cabecera,
   Chip,
+  Confirmar,
   ErrorCarga,
   FotoAvatar,
   Icono,
@@ -21,9 +22,10 @@ import {
   useAncho,
   useCarga,
 } from './kit'
+import { EditorEvento } from './editores'
+import { CargandoLista, Paginador, useDeshacer, usePagina } from './crud'
 import {
   Dato,
-  EditorEvento,
   FechaCaja,
   enDias,
   esProximo,
@@ -74,13 +76,22 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
   const [editando, setEditando] = useState<Partial<EventoAdmin> | null>(null)
   const [persona, setPersona] = useState<Seleccion>(null)
   const [clubSel, setClubSel] = useState<string | null>(null)
+  const [buscarUrl, setBuscarUrl] = useParamUrl('buscar')
+  const q = buscarUrl ?? ''
+  const [borrar, setBorrar] = useState<EventoAdmin | null>(null)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
+  const borrado = useDeshacer(eventos.recargar)
   const inscritos = useMemo(
     () => new Map((inscritosRango.datos?.eventos_top ?? []).map((e) => [e.id, e.inscritos])),
     [inscritosRango.datos]
   )
-  const todos = ordenarEventos(eventos.datos ?? [])
+  const todos = ordenarEventos((eventos.datos ?? []).filter((e) => e.id !== borrado.oculto))
   const porEstado = todos.filter((e) => cumple(e, filtro))
-  const lista = clubSel ? porEstado.filter((e) => (e.club_id ?? 'sin') === clubSel) : porEstado
+  const norm = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const lista = (
+    clubSel ? porEstado.filter((e) => (e.club_id ?? 'sin') === clubSel) : porEstado
+  ).filter((e) => !q.trim() || norm(e.title + ' ' + e.location).includes(norm(q.trim())))
+  const pag = usePagina(lista, 12, [filtro, clubSel, q])
   const cuenta = (k: Filtro) => todos.filter((e) => cumple(e, k)).length
   const proximos = todos.filter((e) => cumple(e, 'proximos'))
   const inscritosProx = proximos.reduce((a, e) => a + (inscritos.get(e.id) ?? 0), 0)
@@ -105,9 +116,21 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
       <Cabecera
         kicker="Comunidad · Loja"
         extra={
-          <Boton tipo="pri" onClick={() => setEditando({ title: '' })}>
-            Crear evento
-          </Boton>
+          <>
+            <input
+              aria-label="Buscar eventos"
+              value={q}
+              onChange={(e) => setBuscarUrl(e.target.value || null)}
+              placeholder="Buscar evento o lugar"
+              className="adm-input adm-buscar"
+            />
+            <Boton
+              tipo="pri"
+              onClick={() => setEditando({ title: '', published: false, distance_km: 0 })}
+            >
+              Crear evento
+            </Boton>
+          </>
         }
       >
         Eventos
@@ -147,6 +170,11 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
       </div>
 
       <ErrorCarga mensaje={eventos.error} />
+      {errorAccion && (
+        <p role="alert" className="adm-campo-error adm-form-error">
+          {errorAccion}
+        </p>
+      )}
 
       {historias.length > 0 && (
         <div
@@ -182,7 +210,9 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
           ))}
         </div>
       )}
-      {eventos.datos?.length === 0 ? (
+      {!eventos.datos && !eventos.error ? (
+        <CargandoLista etiqueta="Cargando eventos" />
+      ) : eventos.datos?.length === 0 ? (
         <Vacio titulo="Aún no hay eventos" texto="Crea el primero con el botón Crear evento." />
       ) : (
         <div className="adm-maestro">
@@ -191,10 +221,13 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
             extra={<span className="adm-t3">{entero(lista.length)} eventos</span>}
           >
             {lista.length === 0 ? (
-              <Vacio titulo="Ningún evento en este filtro" texto="Elige otra cifra arriba." />
+              <Vacio
+                titulo={q ? 'Ningún evento coincide' : 'Ningún evento en este filtro'}
+                texto={q ? 'Prueba con otro nombre o lugar.' : 'Elige otra cifra arriba.'}
+              />
             ) : (
               <ul className="adm-eventos" data-testid="eventos-lista">
-                {lista.map((e) => (
+                {pag.visibles.map((e) => (
                   <li key={e.id}>
                     <FlyerEvento
                       e={e}
@@ -210,6 +243,7 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
                 ))}
               </ul>
             )}
+            <Paginador {...pag} nombre="eventos" />
           </Seccion>
           {actual && (
             <PanelLateral
@@ -225,11 +259,15 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
                 club={nombreClub(actual.club_id)}
                 inscritos={inscritos.get(actual.id)}
                 onEditar={() => setEditando(actual)}
-                onPublicar={() =>
+                onBorrar={() => setBorrar(actual)}
+                onPublicar={() => {
+                  setErrorAccion(null)
                   void f
                     .guardarEvento({ ...actual, published: !actual.published })
-                    .then(eventos.recargar)
-                }
+                    .then(eventos.recargar, (x: Error) =>
+                      setErrorAccion('No se pudo cambiar la publicación: ' + x.message)
+                    )
+                }}
                 onPersona={(id) => setPersona({ tipo: 'usuario', id })}
               />
             </PanelLateral>
@@ -237,6 +275,26 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
         </div>
       )}
       <FichaPanel f={f} seleccion={persona} onCerrar={() => setPersona(null)} />
+      <Confirmar
+        abierto={borrar != null}
+        titulo="¿Eliminar el evento?"
+        texto={
+          'Se elimina ' +
+          (borrar?.title ?? '') +
+          ' con sus inscripciones. Tendrás unos segundos para deshacerlo; si solo quieres ocultarlo, despublícalo.'
+        }
+        confirmar="Eliminar"
+        onCerrar={() => setBorrar(null)}
+        onConfirmar={() => {
+          if (borrar) {
+            const e = borrar
+            if (elegido === e.id) setElegido(null)
+            borrado.programar(e.id, 'Evento eliminado: ' + e.title, () => f.borrarEvento(e.id))
+          }
+          setBorrar(null)
+        }}
+      />
+      {borrado.aviso}
       <EditorEvento
         f={f}
         editando={editando}
@@ -372,6 +430,7 @@ function FichaEventoCuerpo({
   club,
   inscritos,
   onEditar,
+  onBorrar,
   onPublicar,
   onPersona,
 }: {
@@ -380,6 +439,7 @@ function FichaEventoCuerpo({
   club?: string
   inscritos?: number
   onEditar: () => void
+  onBorrar: () => void
   onPublicar: () => void
   onPersona: (id: string) => void
 }) {
@@ -502,6 +562,15 @@ function FichaEventoCuerpo({
         </Boton>
         <Boton chico tipo={e.published ? 'sec' : 'pri'} onClick={onPublicar}>
           {e.published ? 'Despublicar' : 'Publicar'}
+        </Boton>
+        <Boton
+          chico
+          tipo="bad"
+          aria={'Eliminar ' + e.title}
+          onClick={onBorrar}
+          testId="eliminar-evento"
+        >
+          Eliminar
         </Boton>
       </div>
     </div>

@@ -25,6 +25,7 @@ import { fuenteDemo, fuenteSupabase, type FuenteAdmin } from './fuente'
 import { LoginPulso } from './pulso/LoginPulso'
 import './escenario.css'
 import './tablero.css'
+import './secciones.css'
 
 function Marco({ children }: { children: ReactNode }) {
   return (
@@ -83,7 +84,7 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
   const sos = useCarga(() => f.sos(), [f])
   const pendientes = m.datos?.reportes_pendientes
   const sosActivas = (sos.datos ?? []).filter((a) => a.activa).length
-  // Una seccion por dominio. En movil, los cuatro primeros van a la barra y el resto a "Más".
+  // Una seccion por dominio. En movil van todas en la barra desplazable y en el lanzador del Resumen.
   const destinos: Destino[] = [
     { ruta: '', etiqueta: 'Resumen', icono: 'dashboard', grupo: 'operacion' },
     {
@@ -142,7 +143,12 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
       />
       <main key={lugar.pathname} className="adm-main mov-escalon" style={estiloEscalon(0)}>
         <Routes>
-          <Route index element={<Resumen f={f} nombre={nombre.split(' ')[0]} sufijo={sufijo} />} />
+          <Route
+            index
+            element={
+              <Resumen f={f} nombre={nombre.split(' ')[0]} sufijo={sufijo} secciones={destinos} />
+            }
+          />
           <Route path="en-vivo" element={<EnVivo f={f} />} />
           <Route path="mapa" element={<Redirigir a="en-vivo" />} />
           <Route path="usuarios" element={<UsuariosDominio f={f} />} />
