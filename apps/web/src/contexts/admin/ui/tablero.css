@@ -1,0 +1,955 @@
+/*
+ * Tablero "Pulso" del panel (propuesta, dic 2026). Toma la composicion de un tablero deportivo
+ * oscuro (tarjeta principal con figura, anillos, dona, barras, linea y listas con miniaturas) y
+ * la adapta a la paleta de Runcity: violeta, magenta de Eventos y lila. Va despues de
+ * escenario.css y solo afecta al panel (.adm). Todas las animaciones se apagan con
+ * "reducir movimiento".
+ */
+
+/* 1. Paleta oscura: negro ciruela en lugar del azul noche, tarjetas de vidrio. */
+html:not(.tema-claro) .adm-app:not([data-tema='claro']) {
+  background: #08060c;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
+  --fondo: 270 25% 4%;
+  --fondo-hundido: 270 25% 3%;
+  --superficie: 268 20% 8%;
+  --superficie-elevada: 268 18% 11.5%;
+  --borde: 268 16% 15%;
+  --borde-fuerte: 268 14% 22%;
+  --neutro: 268 10% 40%;
+  --texto-2: 268 12% 72%;
+  --texto-3: 268 9% 52%;
+  --realce-primario: 272 45% 14%;
+  --mapa-fondo: 268 30% 7%;
+  --linea: hsl(270 60% 85% / 0.07);
+  --magenta: 330 100% 62%;
+  background:
+    radial-gradient(900px 500px at 85% -10%, hsl(271 91% 55% / 0.1), transparent 60%),
+    radial-gradient(700px 420px at -5% 110%, hsl(330 100% 60% / 0.06), transparent 60%), #08060c;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .navc {
+  --nc-fondo: #0b0810;
+  --nc-riel: #0b0810;
+  --nc-superficie: #15111c;
+  --nc-elevada: #17121f;
+  --nc-borde: hsl(270 40% 80% / 0.08);
+}
+.tema-claro .adm .adm-main,
+.adm[data-tema='claro'] .adm-main {
+  --magenta: 330 85% 48%;
+}
+
+/* Tarjetas: radio mayor, degradado suave, filo de luz arriba y realce violeta al pasar. */
+.adm-main .adm-card,
+.adm-main .adm-kpi {
+  border-radius: 16px;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s ease;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-card,
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-kpi {
+  background: linear-gradient(180deg, hsl(268 20% 11% / 0.92), hsl(268 22% 7% / 0.96));
+  border-color: hsl(270 50% 85% / 0.08);
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.05),
+    0 18px 40px -24px rgb(0 0 0 / 0.8);
+}
+.adm-main .adm-card:hover,
+.adm-main .adm-kpi:hover {
+  border-color: hsl(var(--primario) / 0.32);
+}
+.adm-main .adm-tb-card:hover,
+.adm-main a.adm-kpi:hover,
+.adm-main button.adm-kpi:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.06),
+    0 22px 44px -22px hsl(var(--primario) / 0.45);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-stat {
+  background: hsl(268 22% 6% / 0.6);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-hero {
+  background: linear-gradient(120deg, #3a1150 0%, #221437 50%, #120d1a 100%);
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-input {
+  background: #120e18;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-sos {
+  background: linear-gradient(180deg, #4a1430 0%, #130d19 60%);
+}
+
+/* 2. Entradas: cada tarjeta aparece con fundido, subida corta y desenfoque que se aclara. */
+@keyframes adm-tb-entra {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+    filter: blur(8px);
+  }
+}
+.adm-main .adm-tb-entra,
+.adm-main .adm-dom:not(.adm-tablero) > *,
+.adm-main .adm-kpis > *,
+.adm-main .adm-g2 > .adm-card,
+.adm-main .adm-g3 > .adm-card {
+  animation: adm-tb-entra 0.7s cubic-bezier(0.2, 0.7, 0, 1) backwards;
+  animation-delay: calc(var(--e, 0) * 80ms + 60ms);
+}
+.adm-main .adm-dom:not(.adm-tablero) > :nth-child(2),
+.adm-main .adm-kpis > :nth-child(1),
+.adm-main .adm-g2 > .adm-card:nth-child(1) {
+  --e: 1;
+}
+.adm-main .adm-dom:not(.adm-tablero) > :nth-child(3),
+.adm-main .adm-kpis > :nth-child(2),
+.adm-main .adm-g2 > .adm-card:nth-child(2) {
+  --e: 2;
+}
+.adm-main .adm-dom:not(.adm-tablero) > :nth-child(4),
+.adm-main .adm-kpis > :nth-child(3),
+.adm-main .adm-g2 > .adm-card:nth-child(3) {
+  --e: 3;
+}
+.adm-main .adm-dom:not(.adm-tablero) > :nth-child(5),
+.adm-main .adm-kpis > :nth-child(4) {
+  --e: 4;
+}
+.adm-main .adm-dom:not(.adm-tablero) > :nth-child(n + 6),
+.adm-main .adm-kpis > :nth-child(n + 5) {
+  --e: 5;
+}
+/* Las cifras del Resumen entran despues de la tarjeta principal. */
+.adm-main .adm-tb-kpis > * {
+  animation-delay: calc(var(--e, 0) * 70ms + 260ms);
+}
+/* Cambio de seccion: el contenido se funde desde un leve desenfoque. */
+@keyframes adm-tb-pagina {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+.adm-app > .adm-main.mov-escalon {
+  animation: adm-tb-pagina 0.45s cubic-bezier(0.2, 0.7, 0, 1) backwards;
+}
+
+/* 3. Graficos que se dibujan: barras que crecen, arcos y linea que se trazan. */
+@keyframes adm-tb-crece {
+  from {
+    transform: scaleY(0);
+  }
+}
+.adm-main .adm-bars i {
+  transform-origin: 50% 100%;
+  animation: adm-tb-crece 0.8s cubic-bezier(0.2, 0.7, 0, 1) backwards;
+  animation-delay: calc(var(--k, 0) * 35ms + 280ms);
+}
+@keyframes adm-tb-traza {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+@keyframes adm-tb-linea {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes adm-tb-aparece {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes adm-tb-punto {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* 4. Rejilla del tablero: 12 columnas en escritorio. */
+.adm-main .adm-tablero {
+  gap: 18px;
+}
+.adm-main .adm-tb {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .adm-main .adm-tb {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .adm-main .adm-tb > * {
+    grid-column: span 3;
+  }
+  .adm-main .adm-tb > .adm-tb-hero,
+  .adm-main .adm-tb > .adm-tb-col5 {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1200px) {
+  .adm-main .adm-tb {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .adm-main .adm-tb > .adm-tb-hero {
+    grid-column: span 6;
+  }
+  .adm-main .adm-tb > .adm-tb-col3 {
+    grid-column: span 3;
+  }
+  .adm-main .adm-tb > .adm-tb-col4 {
+    grid-column: span 4;
+  }
+  .adm-main .adm-tb > .adm-tb-col5 {
+    grid-column: span 5;
+  }
+}
+.adm-main .adm-tb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+}
+.adm-main .adm-tb-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.adm-main .adm-tb-pild {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: hsl(var(--texto-2));
+  background: hsl(var(--superficie-elevada));
+  border: 1px solid var(--linea);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+a.adm-tb-pild:hover {
+  color: hsl(var(--primario-texto));
+  border-color: hsl(var(--primario) / 0.4);
+}
+.adm-main .adm-tb-grande {
+  margin: 0;
+  font-size: 12.5px;
+}
+.adm-main .adm-tb-grande .adm-num {
+  font-size: 30px;
+}
+.adm-main .adm-tb-nota {
+  margin: 0;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* Tarjeta principal: texto a la izquierda, figura de ruta con brillo a la derecha. */
+.adm-main .adm-tb-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  padding: 22px;
+  min-height: 300px;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-tb-hero {
+  background:
+    radial-gradient(420px 320px at 78% 45%, hsl(271 91% 55% / 0.28), transparent 65%),
+    linear-gradient(135deg, #1a1124 0%, #0e0a14 70%);
+}
+.tema-claro .adm .adm-main .adm-tb-hero,
+.adm[data-tema='claro'] .adm-main .adm-tb-hero {
+  background:
+    radial-gradient(420px 320px at 78% 45%, hsl(276 70% 60% / 0.18), transparent 65%),
+    linear-gradient(135deg, #ffffff 0%, #f4effb 100%);
+}
+.adm-main .adm-tb-hero-txt {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.adm-main .adm-tb-titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: Anton, Archivo, sans-serif;
+  font-style: italic;
+  text-transform: uppercase;
+  font-size: clamp(30px, 3vw, 42px);
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+.adm-main .adm-tb-insignia {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: hsl(var(--primario-texto));
+  background: hsl(var(--primario) / 0.16);
+  border: 1px solid hsl(var(--primario) / 0.4);
+  box-shadow: 0 0 18px hsl(var(--primario) / 0.35);
+}
+.adm-main .adm-tb-sub {
+  margin: 0;
+  max-width: 340px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.adm-main .adm-tb-mini3 {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-radius: 14px;
+  border: 1px solid var(--linea);
+  background: hsl(var(--superficie) / 0.7);
+  backdrop-filter: blur(10px);
+  max-width: 400px;
+}
+.adm-main .adm-tb-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  color: inherit;
+  text-decoration: none;
+  border-left: 1px solid var(--linea);
+  transition: background 0.2s;
+}
+.adm-main .adm-tb-mini:first-child {
+  border-left: 0;
+}
+.adm-main .adm-tb-mini:hover {
+  background: hsl(var(--primario) / 0.08);
+}
+.adm-main .adm-tb-mini .adm-num {
+  font-size: 26px;
+  line-height: 1.05;
+}
+.adm-main .adm-tb-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  color: hsl(var(--primario-texto));
+  background: hsl(var(--primario) / 0.16);
+}
+.adm-main .adm-tb-ok {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: hsl(var(--primario-texto));
+}
+.adm-main .adm-tb-hero-vis {
+  position: relative;
+  min-height: 220px;
+}
+.adm-main .adm-tb-hero-img {
+  position: absolute;
+  inset: -22px -22px -22px -40px;
+  background: center / cover url('/images/mapa-login-c4.webp');
+  mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
+  opacity: 0.55;
+  filter: saturate(1.2) hue-rotate(10deg);
+}
+.tema-claro .adm .adm-main .adm-tb-hero-img,
+.adm[data-tema='claro'] .adm-main .adm-tb-hero-img {
+  opacity: 0.35;
+}
+.adm-main .adm-tb-hero-ruta {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.adm-main .adm-tb-hero-ruta path {
+  fill: none;
+  stroke: hsl(var(--primario));
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  filter: drop-shadow(0 0 8px hsl(var(--primario) / 0.9))
+    drop-shadow(0 0 18px hsl(var(--magenta) / 0.5));
+  animation: adm-tb-linea 2.2s cubic-bezier(0.6, 0, 0.2, 1) 0.4s backwards;
+}
+@keyframes adm-tb-latido {
+  0% {
+    box-shadow: 0 0 0 0 hsl(var(--magenta) / 0.6);
+  }
+  70% {
+    box-shadow: 0 0 0 18px hsl(var(--magenta) / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 hsl(var(--magenta) / 0);
+  }
+}
+.adm-main .adm-tb-latido {
+  position: absolute;
+  left: calc(70 / 220 * 100%);
+  top: calc(150 / 220 * 100%);
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: hsl(var(--magenta));
+  border: 2px solid #fff;
+  animation:
+    adm-tb-aparece 0.3s 2.4s backwards,
+    adm-tb-latido 2s 2.6s infinite;
+}
+
+/* Anillos y dona */
+.adm-main .adm-tb-centro-caja {
+  display: grid;
+  place-items: center;
+  padding: 4px 0;
+}
+.adm-main .adm-tb-anillos,
+.adm-main .adm-tb-dona {
+  position: relative;
+}
+.adm-main .adm-tb-anillos svg,
+.adm-main .adm-tb-dona svg {
+  display: block;
+}
+.adm-main .adm-tb-pista {
+  fill: none;
+  stroke: hsl(var(--superficie-elevada));
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-tb-pista {
+  stroke: hsl(270 30% 90% / 0.06);
+}
+.adm-main .adm-tb-arco {
+  fill: none;
+  stroke-linecap: round;
+  stroke: hsl(var(--t, var(--primario)));
+  animation: adm-tb-traza 1.3s cubic-bezier(0.3, 0.7, 0, 1) backwards;
+  animation-delay: calc(var(--n, 0) * 160ms + 320ms);
+}
+.adm-main .adm-tb-dona .adm-tb-arco {
+  stroke-linecap: butt;
+}
+.adm-main .adm-tb-anillos g:nth-child(1) .adm-tb-arco,
+.adm-main .adm-tb-a0 {
+  --t: var(--primario);
+}
+.adm-main .adm-tb-anillos g:nth-child(2) .adm-tb-arco,
+.adm-main .adm-tb-a1 {
+  --t: var(--magenta);
+}
+.adm-main .adm-tb-anillos g:nth-child(3) .adm-tb-arco,
+.adm-main .adm-tb-a2 {
+  --t: 285 90% 78%;
+}
+.adm-main .adm-tb-anillos .adm-tb-arco {
+  filter: drop-shadow(0 0 6px hsl(var(--t) / 0.55));
+}
+.adm-main .adm-tb-dona .c-bad {
+  --t: var(--magenta);
+}
+.adm-main .adm-tb-dona .c-info {
+  --t: 285 90% 78%;
+}
+.adm-main .adm-tb-centro {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  color: hsl(var(--primario-texto));
+}
+.adm-main .adm-tb-dona .adm-tb-centro {
+  color: inherit;
+}
+.adm-main .adm-tb-centro .adm-num {
+  font-size: 34px;
+  line-height: 1;
+}
+.adm-main .adm-tb-centro small {
+  font-size: 11.5px;
+  color: hsl(var(--texto-3));
+}
+.adm-main .adm-tb-leyenda3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.adm-main .adm-tb-ley {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+  min-width: 0;
+}
+.adm-main .adm-tb-ley .adm-num {
+  font-size: 20px;
+  line-height: 1.1;
+}
+.adm-main .adm-tb-ley .adm-num small {
+  font-size: 11px;
+  color: hsl(var(--texto-3));
+  font-style: normal;
+}
+.adm-main .adm-tb-ley-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  color: hsl(var(--t));
+  background: hsl(var(--t) / 0.16);
+}
+.adm-main .adm-tb-bola {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: hsl(var(--t));
+  vertical-align: 1px;
+}
+.adm-main .adm-tb-ley.c-bad {
+  --t: var(--magenta);
+}
+.adm-main .adm-tb-ley.c-info {
+  --t: 285 90% 78%;
+}
+
+/* Linea por dia */
+.adm-main .adm-tb-linea {
+  margin: 0;
+  width: 100%;
+}
+.adm-main .adm-tb-linea svg {
+  display: block;
+  overflow: visible;
+}
+.adm-main .adm-tb-reja {
+  stroke: var(--linea);
+  stroke-dasharray: 3 4;
+}
+.adm-main .adm-tb-area {
+  animation: adm-tb-aparece 0.8s ease 1.1s backwards;
+}
+.adm-main .adm-tb-trazo {
+  fill: none;
+  stroke: hsl(var(--primario));
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 6px hsl(var(--primario) / 0.6));
+  animation: adm-tb-linea 1.4s cubic-bezier(0.5, 0, 0.2, 1) 0.35s backwards;
+}
+.adm-main .adm-tb-guia {
+  stroke: hsl(var(--primario) / 0.5);
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+.adm-main .adm-tb-punto {
+  fill: hsl(var(--superficie));
+  stroke: hsl(var(--primario));
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: adm-tb-punto 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  animation-delay: calc(var(--n, 0) * 70ms + 600ms);
+  transition: r 0.15s;
+}
+.adm-main .adm-tb-punto.on {
+  fill: hsl(var(--primario));
+  filter: drop-shadow(0 0 6px hsl(var(--primario)));
+}
+
+/* Lista con miniaturas (como "proximos entrenamientos") */
+.adm-main .adm-tb-lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.adm-main .adm-tb-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  margin: 0 -8px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.adm-main .adm-tb-fila:hover {
+  background: hsl(var(--primario) / 0.08);
+  transform: translateX(3px);
+}
+.adm-main .adm-tb-miniatura {
+  flex: none;
+  width: 52px;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: center / cover no-repeat hsl(var(--superficie-elevada));
+  border: 1px solid var(--linea);
+}
+.adm-main .adm-tb-miniatura.neon {
+  background:
+    radial-gradient(80% 70% at 70% 20%, rgb(168 85 247 / 0.5), transparent 70%),
+    linear-gradient(160deg, #3a1150, #120818);
+  color: #fff;
+}
+.adm-main .adm-tb-miniatura.neon .adm-fecha {
+  background: transparent;
+  color: #fff;
+}
+.adm-main .adm-tb-miniatura.ico {
+  color: hsl(var(--tt));
+  background: hsl(var(--t) / 0.14);
+}
+
+/* Banner de la cola: violeta a magenta con un brillo que cruza. */
+.adm-main .adm-tb-banner {
+  color: #fff;
+  border-color: hsl(var(--primario) / 0.45) !important;
+  background:
+    radial-gradient(120% 90% at 100% 0%, hsl(330 100% 60% / 0.45), transparent 60%),
+    linear-gradient(150deg, #5b1d8a 0%, #2c1146 60%, #160b22 100%) !important;
+}
+.adm-main .adm-tb-banner .adm-t2 {
+  color: rgb(255 255 255 / 0.78);
+}
+.adm-main .adm-tb-banner-k {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #f5b8ff;
+}
+.adm-main .adm-tb-banner-t {
+  margin: 0;
+  font-size: clamp(24px, 2.2vw, 30px);
+  line-height: 1.02;
+  color: #fff;
+}
+.adm-main .adm-tb-banner-t span {
+  display: block;
+  color: #ffb3e0;
+}
+.adm-main .adm-tb-banner .adm-b-sec {
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.3);
+}
+@keyframes adm-tb-brillo {
+  0%,
+  60% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+.adm-main .adm-tb-banner-brillo {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.12), transparent);
+  animation: adm-tb-brillo 6s ease-in-out 1.5s infinite;
+}
+.adm-main .adm-tb-banner > :not(.adm-tb-banner-brillo) {
+  position: relative;
+}
+
+/* Cifras del tablero: tarjetas compactas con un realce al pasar. */
+.adm-main .adm-tb-kpis .adm-kpi {
+  position: relative;
+  overflow: hidden;
+}
+.adm-main .adm-tb-kpis .adm-kpi::after {
+  content: '';
+  position: absolute;
+  inset: auto -20% -60% auto;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, hsl(var(--primario) / 0.18), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.adm-main .adm-tb-kpis .adm-kpi:hover::after {
+  opacity: 1;
+}
+
+/* 5. Navegacion lateral: entrada escalonada, icono que se desplaza y pildora activa con brillo. */
+@keyframes adm-tb-nav {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+.adm .navc-riel .navc-item {
+  animation: adm-tb-nav 0.5s cubic-bezier(0.2, 0.7, 0, 1) backwards;
+}
+.adm .navc-lista > :nth-child(2) .navc-item {
+  animation-delay: 40ms;
+}
+.adm .navc-lista > :nth-child(3) .navc-item {
+  animation-delay: 80ms;
+}
+.adm .navc-lista > :nth-child(4) .navc-item {
+  animation-delay: 120ms;
+}
+.adm .navc-lista > :nth-child(5) .navc-item {
+  animation-delay: 160ms;
+}
+.adm .navc-lista > :nth-child(6) .navc-item {
+  animation-delay: 200ms;
+}
+.adm .navc-lista > :nth-child(7) .navc-item {
+  animation-delay: 240ms;
+}
+.adm .navc-lista > :nth-child(8) .navc-item {
+  animation-delay: 280ms;
+}
+.adm .navc-lista > :nth-child(9) .navc-item {
+  animation-delay: 320ms;
+}
+.adm .navc-riel .navc-ico {
+  transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.adm .navc-riel .navc-item:hover .navc-ico {
+  transform: translateX(2px) scale(1.08);
+}
+.adm .navc-riel .navc-item[aria-current='page'] {
+  background: linear-gradient(135deg, hsl(283 68% 38%), hsl(271 91% 62%));
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.2),
+    0 10px 28px -10px hsl(271 91% 60% / 0.8);
+}
+.adm .navc-riel .navc-item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 25%;
+  bottom: 25%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: hsl(330 100% 65%);
+  box-shadow: 0 0 10px hsl(330 100% 65%);
+  animation: adm-tb-aparece 0.4s ease backwards;
+}
+.adm .navc-riel[data-expandido='false'] .navc-item[aria-current='page']::before {
+  left: -6px;
+}
+
+/* Movil */
+@media (max-width: 767px) {
+  .adm-main .adm-tb-hero {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .adm-main .adm-tb-hero-vis {
+    position: absolute;
+    inset: 0 0 auto auto;
+    width: 55%;
+    height: 200px;
+    min-height: 0;
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  .adm-main .adm-tb-hero-txt {
+    gap: 8px;
+  }
+  .adm-main .adm-tb-mini3 {
+    max-width: none;
+    margin-top: 10px;
+  }
+}
+
+/* 6. Reducir movimiento: nada se mueve, todo aparece en su estado final. */
+@media (prefers-reduced-motion: reduce) {
+  .adm-main .adm-tb-entra,
+  .adm-main .adm-dom:not(.adm-tablero) > *,
+  .adm-main .adm-kpis > *,
+  .adm-main .adm-g2 > .adm-card,
+  .adm-main .adm-g3 > .adm-card,
+  .adm-app > .adm-main.mov-escalon,
+  .adm-main .adm-bars i,
+  .adm-main .adm-tb-arco,
+  .adm-main .adm-tb-trazo,
+  .adm-main .adm-tb-area,
+  .adm-main .adm-tb-punto,
+  .adm-main .adm-tb-hero-ruta path,
+  .adm-main .adm-tb-latido,
+  .adm-main .adm-tb-banner-brillo,
+  .adm .navc-riel .navc-item,
+  .adm .navc-riel .navc-item[aria-current='page']::before {
+    animation: none;
+  }
+  .adm-main .adm-tb-banner-brillo {
+    display: none;
+  }
+  .adm-main .adm-card,
+  .adm-main .adm-kpi,
+  .adm-main .adm-tb-fila,
+  .adm .navc-riel .navc-ico {
+    transition: none;
+  }
+  .adm-main .adm-tb-card:hover,
+  .adm-main a.adm-kpi:hover,
+  .adm-main button.adm-kpi:hover,
+  .adm-main .adm-tb-fila:hover,
+  .adm .navc-riel .navc-item:hover .navc-ico {
+    transform: none;
+  }
+}
+
+/* 7. Eventos: flyers que entran escalonados, se elevan al pasar y estelas que cruzan. */
+.adm-main .adm-flyer {
+  animation: adm-tb-entra 0.7s cubic-bezier(0.2, 0.7, 0, 1) backwards;
+  animation-delay: calc(var(--e, 0) * 90ms + 220ms);
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
+}
+.adm-main .adm-flyer:nth-child(2) {
+  --e: 1;
+}
+.adm-main .adm-flyer:nth-child(3) {
+  --e: 2;
+}
+.adm-main .adm-flyer:nth-child(n + 4) {
+  --e: 3;
+}
+.adm-main .adm-flyer:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 26px 50px -22px rgb(255 63 164 / 0.5);
+}
+.adm-main .adm-flyer-img[data-listo='true'] {
+  transition:
+    opacity 0.6s ease,
+    transform 0.8s cubic-bezier(0.2, 0.7, 0, 1);
+}
+.adm-main .adm-flyer:hover .adm-flyer-img[data-listo='true'] {
+  transform: scale(1.04);
+}
+@keyframes adm-tb-estela {
+  0%,
+  55% {
+    opacity: 0;
+    translate: -40px 40px;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    translate: 60px -60px;
+  }
+}
+.adm-main .adm-flyer:hover .adm-flyer-estela {
+  animation: adm-tb-estela 2.4s ease-in-out infinite;
+}
+.adm-main .adm-flyer:hover .adm-flyer-estela.b {
+  animation-delay: 0.6s;
+}
+@property --adm-ang {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 210deg;
+}
+@keyframes adm-tb-gira {
+  to {
+    --adm-ang: 570deg;
+  }
+}
+@keyframes adm-tb-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.adm-main .adm-historia {
+  animation: adm-tb-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+.adm-main .adm-historia:nth-child(2) {
+  animation-delay: 60ms;
+}
+.adm-main .adm-historia:nth-child(3) {
+  animation-delay: 120ms;
+}
+.adm-main .adm-historia:nth-child(4) {
+  animation-delay: 180ms;
+}
+.adm-main .adm-historia:nth-child(n + 5) {
+  animation-delay: 240ms;
+}
+.adm-main .adm-historia-aro {
+  background: conic-gradient(from var(--adm-ang), #ff3fa4, #a855f7, #ff3fa4);
+}
+.adm-main .adm-historia[aria-pressed='true'] .adm-historia-aro,
+.adm-main .adm-historia:hover .adm-historia-aro {
+  animation: adm-tb-gira 3.5s linear infinite;
+  box-shadow: 0 0 18px rgb(255 63 164 / 0.35);
+}
+
+/* Titulos de tarjeta del tablero en una linea. */
+.adm-main .adm-tb-card .adm-h2 {
+  font-size: 19px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-main .adm-tb-ley .adm-lbl {
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+}
+@media (min-width: 1200px) {
+  .adm-main .adm-tb-mini3 {
+    max-width: 440px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-main .adm-flyer,
+  .adm-main .adm-flyer:hover .adm-flyer-estela,
+  .adm-main .adm-historia,
+  .adm-main .adm-historia[aria-pressed='true'] .adm-historia-aro,
+  .adm-main .adm-historia:hover .adm-historia-aro {
+    animation: none;
+  }
+  .adm-main .adm-flyer,
+  .adm-main .adm-flyer-img[data-listo='true'] {
+    transition: none;
+  }
+  .adm-main .adm-flyer:hover,
+  .adm-main .adm-flyer:hover .adm-flyer-img[data-listo='true'] {
+    transform: none;
+  }
+}

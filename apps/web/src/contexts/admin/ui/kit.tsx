@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { Link } from 'react-router-dom'
 
 /* Piezas comunes del panel "Escenario". Los colores salen de los tokens de escenario.css. */
@@ -276,7 +284,12 @@ export function BarrasDia({
             data-testid="barra-dia"
             onMouseEnter={() => setSel(i)}
             onClick={() => setSel((s) => (s === i ? null : i))}
-            style={{ height: `${Math.max(d.valor > 0 ? 4 : 0, (d.valor / max) * 100)}%` }}
+            style={
+              {
+                height: `${Math.max(d.valor > 0 ? 4 : 0, (d.valor / max) * 100)}%`,
+                '--k': i,
+              } as CSSProperties
+            }
           />
         ))}
       </div>
@@ -646,7 +659,7 @@ export function Kpi({
   testId,
 }: {
   etiqueta: string
-  valor: string
+  valor: ReactNode
   unidad?: string
   nota?: ReactNode
   tono?: Tono

@@ -24,6 +24,7 @@ import { Boton, Icono, useCarga } from './kit'
 import { fuenteDemo, fuenteSupabase, type FuenteAdmin } from './fuente'
 import { LoginPulso } from './pulso/LoginPulso'
 import './escenario.css'
+import './tablero.css'
 
 function Marco({ children }: { children: ReactNode }) {
   return (

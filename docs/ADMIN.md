@@ -120,3 +120,12 @@ Android (build debug):
 3. Atajo para pruebas: `adb shell am start -n com.gacelas/.MainActivity --es com.gacelas.DESTINO ajustes/admin-demo`.
 
 El panel muestra al pie "Datos de ejemplo · solo build de desarrollo". En la build release la fila no existe y la ruta `ajustes/admin-demo` vuelve atrás sin abrir nada. Los datos salen de `AdminRepositorioDemo` (contexto `administracion/infrastructure`); `AdminRepositorioMemoria` conserva sus fechas fijas para las pruebas.
+
+## Tablero Pulso y animaciones (propuesta)
+
+Propuesta de diciembre de 2026, inspirada en un tablero deportivo oscuro y adaptada a la paleta de Runcity (violeta, magenta de Eventos y lila). Vive en `tablero.tsx` y `tablero.css`, que se carga despues de `escenario.css`.
+
+- Resumen como tablero de 12 columnas: tarjeta principal "Pulso de Loja" con tres cifras, anillos de la semana frente a una meta (semana anterior mas un 10 %), dona de la cola por prioridad, cuatro cifras, kilometros por dia en barras, carreras por dia en linea, comunidad con miniaturas, el mapa real de Loja, el banner de casos y Requiere atencion.
+- Tema oscuro en negro ciruela con tarjetas de vidrio; el tema claro conserva sus tokens.
+- Animaciones: tarjetas que entran escalonadas con fundido y desenfoque, cifras que cuentan, barras que crecen, arcos y linea que se trazan, puntos que aparecen, guia al pasar el cursor, cambio de seccion con fundido, navegacion lateral escalonada con pildora activa y marca magenta, flyers que se elevan con estelas al pasar y aros de historias que giran.
+- Con "reducir movimiento" no se anima nada y las cifras muestran su valor final.
