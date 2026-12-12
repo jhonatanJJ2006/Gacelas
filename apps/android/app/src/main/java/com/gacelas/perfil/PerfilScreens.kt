@@ -197,6 +197,15 @@ fun PerfilScreen(onEditar: () -> Unit, onAvatar: () -> Unit, onAjustes: () -> Un
         val racha = com.gacelas.ui.rachaState()
         var verRacha by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         TarjetaRacha(racha, carreras, onClick = { verRacha = true })
+        var verTarjeta by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        com.gacelas.ui.components.BotonSecundario("Mi tarjeta y QR", { verTarjeta = true }, Modifier.fillMaxWidth().testTag("perfil-tarjeta-qr"))
+        if (verTarjeta) perfil?.let { p ->
+            TarjetaQrDialogo(
+                p.nombre.ifBlank { p.username }, p.username, p.bio.lineSequence().firstOrNull().orEmpty().take(80),
+                listOf(Unidades.texto(hist.km, m, 0) to Unidades.etiquetaDistancia(m), "${carreras.size}" to "carreras", "${social.seguidores}" to "seguidores"),
+                onCerrar = { verTarjeta = false },
+            )
+        }
         if (verRacha) com.gacelas.ui.components.HojaRachaC2(racha, carreras, onCerrar = { verRacha = false }) { verRacha = false; onCorrer() }
         com.gacelas.social.ListaLogros(carreras, onVerTodos = onLogros)
         EstadisticasHistoricas(hist, m)

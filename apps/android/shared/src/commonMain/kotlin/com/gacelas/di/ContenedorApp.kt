@@ -108,6 +108,8 @@ class ContenedorApp(
 
     /** Clubes y eventos de Fase 5; null sin servidor. */
     val clubes: ClubesRepository?
+    /** Id del usuario con sesion (para su QR); null sin sesion o sin backend. */
+    suspend fun miId(): String? = backend?.usuarioActual()?.id
     val feed: com.gacelas.comunidad.domain.repositorio.FeedRepository?
 
     /** Panel de administracion (mismas RPC que la web); null sin servidor. El servidor valida el rol. */

@@ -146,6 +146,7 @@ fun CelebracionRacha(antes: Racha, despues: Racha) {
         }
     }
     DestelloEncima(true)
+    com.gacelas.ui.movimiento.ConfetiC2(despues.diaria * 100 + despues.semanal)
     }
 }
 

@@ -73,6 +73,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun leerDestino(i: Intent?) {
+        if (i?.action == Intent.ACTION_VIEW) {
+            com.gacelas.perfil.EnlaceSeguir.leer(i.dataString)?.let { com.gacelas.perfil.SeguirPendiente.id.value = it }
+            i.data = null
+        }
         if (i?.getBooleanExtra(DestinoPendiente.TERMINAR, false) == true) {
             (application as GacelasApp).contenedor.tracker.let { if (it.estado.value.activa) it.finalizar() }
             i.removeExtra(DestinoPendiente.TERMINAR)
@@ -211,6 +215,7 @@ fun GacelasRaiz() {
                 if (e.perfil != null) {
                     var doc by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
                     com.gacelas.vivo.PublicadorUbicacionVivo()
+                    com.gacelas.perfil.DialogoSeguirPendiente()
                     doc?.let { t -> Box(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) { com.gacelas.legal.DocumentoLegalScreen(t) { doc = null } } }
                     if (doc == null) com.gacelas.legal.ReaceptarTerminos { doc = it }
                 }
