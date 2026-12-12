@@ -23,7 +23,8 @@ describe('comunidad', () => {
 
     const maria = screen.getByText('María López').closest('article')!
     await userEvent.click(within(maria).getByRole('button', { name: 'Me gusta' }))
-    expect(within(maria).getByRole('button', { name: 'Quitar me gusta' })).toHaveTextContent('24')
+    expect(within(maria).getByRole('button', { name: 'Quitar me gusta' })).toBeInTheDocument()
+    expect(within(maria).getByText('24 me gusta')).toBeInTheDocument()
     expect(useIdentidad.getState().ajustes.likes).toEqual(['a-1'])
 
     await userEvent.click(within(maria).getByRole('button', { name: 'Comentar' }))
@@ -33,7 +34,7 @@ describe('comunidad', () => {
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Publicar' }))
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Cerrar' }))
     expect(within(maria).getByText('Gran ritmo')).toBeInTheDocument()
-    expect(within(maria).getByRole('button', { name: 'Comentar' })).toHaveTextContent('6')
+    expect(within(maria).getByText('Ver los 6 comentarios')).toBeInTheDocument()
 
     await userEvent.click(within(maria).getByRole('button', { name: 'Más opciones' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Ocultar publicación' }))
@@ -66,14 +67,17 @@ describe('comunidad', () => {
     expect(screen.getByText('Fondo dominical Zamora')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Inscribirse' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Próximos' }))
-    const trail = screen.getByText('Trail Running Podocarpus').closest('article')!
+    const trail = screen
+      .getByRole('link', { name: 'Ver Trail Running Podocarpus' })
+      .closest('article')!
     await userEvent.click(within(trail).getByRole('button', { name: 'Inscribirse' }))
     await userEvent.click(
       within(screen.getByRole('dialog', { name: 'Unirse al evento' })).getByRole('button', {
         name: 'Inscribirme',
       })
     )
-    expect(within(trail).getByText('9 participantes')).toBeInTheDocument()
+    expect(within(trail).getByRole('button', { name: 'Inscrito' })).toBeInTheDocument()
+    expect(within(trail).getByText(/^9(\/\d+)?$/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Mis eventos' }))
     expect(screen.getAllByTestId('evento')).toHaveLength(1)
 

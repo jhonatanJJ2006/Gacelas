@@ -21,7 +21,8 @@ import {
   type FiltroFeed,
   type Publicacion,
 } from '../domain/feed'
-import { AvatarLetra, handle, InsigniaNivel, MediaPost, TarjetaClub } from './PostSocial'
+import { AvatarLetra, handle, InsigniaNivel, TarjetaClub } from './PostSocial'
+import { AvatarAro, FilaHistorias, MediaInsta, type Historia } from './PublicacionInsta'
 import { RankingSemanal } from './RankingSemanal'
 import { ModalReporte } from './Social'
 
@@ -155,6 +156,28 @@ export function Feed() {
     if (r === 'copiado') mostrarAviso('Enlace copiado')
     else if (r === 'error') mostrarAviso('No se pudo compartir')
   }
+
+  // Historias: quien corre en vivo primero y luego los autores recientes (sin repetir).
+  const historias: Historia[] = [
+    ...enVivo.slice(0, 8).map((v) => ({
+      id: 'vivo-' + v.id,
+      nombre: v.nombre,
+      vivo: true,
+      onAbrir: () => navigate(`/comunidad/en-vivo/${v.id}`),
+    })),
+    ...posts
+      .filter((p, i, l) => !p.propia && l.findIndex((x) => x.autor === p.autor) === i)
+      .slice(0, 12)
+      .map((p) => ({
+        id: 'post-' + p.id,
+        nombre: p.autor,
+        foto: p.avatar,
+        onAbrir: () =>
+          document
+            .getElementById(`post-${p.id}`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      })),
+  ]
 
   const pestanas: { id: FiltroFeed; etiqueta: string }[] = [
     { id: 'Todos', etiqueta: 'Para ti' },
@@ -325,6 +348,8 @@ export function Feed() {
             </button>
           </nav>
 
+          <FilaHistorias historias={historias} />
+
           {enVivo.length > 0 && (
             <Link
               to="/comunidad/en-vivo"
@@ -402,207 +427,214 @@ export function Feed() {
                 )}
                 <article
                   style={estiloEscalon(indice)}
-                  className="mov-escalon relative flex gap-3 px-4 pt-3 pb-2 border-b border-c2-linea lg:px-0"
+                  className="mov-escalon relative pb-3 border-b border-c2-linea lg:border-none lg:pb-6"
                   data-testid="publicacion"
+                  id={`post-${post.id}`}
                 >
-                  <div className="relative flex flex-col items-center">
-                    {post.avatar ? (
-                      <img src={post.avatar} alt="" className="w-9 h-9 rounded-full object-cover" />
-                    ) : (
-                      <AvatarLetra nombre={post.autor} />
-                    )}
-                    {post.ultimoComentario && <span className="mt-1 flex-1 w-0.5 bg-c2-linea" />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <header className="relative flex items-center gap-1.5 min-w-0">
-                      <span className="text-[14px] font-bold text-text-primary truncate">
-                        {post.autor}
-                      </span>
-                      <InsigniaNivel nivel={nivelDe(post)} />
-                      <span className="text-[12px] text-c2-muted truncate min-w-0">
+                  <header className="relative flex items-center gap-2.5 px-4 py-2.5 min-w-0 lg:px-0">
+                    <AvatarAro nombre={post.autor} foto={post.avatar} tam={34} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[14px] font-bold text-text-primary truncate">
+                          {post.autor}
+                        </span>
+                        <InsigniaNivel nivel={nivelDe(post)} />
+                      </div>
+                      <span className="block text-[11.5px] text-c2-muted truncate">
                         {post.usuario ? `@${post.usuario}` : handle(post.autor)} · {post.tiempo}
                       </span>
-                      <button
-                        onClick={() => setMenuPost(menuPost === post.id ? null : post.id)}
-                        aria-label="Más opciones"
-                        className="ml-auto w-8 h-8 -mr-1 shrink-0 flex items-center justify-center text-c2-muted hover:text-text-primary"
+                    </div>
+                    <button
+                      onClick={() => setMenuPost(menuPost === post.id ? null : post.id)}
+                      aria-label="Más opciones"
+                      className="w-9 h-9 -mr-1 shrink-0 flex items-center justify-center text-text-primary"
+                    >
+                      <span className="material-symbols-outlined text-[20px]">more_horiz</span>
+                    </button>
+                    {menuPost === post.id && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 top-12 mr-4 lg:mr-0 z-30 bg-c2-card border border-c2-linea rounded-xl shadow-xl overflow-hidden"
                       >
-                        <span className="material-symbols-outlined text-[18px]">more_horiz</span>
-                      </button>
-                      {menuPost === post.id && (
-                        <div
-                          role="menu"
-                          className="absolute right-0 top-8 z-30 bg-c2-card border border-c2-linea rounded-xl shadow-xl overflow-hidden"
-                        >
-                          {post.autorId && (
-                            <button
-                              role="menuitem"
-                              onClick={() => {
-                                setMenuPost(null)
-                                if (siguiendo.includes(post.autorId!))
-                                  setDejar({ id: post.autorId!, nombre: post.autor })
-                                else void alternarSeguir(post.autorId!)
-                              }}
-                              className="block w-full text-left px-4 py-2 text-sm text-text-primary hover:bg-c2-s2"
-                            >
-                              {siguiendo.includes(post.autorId) ? 'Dejar de seguir' : 'Seguir'}
-                            </button>
-                          )}
-                          {post.propia && post.remota && (
-                            <label
-                              role="menuitem"
-                              className="block w-full text-left px-4 py-2 text-sm text-text-primary hover:bg-c2-s2 cursor-pointer"
-                            >
-                              Agregar fotos
-                              <input
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp"
-                                multiple
-                                className="sr-only"
-                                aria-label="Agregar fotos"
-                                onClick={() => setFotosPara(post.id)}
-                                onChange={(e) => {
-                                  setMenuPost(null)
-                                  void subirFotos(fotosPara ?? post.id, e.target.files)
-                                }}
-                              />
-                            </label>
-                          )}
+                        {post.autorId && (
                           <button
                             role="menuitem"
                             onClick={() => {
-                              void actualizar((a) => ({ ocultas: [...a.ocultas, post.id] }))
                               setMenuPost(null)
-                              mostrarAviso('Publicación oculta')
+                              if (siguiendo.includes(post.autorId!))
+                                setDejar({ id: post.autorId!, nombre: post.autor })
+                              else void alternarSeguir(post.autorId!)
                             }}
                             className="block w-full text-left px-4 py-2 text-sm text-text-primary hover:bg-c2-s2"
                           >
-                            Ocultar publicación
+                            {siguiendo.includes(post.autorId) ? 'Dejar de seguir' : 'Seguir'}
                           </button>
-                          {!post.propia && (
-                            <button
-                              role="menuitem"
-                              onClick={() => {
+                        )}
+                        {post.propia && post.remota && (
+                          <label
+                            role="menuitem"
+                            className="block w-full text-left px-4 py-2 text-sm text-text-primary hover:bg-c2-s2 cursor-pointer"
+                          >
+                            Agregar fotos
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              multiple
+                              className="sr-only"
+                              aria-label="Agregar fotos"
+                              onClick={() => setFotosPara(post.id)}
+                              onChange={(e) => {
                                 setMenuPost(null)
-                                if (yaReportada(post.id))
-                                  mostrarAviso('Ya reportaste esta publicación')
-                                else setReportando(post.id)
+                                void subirFotos(fotosPara ?? post.id, e.target.files)
                               }}
-                              className="block w-full text-left px-4 py-2 text-sm text-c2-peligro hover:bg-c2-s2"
-                            >
-                              Reportar publicación
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </header>
-                    <p className="text-[14px] leading-snug text-text-primary/90">{post.titulo}</p>
-                    {post.distanciaKm > 0 && (
-                      <div
-                        className="mt-1.5 mb-2 flex flex-wrap items-baseline gap-x-3 font-display italic font-black text-[14px] tabular-nums"
-                        data-testid="metricas-post"
-                      >
-                        <span className="text-c2-violeta">
-                          {Unidades.texto(post.distanciaKm, m, 1)}
-                          <span className="font-sans not-italic font-normal text-[10px] text-c2-muted">
-                            {Unidades.etiquetaDistancia(m)}
-                          </span>
-                        </span>
-                        <span className="text-text-primary">
-                          {formatearRitmo(Unidades.ritmo(post.ritmoSegKm, m))}
-                          <span className="font-sans not-italic font-normal text-[10px] text-c2-muted">
-                            /{m ? 'km' : 'mi'}
-                          </span>
-                        </span>
-                        <span className="text-text-primary">{formatearMs(post.segundos)}</span>
-                        <span className="text-c2-cielo" data-testid="desnivel-post">
-                          +{post.desnivelM ?? 0}
-                          <span className="font-sans not-italic font-normal text-[10px] text-c2-muted">
-                            m
-                          </span>
-                        </span>
+                            />
+                          </label>
+                        )}
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            void actualizar((a) => ({ ocultas: [...a.ocultas, post.id] }))
+                            setMenuPost(null)
+                            mostrarAviso('Publicación oculta')
+                          }}
+                          className="block w-full text-left px-4 py-2 text-sm text-text-primary hover:bg-c2-s2"
+                        >
+                          Ocultar publicación
+                        </button>
+                        {!post.propia && (
+                          <button
+                            role="menuitem"
+                            onClick={() => {
+                              setMenuPost(null)
+                              if (yaReportada(post.id))
+                                mostrarAviso('Ya reportaste esta publicación')
+                              else setReportando(post.id)
+                            }}
+                            className="block w-full text-left px-4 py-2 text-sm text-c2-peligro hover:bg-c2-s2"
+                          >
+                            Reportar publicación
+                          </button>
+                        )}
                       </div>
                     )}
-                    {(post.distanciaKm > 0 || (post.imagenes ?? []).length > 0) && (
-                      <MediaPost imagenes={post.imagenes ?? []} puntos={post.puntos} />
-                    )}
+                  </header>
+                  {(post.distanciaKm > 0 || (post.imagenes ?? []).length > 0) && (
+                    <MediaInsta
+                      imagenes={post.imagenes ?? []}
+                      puntos={post.puntos}
+                      meGusta={meGusta}
+                      onMeGusta={() => alternarLike(post)}
+                      superpuesto={
+                        post.distanciaKm > 0 ? (
+                          <div className="pi-stats" data-testid="metricas-post">
+                            <span>
+                              <span className="pi-stat-valor">
+                                {Unidades.texto(post.distanciaKm, m, 1)}
+                              </span>
+                              <span className="pi-stat-etq">{Unidades.etiquetaDistancia(m)}</span>
+                            </span>
+                            <span>
+                              <span className="pi-stat-valor">
+                                {formatearRitmo(Unidades.ritmo(post.ritmoSegKm, m))}
+                              </span>
+                              <span className="pi-stat-etq">ritmo /{m ? 'km' : 'mi'}</span>
+                            </span>
+                            <span>
+                              <span className="pi-stat-valor">{formatearMs(post.segundos)}</span>
+                              <span className="pi-stat-etq">tiempo</span>
+                            </span>
+                            <span data-testid="desnivel-post">
+                              <span className="pi-stat-valor">+{post.desnivelM ?? 0}</span>
+                              <span className="pi-stat-etq">m desnivel</span>
+                            </span>
+                          </div>
+                        ) : undefined
+                      }
+                    />
+                  )}
+                  <div className="px-2.5 pt-1 flex items-center [&_.material-symbols-outlined]:text-[25px] lg:px-0 lg:-ml-2">
+                    <button
+                      onClick={() => alternarLike(post)}
+                      aria-pressed={meGusta}
+                      aria-label={meGusta ? 'Quitar me gusta' : 'Me gusta'}
+                      data-testid="accion-like"
+                      className="pi-accion pi-accion-like"
+                    >
+                      <span
+                        className="material-symbols-outlined"
+                        style={meGusta ? { fontVariationSettings: "'FILL' 1" } : undefined}
+                      >
+                        favorite
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => abrirComentarios(post)}
+                      aria-label="Comentar"
+                      data-testid="accion-comentar"
+                      className="pi-accion"
+                    >
+                      <span className="material-symbols-outlined">mode_comment</span>
+                    </button>
+                    <button
+                      onClick={() => repostear(post)}
+                      aria-pressed={Boolean(post.compartida)}
+                      aria-label={post.compartida ? 'Dejar de compartir' : 'Compartir en mi perfil'}
+                      data-testid="accion-repost"
+                      className={post.compartida ? 'pi-accion !text-c2-menta' : 'pi-accion'}
+                    >
+                      <span className="material-symbols-outlined">repeat</span>
+                    </button>
+                    <button
+                      onClick={() => void compartirPost(post)}
+                      aria-label="Compartir"
+                      className="pi-accion"
+                    >
+                      <span className="material-symbols-outlined">send</span>
+                    </button>
+                    <span className="ml-auto pr-2 text-[11px] text-c2-muted">
+                      {(post.compartidos ?? 0) > 0 ? `${post.compartidos} compartidos` : ''}
+                    </span>
+                  </div>
+                  <div className="px-4 lg:px-0">
+                    <p className="text-[13.5px] font-bold text-text-primary">
+                      {likesDe(post)} {likesDe(post) === 1 ? 'me gusta' : 'me gusta'}
+                    </p>
+                    <p className="mt-0.5 text-[13.5px] leading-snug text-text-primary/90">
+                      <strong className="text-text-primary mr-1.5">
+                        {post.usuario ?? handle(post.autor).slice(1)}
+                      </strong>
+                      {post.titulo}
+                    </p>
                     {locales.length > 0 && (
-                      <ul className="mt-2 space-y-1">
+                      <ul className="mt-1 space-y-0.5">
                         {locales.map((c, i) => (
-                          <li key={i} className="text-[13px] text-c2-muted">
-                            <strong className="text-text-primary">Tú:</strong> {c}
+                          <li key={i} className="text-[13px] text-text-primary/85">
+                            <strong className="text-text-primary">Tú</strong> {c}
                           </li>
                         ))}
                       </ul>
                     )}
-
-                    <div className="mt-1 flex items-center justify-between text-c2-muted [&_.material-symbols-outlined]:text-[17px] [&_button]:min-h-9 [&_button]:flex [&_button]:items-center [&_button]:gap-1.5 [&_button]:text-[12px]">
+                    {post.comentarios + locales.length > 0 && (
                       <button
                         onClick={() => abrirComentarios(post)}
-                        aria-label="Comentar"
-                        data-testid="accion-comentar"
-                        className="hover:text-text-primary"
+                        className="mt-1 text-[13px] text-c2-muted"
                       >
-                        <span className="material-symbols-outlined">chat_bubble_outline</span>
-                        {post.comentarios + locales.length}
+                        Ver{' '}
+                        {post.comentarios + locales.length === 1
+                          ? 'el comentario'
+                          : `los ${post.comentarios + locales.length} comentarios`}
                       </button>
-                      <button
-                        onClick={() => repostear(post)}
-                        aria-pressed={Boolean(post.compartida)}
-                        aria-label={
-                          post.compartida ? 'Dejar de compartir' : 'Compartir en mi perfil'
-                        }
-                        data-testid="accion-repost"
-                        className={post.compartida ? 'text-c2-menta' : 'hover:text-c2-menta'}
-                      >
-                        <span className="material-symbols-outlined">repeat</span>
-                        {post.compartidos ?? 0}
-                      </button>
-                      <button
-                        onClick={() => alternarLike(post)}
-                        aria-pressed={meGusta}
-                        aria-label={meGusta ? 'Quitar me gusta' : 'Me gusta'}
-                        data-testid="accion-like"
-                        className={meGusta ? 'text-c2-violeta' : 'hover:text-c2-violeta'}
-                      >
-                        <span className="material-symbols-outlined">
-                          {meGusta ? 'favorite' : 'favorite_border'}
-                        </span>
-                        {likesDe(post)}
-                      </button>
-                      <button
-                        onClick={() => void compartirPost(post)}
-                        aria-label="Compartir"
-                        className="hover:text-text-primary"
-                      >
-                        <span className="material-symbols-outlined">ios_share</span>
-                      </button>
-                    </div>
+                    )}
                     {post.ultimoComentario && (
                       <button
                         onClick={() => abrirComentarios(post)}
-                        className="mt-1 mb-1 w-full text-left"
+                        className="block w-full text-left text-[13px] text-text-primary/85"
                         data-testid="vista-comentario"
                       >
-                        <span className="flex gap-2 rounded-[10px] bg-c2-s2 border border-c2-linea p-2.5">
-                          <AvatarLetra nombre={post.ultimoComentario.autor} chico />
-                          <span className="min-w-0 text-[13px]">
-                            <strong className="text-text-primary">
-                              {post.ultimoComentario.autor}
-                            </strong>{' '}
-                            <span className="text-c2-muted">
-                              {handle(post.ultimoComentario.autor)}
-                            </span>
-                            <span className="block text-text-primary/85">
-                              {post.ultimoComentario.texto}
-                            </span>
-                          </span>
-                        </span>
-                        {post.comentarios > 1 && (
-                          <span className="block text-[12px] text-c2-violeta mt-1.5">
-                            Ver los {post.comentarios} comentarios
-                          </span>
-                        )}
+                        <strong className="text-text-primary mr-1.5">
+                          {post.ultimoComentario.autor}
+                        </strong>
+                        {post.ultimoComentario.texto}
                       </button>
                     )}
                   </div>

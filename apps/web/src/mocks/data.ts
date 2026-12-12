@@ -74,6 +74,11 @@ export interface Evento {
   rutaId?: string | null
   /** Portada o flyer (cover_url); sin ella se muestra el fondo neon. */
   portada?: string | null
+  /** Evento pagado (migracion 058): precio, moneda e instrucciones de pago. */
+  esPagado?: boolean
+  precio?: number | null
+  moneda?: string
+  pagoInstrucciones?: string | null
 }
 
 export interface RutaSugerida {

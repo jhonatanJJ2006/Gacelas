@@ -1,11 +1,13 @@
-import { estiloEscalon } from '../../../shared/lib/movimiento'
+import { FlyerEvento } from './FlyerEvento'
+import { textoPrecio } from '../domain/pagos'
+import { BotonPago, ModalComprobante, usePagos } from './PagoEvento'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAviso } from '../../../hooks'
 import { eventosMock, type Evento } from '../../../mocks/data'
 import { ModalC2, ResumenModal } from '../../../shared/ui/modales'
 import { Portada } from '../../../shared/ui/Portada'
-import { MiniMapa, Panel, Progreso } from '../../../shared/ui/Visual'
+import { MiniMapa, Panel } from '../../../shared/ui/Visual'
 import { useEsEscritorio } from '../../../shared/lib/useEsEscritorio'
 import { Aviso, BotonTexto, Dialogo, MensajeError } from '../../../shared/ui/ui'
 import { crearId } from '../../actividad/api'
@@ -44,6 +46,8 @@ export function Eventos() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, mostrarAviso] = useAviso()
   const [uniendo, setUniendo] = useState<Evento | null>(null)
+  const [pagando, setPagando] = useState<Evento | null>(null)
+  const { pagos, recargar: recargarPagos } = usePagos()
   const feedSocial = useComunidad((s) => s.feedSocial)
   const todos = feedSocial ? creados : unirEventos(creados, eventosMock)
   const [tipo, setTipo] = useState<TipoEvento | null>(null)
@@ -103,6 +107,15 @@ export function Eventos() {
   const miProximo = proximos.find((e) => inscritos.includes(e.id))
   const accion = (evento: Evento, grande = false) => {
     const inscrito = inscritos.includes(evento.id)
+    if (evento.esPagado && !inscrito && !evento.pasado)
+      return (
+        <BotonPago
+          evento={evento}
+          pago={pagos[evento.id]}
+          grande={grande}
+          onPagar={() => setPagando(evento)}
+        />
+      )
     if (evento.pasado)
       return (
         <Link
@@ -240,14 +253,15 @@ export function Eventos() {
           {agruparPorSemana(resto).map(([grupo, lista]) => (
             <section key={grupo} className="mb-5" aria-label={grupo}>
               <h2 className="rotulo-c2 mb-2">{grupo}</h2>
-              <div className="space-y-3">
+              <div className="fe-grid">
                 {lista.map((evento, indice) => (
-                  <FilaEvento
+                  <FlyerEvento
                     indice={indice}
                     key={evento.id}
                     evento={evento}
                     participantes={evento.participantes + (inscritos.includes(evento.id) ? 1 : 0)}
-                    ruta={evento.rutaId ? rutas.find((r) => r.id === evento.rutaId) : undefined}
+                    inscrito={inscritos.includes(evento.id)}
+                    pendiente={pagos[evento.id]?.estado === 'pendiente'}
                     accion={accion(evento)}
                   />
                 ))}
@@ -412,6 +426,16 @@ export function Eventos() {
           />
         )}
       </ModalC2>
+      <ModalComprobante
+        evento={pagando}
+        pago={pagando ? pagos[pagando.id] : undefined}
+        onCerrar={() => setPagando(null)}
+        onEnviado={() => {
+          setPagando(null)
+          recargarPagos()
+          mostrarAviso('Comprobante enviado. Te avisaremos cuando se apruebe')
+        }}
+      />
       <Aviso mensaje={aviso} />
     </div>
   )
@@ -468,23 +492,6 @@ function useAhora(cadaMs = 60_000) {
   return ahora
 }
 
-function BloqueFecha({ ms, destacado }: { ms?: number; destacado?: boolean }) {
-  const f = ms != null ? new Date(ms) : null
-  return (
-    <div
-      className={`w-14 shrink-0 rounded-md flex flex-col items-center justify-center py-1.5 ${destacado ? 'bg-[linear-gradient(160deg,#7B1FA2,#A855F7)] text-on-primary' : 'bg-c2-s2 text-text-primary'}`}
-    >
-      <span className="text-[10px] font-bold uppercase tracking-wider">
-        {f ? f.toLocaleDateString('es-EC', { weekday: 'short' }).replace('.', '') : 'Fecha'}
-      </span>
-      <span className="cifra-c2 text-[24px] leading-none">{f ? f.getDate() : '--'}</span>
-      <span className="text-[10px] uppercase text-text-primary/70">
-        {f ? f.toLocaleDateString('es-EC', { month: 'short' }).replace('.', '') : ''}
-      </span>
-    </div>
-  )
-}
-
 function HeroEvento({
   evento,
   participantes,
@@ -530,6 +537,11 @@ function HeroEvento({
           </span>
           <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-c2-s2 text-c2-muted">
             {TIPOS_EVENTO[evento.tipo ?? 'grupal']}
+          </span>
+          <span
+            className={`text-[11px] font-bold px-2 py-1 rounded-full ${evento.esPagado ? 'text-white bg-[linear-gradient(135deg,#a855f7,#ec4899)]' : 'bg-c2-menta/15 text-c2-menta'}`}
+          >
+            {textoPrecio(evento.esPagado, evento.precio, evento.moneda)}
           </span>
         </div>
         <Link to={`/comunidad/eventos/${evento.id}`} className="block">
@@ -610,100 +622,6 @@ function HeroEvento({
           />
         </div>
       ) : null}
-    </article>
-  )
-}
-
-function FilaEvento({
-  indice = 0,
-  evento,
-  participantes,
-  ruta,
-  accion,
-}: {
-  indice?: number
-  evento: Evento
-  participantes: number
-  ruta?: Ruta
-  accion: ReactNode
-}) {
-  const hoy =
-    evento.inicioMs != null &&
-    new Date(evento.inicioMs).toDateString() === new Date().toDateString()
-  return (
-    <article
-      data-testid="evento"
-      style={estiloEscalon(indice)}
-      className={`mov-escalon panel-c2 bg-c2-card border border-c2-linea p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 hover:border-c2-morado/60 transition-colors ${evento.pasado ? 'opacity-80' : ''}`}
-    >
-      <BloqueFecha ms={evento.inicioMs} destacado={hoy} />
-      {evento.portada ? (
-        <Portada
-          src={evento.portada}
-          alt=""
-          icono={null}
-          className="w-14 h-14 md:w-24 md:h-16 rounded shrink-0"
-          testId="portada-fila"
-        />
-      ) : ruta?.puntos?.length ? (
-        <MiniMapa
-          puntos={ruta.puntos}
-          ancho={96}
-          alto={64}
-          grosor={2.5}
-          className="hidden md:block w-24 h-16 rounded shrink-0"
-        />
-      ) : null}
-      <Link to={`/comunidad/eventos/${evento.id}`} className="min-w-0 flex-1 group">
-        <span className="inline-block text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-c2-morado/20 text-c2-violeta mb-1">
-          {TIPOS_EVENTO[evento.tipo ?? 'grupal']}
-        </span>
-        <h3 className="font-display italic text-[18px] leading-tight text-text-primary group-hover:text-c2-violeta truncate">
-          {evento.titulo}
-        </h3>
-        {evento.creadoPorUsuario && (
-          <span className="text-[11.5px] text-c2-violeta font-semibold">Organizas tú</span>
-        )}
-        <p className="text-[12px] text-c2-muted truncate">
-          {evento.hora} · {evento.ubicacion}
-        </p>
-      </Link>
-      <div className="hidden sm:flex gap-4 shrink-0 text-right">
-        <div>
-          <div className="cifra-c2 text-[18px] text-c2-violeta leading-none">
-            {evento.distanciaKm} km
-          </div>
-          <div className="text-[10.5px] text-c2-muted">distancia</div>
-        </div>
-        {ruta && (
-          <div>
-            <div className="cifra-c2 text-[18px] text-c2-cielo leading-none">
-              +{Math.round(ruta.elevacionM)} m
-            </div>
-            <div className="text-[10.5px] text-c2-muted">desnivel</div>
-          </div>
-        )}
-      </div>
-      <div className="w-full sm:w-[180px] shrink-0 flex sm:flex-col items-center sm:items-stretch gap-2">
-        <div className="flex-1 sm:flex-none min-w-0">
-          <div className="flex justify-between text-[11px] text-c2-muted mb-1">
-            <span>{participantes} participantes</span>
-            {evento.cupo != null && (
-              <span>
-                {Math.min(participantes, evento.cupo)}/{evento.cupo} cupos
-              </span>
-            )}
-          </div>
-          {evento.cupo != null && (
-            <Progreso
-              pct={Math.min(100, (participantes / evento.cupo) * 100)}
-              alto={4}
-              etiqueta="Cupos confirmados"
-            />
-          )}
-        </div>
-        {accion}
-      </div>
     </article>
   )
 }
