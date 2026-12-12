@@ -22,6 +22,9 @@ const PERMITIDA: Record<Notificacion['tipo'], keyof Ajustes> = {
   club: 'notifEventos',
   // El aviso de un reporte resuelto siempre se muestra.
   reporte: 'notifEventos',
+  logro: 'notifEventos',
+  // Los avisos de pagos (comprobante aprobado o rechazado) siempre se muestran.
+  pago: 'notifEventos',
 }
 
 /** Notificaciones visibles segun los ajustes y las ya leidas. */

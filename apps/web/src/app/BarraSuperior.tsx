@@ -1,5 +1,5 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { notificacionesVisibles, useAvisos } from '../contexts/avisos/api'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { MenuNotificaciones } from '../contexts/avisos/ui/MenuNotificaciones'
 import { BotonRacha } from '../contexts/actividad/ui/VistaRacha'
 import { useEstadoClima } from '../contexts/clima/api'
 import { useIdentidad } from '../contexts/identidad/api'
@@ -101,30 +101,9 @@ export function ChipClima({
   )
 }
 
-/** Campana con el numero de notificaciones sin leer. */
+/** Campana con el numero de notificaciones sin leer: abre el desplegable (no una pestaña). */
 export function BotonNotificaciones() {
-  const ajustes = useIdentidad((s) => s.ajustes)
-  const lista = useAvisos((s) => s.notificaciones)
-  const sinLeer = notificacionesVisibles(ajustes, lista).filter((n) => !n.leida).length
-  return (
-    <Link
-      to="/notificaciones"
-      aria-label={sinLeer ? `Notificaciones (${sinLeer} sin leer)` : 'Notificaciones'}
-      className="relative w-10 h-10 shrink-0 rounded-md bg-c2-card border border-c2-linea grid place-items-center text-text-primary hover:border-c2-morado/60"
-    >
-      <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-        notifications
-      </span>
-      {sinLeer > 0 && (
-        <span
-          data-testid="punto-notificaciones"
-          className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-c2-morado text-[9px] font-bold grid place-items-center text-on-primary"
-        >
-          {sinLeer > 9 ? '9+' : sinLeer}
-        </span>
-      )}
-    </Link>
-  )
+  return <MenuNotificaciones />
 }
 
 /** Lleva a Inicio y baja al panel "Clima para correr". */

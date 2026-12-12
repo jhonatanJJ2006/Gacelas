@@ -86,7 +86,16 @@ export interface RutaSugerida {
 }
 
 export type TipoNotificacion =
-  'like' | 'comment' | 'follow' | 'event' | 'live' | 'streak' | 'club' | 'reporte'
+  | 'like'
+  | 'comment'
+  | 'follow'
+  | 'event'
+  | 'live'
+  | 'streak'
+  | 'club'
+  | 'reporte'
+  | 'logro'
+  | 'pago'
 
 export interface Notificacion {
   id: string
@@ -95,6 +104,8 @@ export interface Notificacion {
   mensaje: string
   tiempo: string
   leida: boolean
+  /** Ruta de la app a la que lleva (migracion 058). */
+  enlace?: string
 }
 
 export const usuariosMock: Usuario[] = [

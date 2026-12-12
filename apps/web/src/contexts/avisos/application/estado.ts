@@ -24,6 +24,8 @@ export interface EstadoAvisos {
   /** Notificaciones de la cuenta (o las de ejemplo sin backend). */
   notificaciones: Notificacion[]
   marcarNotificacionesLeidas(ids: string[]): Promise<void>
+  /** Vuelve a leer las notificaciones del servidor (al abrir el desplegable y cada minuto). */
+  recargarNotificaciones(): Promise<void>
 }
 
 export const useAvisos = create<EstadoAvisos>((set) => ({
@@ -34,5 +36,10 @@ export const useAvisos = create<EstadoAvisos>((set) => ({
     }))
     if (repos.notificaciones) return repos.notificaciones.marcarLeidas(ids)
     await enlaces.marcarEnAjustes(ids)
+  },
+  async recargarNotificaciones() {
+    if (!repos.notificaciones) return
+    const lista = await repos.notificaciones.listar().catch(() => null)
+    if (lista) set({ notificaciones: lista })
   },
 }))

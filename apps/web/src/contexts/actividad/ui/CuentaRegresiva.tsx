@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './cuentaRegresiva.css'
@@ -8,6 +9,23 @@ export const YA_MS = 650
 
 const RADIO = 108
 const CIRCUNFERENCIA = 2 * Math.PI * RADIO
+
+/** Burbujas de fondo: posicion, tamano, duracion y retraso fijos para que no salten al renderizar. */
+export const BURBUJAS_CUENTA = Array.from({ length: 22 }, (_, i) => {
+  const r = (k: number) => (((Math.sin((i + 1) * 12.9898 * k) * 43758.5453) % 1) + 1) % 1
+  return {
+    x: Math.round(r(1) * 100),
+    t: Math.round(14 + r(2) * 46),
+    d: (5 + r(3) * 6).toFixed(2),
+    r: (-r(4) * 8).toFixed(2),
+    o: (0.35 + r(5) * 0.5).toFixed(2),
+  }
+})
+/** Estallido de burbujas alrededor del anillo en cada numero. */
+const ESTALLIDO = Array.from({ length: 12 }, (_, i) => {
+  const a = (i / 12) * Math.PI * 2
+  return { x: Math.cos(a).toFixed(3), y: Math.sin(a).toFixed(3), t: 8 + (i % 4) * 4 }
+})
 
 /** Texto que se muestra en cada paso: los numeros y, al llegar a cero, "¡YA!". */
 export function textoCuenta(n: number): string {
@@ -56,6 +74,24 @@ export function CuentaRegresiva({ total, onTerminar }: { total: number; onTermin
   const ya = n <= 0
   const capa = (
     <div className="cr-capa" role="timer" aria-label="Cuenta regresiva" aria-live="assertive">
+      <div className="cr-burbujas" aria-hidden="true">
+        {BURBUJAS_CUENTA.map((b, i) => (
+          <span
+            key={i}
+            className="cr-burbuja"
+            style={
+              {
+                left: b.x + '%',
+                width: b.t,
+                height: b.t,
+                animationDuration: b.d + 's',
+                animationDelay: b.r + 's',
+                '--cr-o': b.o,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+      </div>
       <span className="cr-aviso">Prepárate, arrancamos en</span>
       <div className={ya ? 'cr-escena cr-escena-ya' : 'cr-escena'}>
         <svg className="cr-anillo" viewBox="0 0 240 240" aria-hidden="true">
@@ -69,6 +105,23 @@ export function CuentaRegresiva({ total, onTerminar }: { total: number; onTermin
             style={{ strokeDasharray: CIRCUNFERENCIA, ['--cr-c' as string]: CIRCUNFERENCIA }}
           />
         </svg>
+        <div key={'e' + n} className="cr-estallido" aria-hidden="true">
+          {ESTALLIDO.map((e, i) => (
+            <span
+              key={i}
+              className="cr-chispa"
+              style={
+                {
+                  width: e.t,
+                  height: e.t,
+                  '--cr-x': e.x,
+                  '--cr-y': e.y,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </div>
+        <span className="cr-halo" aria-hidden="true" />
         {previo !== null && (
           <span key={'p' + previo} className="cr-numero cr-salir" aria-hidden="true">
             {textoCuenta(previo)}
