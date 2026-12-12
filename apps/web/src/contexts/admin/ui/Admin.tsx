@@ -20,12 +20,14 @@ import { Eventos } from './Eventos'
 import { Rutas } from './Rutas'
 import { ConTab, Redirigir } from './Redirecciones'
 import { Resumen } from './Resumen'
-import { Boton, Icono, useCarga } from './kit'
+import { CampanaAdmin } from './CampanaAdmin'
+import { Boton, Icono, iniciales, useCarga } from './kit'
 import { fuenteDemo, fuenteSupabase, type FuenteAdmin } from './fuente'
 import { LoginPulso } from './pulso/LoginPulso'
 import './escenario.css'
 import './tablero.css'
 import './secciones.css'
+import './limpio.css'
 
 function Marco({ children }: { children: ReactNode }) {
   return (
@@ -130,7 +132,7 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
       ruta: 'ajustes',
       etiqueta: 'Ajustes',
       icono: 'tune',
-      tambien: ['push', 'versiones'],
+      tambien: ['versiones'],
       grupo: 'analisis',
     },
   ]
@@ -142,6 +144,7 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
         sufijo={sufijo}
       />
       <main key={lugar.pathname} className="adm-main mov-escalon" style={estiloEscalon(0)}>
+        <BarraAdmin f={f} nombre={nombre} titulo={tituloSeccion(destinos, lugar.pathname)} />
         <Routes>
           <Route
             index
@@ -184,11 +187,40 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
             }
           />
           <Route path="ajustes" element={<Ajustes f={f} />} />
-          <Route path="push" element={<Navigate to={`/admin/ajustes${sufijo}`} replace />} />
           <Route path="versiones" element={<Navigate to={`/admin/ajustes${sufijo}`} replace />} />
           <Route path="*" element={<Navigate to={`/admin${sufijo}`} replace />} />
         </Routes>
       </main>
+    </div>
+  )
+}
+
+/** Titulo de la seccion actual para la barra superior. */
+function tituloSeccion(destinos: Destino[], ruta: string): string {
+  const vista = ruta.replace(/^\/admin\/?/, '').split('/')[0]
+  const d = destinos.find((x) => x.ruta === vista || x.tambien?.includes(vista))
+  return d?.etiqueta ?? 'Resumen'
+}
+
+/** Barra superior fina: seccion actual, campana de notificaciones y la cuenta. */
+function BarraAdmin({ f, nombre, titulo }: { f: FuenteAdmin; nombre: string; titulo: string }) {
+  const fecha = new Date().toLocaleDateString('es-EC', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
+  return (
+    <div className="adm-topbar" data-testid="barra-admin">
+      <div className="adm-topbar-txt">
+        <span className="adm-topbar-k">{fecha}</span>
+        <span className="adm-topbar-t">{titulo}</span>
+      </div>
+      <div className="adm-topbar-acc">
+        <CampanaAdmin f={f} />
+        <span className="adm-topbar-yo" title={nombre} aria-hidden>
+          {iniciales(nombre)}
+        </span>
+      </div>
     </div>
   )
 }

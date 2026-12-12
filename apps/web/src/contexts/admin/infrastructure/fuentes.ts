@@ -93,6 +93,8 @@ export interface FichaUsuario {
   avatar_url: string | null
   bio: string | null
   location: string | null
+  /** Frase del corredor (058). */
+  frase?: string | null
   created_at: string
   suspended_at: string | null
   role: UsuarioAdmin['role']
@@ -180,6 +182,12 @@ export interface EventoAdmin {
   route_id?: string | null
   /** Cupo maximo de inscritos (1 a 5000); sin valor no hay limite. */
   max_participants?: number | null
+  /** Evento pagado (058): precio mayor que 0 y comprobante de pago para inscribirse. */
+  es_pagado?: boolean
+  precio?: number | null
+  moneda?: string
+  /** Datos para pagar (cuenta, transferencia), visibles para el corredor. */
+  pago_instrucciones?: string | null
 }
 export interface PuntoGeo {
   lat: number
@@ -282,6 +290,21 @@ export interface ClubAdmin {
   meeting_place?: string
   /** Fecha en que se archivo (oculto en la app); null si esta activo. */
   hidden_at?: string | null
+  /** Frase del club en su tarjeta (058, hasta 120 caracteres). */
+  frase?: string | null
+  /** Enlace externo principal: web o Instagram (058, http o https). */
+  link_url?: string | null
+}
+/** Imagen de la galeria de un club con enlace opcional (eventos.club_images, 058). */
+export interface ImagenClub {
+  id: string
+  club_id: string
+  path: string
+  /** URL publica para mostrarla. */
+  url: string
+  link_url: string | null
+  caption: string | null
+  position: number
 }
 /** Datos del perfil que un admin puede corregir (RPC admin_editar_perfil, migracion 057). */
 export interface PerfilEditable {
@@ -289,6 +312,29 @@ export interface PerfilEditable {
   full_name: string | null
   bio: string | null
   location: string | null
+  /** Frase del corredor en su tarjeta (058). undefined: no se cambia. */
+  frase?: string | null
+}
+export type EstadoComprobante = 'pendiente' | 'aprobado' | 'rechazado'
+/** Comprobante de pago adjunto a una inscripcion de un evento pagado (admin_comprobantes, 058). */
+export interface ComprobanteAdmin {
+  id: string
+  event_id: string
+  evento: string
+  precio: number | null
+  moneda: string
+  user_id: string
+  username: string
+  /** Nombre visible (nombre completo o usuario). */
+  nombre: string
+  avatar_url: string | null
+  comprobante_path: string
+  monto: number | null
+  referencia: string | null
+  estado: EstadoComprobante
+  motivo_rechazo: string | null
+  revisado_at: string | null
+  created_at: string
 }
 export interface AjusteApp {
   key: string
@@ -350,6 +396,20 @@ export interface FuenteAdmin<R, A, E> {
   /** Necesita la migracion 057 (admin_editar_perfil). */
   editarPerfil(id: string, p: PerfilEditable): Promise<void>
   borrarPublicacion(id: string): Promise<void>
+  /** Comprobantes de pago por estado (null: todos). */
+  comprobantes(estado: EstadoComprobante | null): Promise<ComprobanteAdmin[]>
+  /** Comprobantes por revisar, para la campana. */
+  comprobantesPendientes?(): Promise<ComprobanteAdmin[]>
+  /** URL temporal (firmada) del archivo del comprobante; bucket privado. */
+  urlComprobante(path: string): Promise<string>
+  /** Aprueba o rechaza; el servidor notifica al corredor. Devuelve el estado de la inscripcion. */
+  revisarComprobante(id: string, aprobar: boolean, motivo?: string): Promise<string>
+  imagenesClub(clubId: string): Promise<ImagenClub[]>
+  subirImagenClub(clubId: string, archivo: File): Promise<string>
+  guardarImagenClub(
+    img: Partial<ImagenClub> & { club_id: string; path: string }
+  ): Promise<void>
+  borrarImagenClub(id: string): Promise<void>
 }
 
 /** Errores de Postgres que el panel traduce a un mensaje claro. */
@@ -366,6 +426,23 @@ export function mensajeError(e: { message: string; code?: string }): string {
 }
 
 /** Solo copia las claves presentes (asi un update parcial no pisa columnas). */
+type ClienteSb = NonNullable<ReturnType<typeof obtenerSupabase>>
+
+/**
+ * URL publica de una imagen de club. Las nuevas van en club-images (<club_id>/archivo); las que
+ * la migracion 058 copio desde la portada siguen en route-photos.
+ */
+function urlImagenClub(sb: ClienteSb, path: string): string {
+  if (/^(https?:|data:)/.test(path)) return path
+  const bucket = /^[0-9a-f-]{36}\//.test(path) ? 'club-images' : 'route-photos'
+  return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl
+}
+
+/** Comprobante en PDF (por la extension o el tipo de un data URL). */
+export function esPdf(path: string): boolean {
+  return /\.pdf($|\?)/i.test(path) || path.startsWith('data:application/pdf')
+}
+
 function soloDefinidas<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>
 }
@@ -450,7 +527,7 @@ export function fuenteSupabase<R, A, E>(
         await sb
           .from('events')
           .select(
-            'id,title,description,starts_at,location,distance_km,published,club_id,cover_url,route_id,max_participants'
+            'id,title,description,starts_at,location,distance_km,published,club_id,cover_url,route_id,max_participants,es_pagado,precio,moneda,pago_instrucciones'
           )
           .order('starts_at', { ascending: false })
       ) as EventoAdmin[]
@@ -475,6 +552,10 @@ export function fuenteSupabase<R, A, E>(
           route_id: e.route_id,
           max_participants: e.max_participants,
           cover_url: e.cover_url,
+          es_pagado: e.es_pagado,
+          precio: e.es_pagado === undefined ? undefined : e.es_pagado ? e.precio : null,
+          moneda: e.moneda,
+          pago_instrucciones: e.es_pagado === undefined ? undefined : e.pago_instrucciones || null,
         }),
       }
       if (e.id) ok(await sb.from('events').update(fila).eq('id', e.id))
@@ -507,7 +588,7 @@ export function fuenteSupabase<R, A, E>(
       return ok(
         await sb
           .from('clubs')
-          .select('id,name,description,location,city,meeting_place,hidden_at')
+          .select('id,name,description,location,city,meeting_place,hidden_at,frase,link_url')
           .order('name')
       ) as ClubAdmin[]
     },
@@ -609,7 +690,12 @@ export function fuenteSupabase<R, A, E>(
       return (ok(await sb.rpc('admin_rachas')) ?? { vigentes: [], en_riesgo: [] }) as RachasAdmin
     },
     async usuarioFicha(id) {
-      return ok(await sb.rpc('admin_usuario_ficha', { uid: id })) as FichaUsuario | null
+      const [ficha, extra] = await Promise.all([
+        sb.rpc('admin_usuario_ficha', { uid: id }),
+        sb.from('profiles').select('frase').eq('id', id).maybeSingle(),
+      ])
+      const d = ok(ficha) as FichaUsuario | null
+      return d && { ...d, frase: extra.data?.frase ?? null }
     },
     async rutaFicha(id) {
       const f = ok(await sb.rpc('admin_ruta_ficha', { ruta: id })) as FichaRuta | null
@@ -672,6 +758,8 @@ export function fuenteSupabase<R, A, E>(
         location: c.location,
         city: c.city,
         meeting_place: c.meeting_place,
+        frase: c.frase === undefined ? undefined : c.frase?.trim() || null,
+        link_url: c.link_url === undefined ? undefined : c.link_url?.trim() || null,
       })
       if (c.id) ok(await sb.from('clubs').update(fila).eq('id', c.id))
       else {
@@ -698,9 +786,99 @@ export function fuenteSupabase<R, A, E>(
           p_location: p.location?.trim() || null,
         })
       )
+      if (p.frase !== undefined)
+        ok(
+          await sb
+            .from('profiles')
+            .update({ frase: p.frase?.trim() || null })
+            .eq('id', id)
+        )
     },
     async borrarPublicacion(id) {
       ok(await sb.from('activities').delete().eq('id', id))
+    },
+    async comprobantes(estado) {
+      const filas = ok(await sb.rpc('admin_comprobantes', { p_estado: estado ?? undefined })) as {
+        id: string
+        event_id: string
+        evento: string
+        precio: number | null
+        moneda: string | null
+        user_id: string
+        username: string | null
+        full_name: string | null
+        avatar_url: string | null
+        comprobante_path: string
+        monto: number | null
+        referencia: string | null
+        estado: string
+        motivo_rechazo: string | null
+        revisado_at: string | null
+        created_at: string
+      }[]
+      // p_estado NULL devuelve todos; supabase-js omite undefined, asi que se filtra aqui.
+      return (filas ?? [])
+        .filter((x) => !estado || x.estado === estado)
+        .map((x) => ({
+          ...x,
+          moneda: x.moneda ?? 'USD',
+          username: x.username ?? '',
+          nombre: x.full_name || x.username || 'Corredor',
+          estado: x.estado as EstadoComprobante,
+        }))
+    },
+    comprobantesPendientes() {
+      return this.comprobantes('pendiente')
+    },
+    async urlComprobante(path) {
+      const r = await sb.storage.from('comprobantes-pago').createSignedUrl(path, 600)
+      if (r.error || !r.data) throw new Error(mensajeError(r.error ?? new Error('Sin archivo')))
+      return r.data.signedUrl
+    },
+    async revisarComprobante(id, aprobar, motivo) {
+      return ok(
+        await sb.rpc('admin_revisar_comprobante', {
+          p_pago: id,
+          p_aprobar: aprobar,
+          p_motivo: motivo?.trim() || undefined,
+        })
+      ) as string
+    },
+    async imagenesClub(clubId) {
+      const filas = ok(
+        await sb
+          .from('club_images')
+          .select('id,club_id,path,link_url,caption,position')
+          .eq('club_id', clubId)
+          .order('position')
+      ) as Omit<ImagenClub, 'url'>[]
+      return filas.map((x) => ({ ...x, url: urlImagenClub(sb, x.path) }))
+    },
+    async subirImagenClub(clubId, archivo) {
+      const error = errorPortada(archivo)
+      if (error) throw new Error(error)
+      const ext =
+        archivo.type === 'image/png' ? 'png' : archivo.type === 'image/webp' ? 'webp' : 'jpg'
+      const ruta = clubId + '/' + crypto.randomUUID() + '.' + ext
+      const r = await sb.storage
+        .from('club-images')
+        .upload(ruta, archivo, { contentType: archivo.type, upsert: false })
+      if (r.error) throw new Error(mensajeError(r.error))
+      return ruta
+    },
+    async guardarImagenClub(img) {
+      const fila = {
+        club_id: img.club_id,
+        path: img.path,
+        link_url: img.link_url?.trim() || null,
+        caption: img.caption?.trim() || null,
+        position: img.position ?? 0,
+      }
+      if (img.id) ok(await sb.from('club_images').update(fila).eq('id', img.id))
+      else ok(await sb.from('club_images').insert(fila))
+    },
+    async borrarImagenClub(id) {
+      ok(await sb.from('club_images').delete().eq('id', id))
     },
   }
 }
@@ -808,6 +986,10 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       club_id: 'c1',
       distance_km: 5,
       published: true,
+      es_pagado: true,
+      precio: 12,
+      moneda: 'USD',
+      pago_instrucciones: 'Transferencia a Banco de Loja, cuenta 2900123456 a nombre de Runcity.',
     },
     {
       id: 'e2',
@@ -915,7 +1097,10 @@ export function fuenteDemo<R extends { status: string }, A, E>(
     mejor: riesgo ? 12 : 18,
     ultima: fechaDemo(ahora, riesgo ? -1 : 0, 7).slice(0, 10),
   })
-  const perfiles = new Map<string, { bio: string | null; location: string | null }>()
+  const perfiles = new Map<
+    string,
+    { bio: string | null; location: string | null; frase?: string | null }
+  >()
   const usuarioFicha = (id: string): FichaUsuario | null => {
     const u = usuarios.find((x) => x.id === id)
     if (!u) return null
@@ -929,6 +1114,7 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       avatar_url: null,
       bio: perfil ? perfil.bio : id === 'u0' ? 'Salgo de Jipiro entre semana, ritmo suave.' : null,
       location: perfil ? perfil.location : 'Loja',
+      frase: perfil?.frase ?? (id === 'u0' ? 'Cada kilómetro cuenta.' : null),
       created_at: u.created_at,
       suspended_at: u.suspended_at,
       role: u.role,
@@ -1050,6 +1236,31 @@ export function fuenteDemo<R extends { status: string }, A, E>(
     ...clubBase,
     ...c,
     meeting_place: c.id === 'c4' ? 'Parque Jipiro' : 'Puerta de la Ciudad',
+    frase: c.id === 'c1' ? 'Corremos Loja juntos, cada semana.' : null,
+    link_url: c.id === 'c1' ? 'https://instagram.com/runcityloja' : null,
+  }))
+  const imagenesDemo: ImagenClub[] = []
+  const comprobantesDemo: ComprobanteAdmin[] = [
+    ['pg1', 'u2', 'andrea', 'Andrea Montaño', 25, 'recibo', 'pendiente'],
+    ['pg2', 'u3', 'richard', 'Richard Carapaz', 140, 'pdf', 'pendiente'],
+    ['pg3', 'u4', 'maria', 'María Torres', 26 * 60, 'recibo', 'aprobado'],
+  ].map(([id, uid, usuario, nombre, min, tipo, estado]) => ({
+    id: String(id),
+    event_id: 'e3',
+    evento: 'Nocturna Puerta de la Ciudad',
+    precio: 12,
+    moneda: 'USD',
+    user_id: String(uid),
+    username: String(usuario),
+    nombre: String(nombre),
+    avatar_url: null,
+    comprobante_path: tipo === 'pdf' ? pdfDemo(String(nombre)) : reciboDemo(String(nombre)),
+    monto: 12,
+    referencia: 'TRX-' + String(id).toUpperCase() + '-0457',
+    estado: estado as EstadoComprobante,
+    motivo_rechazo: null,
+    revisado_at: estado === 'pendiente' ? null : new Date(ahora - 3600_000).toISOString(),
+    created_at: new Date(ahora - Number(min) * 60_000).toISOString(),
   }))
   const publicacionesBorradas = new Set<string>()
   /** Mismo control de nombre unico que clubs_nombre_unico (034). */
@@ -1320,10 +1531,101 @@ export function fuenteDemo<R extends { status: string }, A, E>(
         throw new Error('Ese nombre de usuario ya está en uso.')
       u.username = p.username.trim()
       u.full_name = p.full_name?.trim() || null
-      perfiles.set(id, { bio: p.bio?.trim() || null, location: p.location?.trim() || null })
+      perfiles.set(id, {
+        bio: p.bio?.trim() || null,
+        location: p.location?.trim() || null,
+        frase: p.frase === undefined ? perfiles.get(id)?.frase : p.frase?.trim() || null,
+      })
     },
     async borrarPublicacion(id) {
       publicacionesBorradas.add(id)
     },
+    comprobantes: (estado) =>
+      Promise.resolve(comprobantesDemo.filter((c) => !estado || c.estado === estado)),
+    comprobantesPendientes: () =>
+      Promise.resolve(comprobantesDemo.filter((c) => c.estado === 'pendiente')),
+    urlComprobante: (path) => Promise.resolve(path),
+    async revisarComprobante(id, aprobar, motivo) {
+      const c = comprobantesDemo.find((x) => x.id === id)
+      if (!c) throw new Error('Comprobante no encontrado.')
+      if (c.estado !== 'pendiente') throw new Error('El comprobante ya fue revisado.')
+      c.estado = aprobar ? 'aprobado' : 'rechazado'
+      c.motivo_rechazo = aprobar ? null : motivo?.trim() || null
+      c.revisado_at = new Date().toISOString()
+      return aprobar ? 'going' : 'rechazado'
+    },
+    imagenesClub: (clubId) =>
+      Promise.resolve(
+        imagenesDemo.filter((x) => x.club_id === clubId).sort((a, b) => a.position - b.position)
+      ),
+    async subirImagenClub(clubId, archivo) {
+      const error = errorPortada(archivo)
+      if (error) throw new Error(error)
+      return typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(archivo)
+        : clubId + '/' + archivo.name
+    },
+    async guardarImagenClub(img) {
+      const i = imagenesDemo.findIndex((x) => x.id === img.id)
+      const fila: ImagenClub = {
+        id: img.id ?? 'img' + Date.now().toString(36),
+        club_id: img.club_id,
+        path: img.path,
+        url: img.url ?? img.path,
+        link_url: img.link_url?.trim() || null,
+        caption: img.caption?.trim() || null,
+        position: img.position ?? imagenesDemo.filter((x) => x.club_id === img.club_id).length,
+      }
+      if (i >= 0) imagenesDemo[i] = fila
+      else imagenesDemo.push(fila)
+    },
+    async borrarImagenClub(id) {
+      const i = imagenesDemo.findIndex((x) => x.id === id)
+      if (i >= 0) imagenesDemo.splice(i, 1)
+    },
   }
+}
+
+/** Recibo de transferencia de ejemplo (SVG) para el modo demo. */
+function reciboDemo(nombre: string): string {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="820" viewBox="0 0 600 820">' +
+    '<rect width="600" height="820" fill="#f7f7f9"/><rect x="40" y="40" width="520" height="740" rx="24" fill="#fff" stroke="#e3e1ea"/>' +
+    '<text x="300" y="120" font-family="Arial" font-size="30" font-weight="700" text-anchor="middle" fill="#1d1b22">Banco de Loja</text>' +
+    '<text x="300" y="165" font-family="Arial" font-size="20" text-anchor="middle" fill="#6b6777">Transferencia exitosa</text>' +
+    '<text x="300" y="260" font-family="Arial" font-size="56" font-weight="700" text-anchor="middle" fill="#7c3aed">$12,00</text>' +
+    '<text x="80" y="360" font-family="Arial" font-size="20" fill="#6b6777">Ordenante</text>' +
+    '<text x="520" y="360" font-family="Arial" font-size="20" text-anchor="end" fill="#1d1b22">' + nombre + '</text>' +
+    '<text x="80" y="410" font-family="Arial" font-size="20" fill="#6b6777">Beneficiario</text>' +
+    '<text x="520" y="410" font-family="Arial" font-size="20" text-anchor="end" fill="#1d1b22">Runcity</text>' +
+    '<text x="80" y="460" font-family="Arial" font-size="20" fill="#6b6777">Cuenta</text>' +
+    '<text x="520" y="460" font-family="Arial" font-size="20" text-anchor="end" fill="#1d1b22">2900123456</text>' +
+    '<text x="80" y="510" font-family="Arial" font-size="20" fill="#6b6777">Concepto</text>' +
+    '<text x="520" y="510" font-family="Arial" font-size="20" text-anchor="end" fill="#1d1b22">Nocturna Puerta</text>' +
+    '</svg>'
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+}
+
+/** PDF minimo de una pagina para el modo demo. */
+function pdfDemo(nombre: string): string {
+  const texto = 'Comprobante de pago - ' + nombre.normalize('NFD').replace(/[^\x20-\x7e]/g, '')
+  const flujo = 'BT /F1 18 Tf 60 760 Td (' + texto + ') Tj 0 -30 Td (Monto: USD 12.00) Tj ET'
+  const objetos = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    '<< /Length ' + flujo.length + ' >>\nstream\n' + flujo + '\nendstream',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]
+  let pdf = '%PDF-1.4\n'
+  const pos: number[] = []
+  objetos.forEach((o, i) => {
+    pos.push(pdf.length)
+    pdf += i + 1 + ' 0 obj\n' + o + '\nendobj\n'
+  })
+  const xref = pdf.length
+  pdf += 'xref\n0 ' + (objetos.length + 1) + '\n0000000000 65535 f \n'
+  for (const p of pos) pdf += String(p).padStart(10, '0') + ' 00000 n \n'
+  pdf += 'trailer\n<< /Size ' + (objetos.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF'
+  return 'data:application/pdf;base64,' + btoa(pdf)
 }

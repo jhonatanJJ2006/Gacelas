@@ -37,6 +37,15 @@ export function validarEvento(e: Partial<EventoAdmin>): Errores {
   const cupo = e.max_participants
   if (cupo != null && (!Number.isInteger(cupo) || cupo < 1 || cupo > 5000))
     x.max_participants = 'El cupo va de 1 a 5000 personas, o déjalo vacío.'
+  if (e.es_pagado) {
+    const precio = Number(e.precio)
+    if (e.precio == null || !Number.isFinite(precio) || precio <= 0 || precio > 99999999)
+      x.precio = 'Un evento pagado necesita un precio mayor que 0.'
+    else if (Math.round(precio * 100) !== precio * 100)
+      x.precio = 'El precio admite hasta dos decimales.'
+  }
+  if (largo(e.pago_instrucciones) > 1000)
+    x.pago_instrucciones = 'Las instrucciones de pago admiten hasta 1000 caracteres.'
   return x
 }
 
@@ -67,7 +76,19 @@ export function validarClub(c: Partial<ClubAdmin>): Errores {
   if (largo(c.city) > 60) x.city = 'La ciudad admite hasta 60 caracteres.'
   if (largo(c.meeting_place) > 120)
     x.meeting_place = 'El punto de encuentro admite hasta 120 caracteres.'
+  if (largo(c.frase) > 120) x.frase = 'La frase admite hasta 120 caracteres.'
+  const enlace = errorEnlace(c.link_url)
+  if (enlace) x.link_url = enlace
   return x
+}
+
+/** Enlace externo opcional: http o https, hasta 500 caracteres (clubs_link_url_check, 058). */
+export function errorEnlace(url: string | null | undefined): string | undefined {
+  const t = (url ?? '').trim()
+  if (!t) return undefined
+  if (!/^https?:\/\/\S+\.\S+/i.test(t)) return 'Usa un enlace completo que empiece con https://'
+  if (t.length > 500) return 'El enlace admite hasta 500 caracteres.'
+  return undefined
 }
 
 export const PATRON_USUARIO = /^[a-z0-9._]{3,30}$/
@@ -80,6 +101,7 @@ export function validarPerfil(p: Partial<PerfilEditable>): Errores {
   if (largo(p.full_name) > 80) x.full_name = 'El nombre admite hasta 80 caracteres.'
   if (largo(p.bio) > 300) x.bio = 'La biografía admite hasta 300 caracteres.'
   if (largo(p.location) > 80) x.location = 'La ubicación admite hasta 80 caracteres.'
+  if (largo(p.frase) > 120) x.frase = 'La frase admite hasta 120 caracteres.'
   return x
 }
 
