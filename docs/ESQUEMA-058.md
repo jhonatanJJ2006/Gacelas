@@ -97,7 +97,7 @@ Tabla `avisos.notifications`, vista `public.notifications`:
 
 Tipos permitidos: `like`, `comment`, `follow`, `event`, `live`, `streak`, `club`, `reporte`, `logro`, `pago`.
 
-`avisos.notifications` se agrego a la publicacion `supabase_realtime` (suscribirse a schema `avisos`, tabla `notifications`, filtro `user_id=eq.<uid>`).
+Realtime: por la regla de la migracion 033 las tablas publicadas en Realtime siguen en `public`, asi que `avisos.notifications` no se publica. Los clientes consultan la vista `public.notifications` al abrir el desplegable y cada 60 segundos mientras la app esta visible.
 
 Disparadores:
 
