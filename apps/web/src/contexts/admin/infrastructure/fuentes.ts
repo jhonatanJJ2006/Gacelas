@@ -1239,7 +1239,18 @@ export function fuenteDemo<R extends { status: string }, A, E>(
     frase: c.id === 'c1' ? 'Corremos Loja juntos, cada semana.' : null,
     link_url: c.id === 'c1' ? 'https://instagram.com/runcityloja' : null,
   }))
-  const imagenesDemo: ImagenClub[] = []
+  const imagenesDemo: ImagenClub[] = [
+    ['/images/landing-mapa-vivo.webp', 'https://instagram.com/runcityloja'],
+    ['/images/mapa-bienvenida.webp', 'https://runcity.app'],
+  ].map(([path, link_url], i) => ({
+    id: 'img' + (i + 1),
+    club_id: 'c1',
+    path,
+    url: path,
+    link_url,
+    caption: null,
+    position: i,
+  }))
   const comprobantesDemo: ComprobanteAdmin[] = [
     ['pg1', 'u2', 'andrea', 'Andrea Montaño', 25, 'recibo', 'pendiente'],
     ['pg2', 'u3', 'richard', 'Richard Carapaz', 140, 'pdf', 'pendiente'],

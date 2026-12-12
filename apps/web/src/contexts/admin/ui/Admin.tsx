@@ -16,7 +16,7 @@ import { NavegacionAdmin, type Destino } from './NavegacionAdmin'
 import { UsuariosDominio } from './Comunidad'
 import { EnVivo } from './EnVivo'
 import { Clubes } from './Clubes'
-import { Eventos } from './Eventos'
+import { EventosYPagos } from './Pagos'
 import { Rutas } from './Rutas'
 import { ConTab, Redirigir } from './Redirecciones'
 import { Resumen } from './Resumen'
@@ -174,7 +174,7 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
             path="eventos"
             element={
               <ConTab actual="eventos">
-                <Eventos f={f} />
+                <EventosYPagos f={f} />
               </ConTab>
             }
           />
