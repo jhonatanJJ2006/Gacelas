@@ -583,6 +583,11 @@ export function Feed() {
                       className={post.compartida ? 'pi-accion !text-c2-menta' : 'pi-accion'}
                     >
                       <span className="material-symbols-outlined">repeat</span>
+                      {(post.compartidos ?? 0) > 0 && (
+                        <span className="text-[12px] font-bold tabular-nums">
+                          {post.compartidos}
+                        </span>
+                      )}
                     </button>
                     <button
                       onClick={() => void compartirPost(post)}
@@ -591,9 +596,6 @@ export function Feed() {
                     >
                       <span className="material-symbols-outlined">send</span>
                     </button>
-                    <span className="ml-auto pr-2 text-[11px] text-c2-muted">
-                      {(post.compartidos ?? 0) > 0 ? `${post.compartidos} compartidos` : ''}
-                    </span>
                   </div>
                   <div className="px-4 lg:px-0">
                     <p className="text-[13.5px] font-bold text-text-primary">

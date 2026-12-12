@@ -28,6 +28,10 @@ export interface Perfil {
   nombre: string
   username: string
   bio: string
+  /** Frase del corredor en su tarjeta (hasta 120 caracteres, migracion 058). */
+  frase?: string
+  /** Codigo de su tarjeta QR para que otros lo sigan (/seguir/:codigo). */
+  qrCode?: string
   ubicacion: string
   edad: string
   genero: string

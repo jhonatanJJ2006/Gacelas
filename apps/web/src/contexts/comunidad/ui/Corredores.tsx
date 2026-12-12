@@ -104,6 +104,14 @@ export function Corredores() {
                       @{c.username}
                       {c.ubicacion ? ` · ${c.ubicacion}` : ''}
                     </p>
+                    {c.frase && (
+                      <p
+                        className="text-[12.5px] italic text-c2-muted truncate"
+                        data-testid="frase-corredor"
+                      >
+                        “{c.frase}”
+                      </p>
+                    )}
                   </div>
                   <button
                     onClick={() => void alternarSeguir(c.id)}

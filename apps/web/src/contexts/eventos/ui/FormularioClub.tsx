@@ -207,6 +207,27 @@ export function FormularioClub() {
                 onChange={(e) => set('ciudad', e.target.value)}
               />
             </Campo>
+            <Campo etiqueta="Frase del club (opcional)">
+              <input
+                aria-label="Frase del club"
+                className={campo}
+                value={b.frase}
+                maxLength={120}
+                placeholder="Corremos Loja de punta a punta"
+                onChange={(e) => set('frase', e.target.value)}
+              />
+            </Campo>
+            <Campo etiqueta="Enlace del club (opcional)">
+              <input
+                aria-label="Enlace del club"
+                className={campo}
+                value={b.enlace}
+                maxLength={300}
+                inputMode="url"
+                placeholder="instagram.com/tuclub o tu página web"
+                onChange={(e) => set('enlace', e.target.value)}
+              />
+            </Campo>
             <Campo etiqueta="Redes o contacto (opcional)">
               <input
                 aria-label="Redes o contacto"

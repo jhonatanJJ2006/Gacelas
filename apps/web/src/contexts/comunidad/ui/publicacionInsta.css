@@ -180,9 +180,12 @@
   border: 2px solid rgb(var(--c-bg-primary));
 }
 .pi-accion {
-  display: grid;
-  place-items: center;
-  width: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 40px;
+  padding: 0 4px;
   height: 40px;
   border-radius: 999px;
   color: rgb(var(--c-text-primary));

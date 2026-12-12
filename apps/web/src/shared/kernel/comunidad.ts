@@ -46,4 +46,6 @@ export interface CorredorPublico {
   username: string
   foto: string | null
   ubicacion: string
+  /** Frase del corredor (migracion 058). */
+  frase?: string
 }

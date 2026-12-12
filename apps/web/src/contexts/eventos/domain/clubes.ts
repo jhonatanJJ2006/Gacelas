@@ -40,10 +40,58 @@ export interface Club {
   ritmoSegKm: number | null
   cupo: number | null
   oculto: boolean
+  /** Frase del club en su tarjeta (migracion 058). */
+  frase?: string
+  /** Enlace externo del club: pagina, Instagram, etc. */
+  enlace?: string | null
+}
+
+/** Imagen de la galeria de un club; al tocarla abre su enlace externo si tiene. */
+export interface ImagenClub {
+  id: string
+  clubId: string
+  ruta: string
+  enlace: string | null
+  texto: string | null
+  posicion: number
+}
+
+/** Agrega https:// si falta y valida que sea un enlace web. Devuelve null si esta vacio. */
+export function normalizarEnlace(valor: string): string | null {
+  const t = valor.trim()
+  if (!t) return null
+  const conEsquema = /^https?:\/\//i.test(t) ? t : `https://${t}`
+  try {
+    const u = new URL(conEsquema)
+    if (!u.hostname.includes('.')) throw new Error('sin dominio')
+    return u.toString()
+  } catch {
+    throw new Error('El enlace no es válido. Usa una dirección web o de Instagram')
+  }
+}
+
+/** Nombre corto del destino de un enlace para mostrarlo en la imagen: "Instagram", "web". */
+export function destinoEnlace(url: string | null | undefined): string | null {
+  if (!url) return null
+  try {
+    const h = new URL(url).hostname.replace(/^www\./, '')
+    if (h.includes('instagram.')) return 'Instagram'
+    if (h.includes('facebook.')) return 'Facebook'
+    if (h.includes('tiktok.')) return 'TikTok'
+    if (h.includes('wa.me') || h.includes('whatsapp.')) return 'WhatsApp'
+    if (h.includes('strava.')) return 'Strava'
+    return h
+  } catch {
+    return null
+  }
 }
 
 /** Datos que el usuario llena al registrar o editar. */
 export interface BorradorClub {
+  /** Frase corta del club (hasta 120 caracteres). */
+  frase: string
+  /** Enlace externo del club (pagina, Instagram). */
+  enlace: string
   tipo: TipoClub
   nombre: string
   descripcion: string
@@ -102,6 +150,8 @@ export const LIMITE_CREACION: Record<TipoClub, number> = { comunidad: 3, grupo: 
 export const LIMITE_DIARIO = 3
 
 export const borradorVacio = (tipo: TipoClub): BorradorClub => ({
+  frase: '',
+  enlace: '',
   tipo,
   nombre: '',
   descripcion: '',
@@ -121,6 +171,8 @@ export const borradorVacio = (tipo: TipoClub): BorradorClub => ({
 })
 
 export const borradorDesdeClub = (c: Club): BorradorClub => ({
+  frase: c.frase ?? '',
+  enlace: c.enlace ?? '',
   tipo: c.tipo,
   nombre: c.nombre,
   descripcion: c.descripcion,

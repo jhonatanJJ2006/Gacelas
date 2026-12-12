@@ -145,6 +145,14 @@ export function Perfil() {
                   .filter(Boolean)
                   .join(' · ')}
               </p>
+              {sesion?.frase && (
+                <p
+                  className="text-[14px] font-display italic text-text-primary line-clamp-2"
+                  data-testid="frase-perfil"
+                >
+                  “{sesion.frase}”
+                </p>
+              )}
               {sesion?.bio && (
                 <p className="text-[12.5px] text-c2-muted line-clamp-2">{sesion.bio}</p>
               )}
