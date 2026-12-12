@@ -1,8 +1,13 @@
-/** Generado con `supabase gen types typescript --schema public` tras la migracion 033. No editar a mano. */
+/** Generado con `supabase gen types typescript --schema public` tras la migracion 058. No editar a mano. */
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: '14.18'
+  }
   public: {
     Tables: {
       activities: {
@@ -22,6 +27,7 @@ export type Database = {
           is_live_shared: boolean | null
           is_public: boolean | null
           likes_count: number | null
+          metricas_cliente: Json | null
           public_points: NonNullable<Json>
           reposts_count: number
           splits: NonNullable<Json>
@@ -30,6 +36,8 @@ export type Database = {
           title: string
           updated_at: string | null
           user_id: string
+          verificacion: string
+          verificada: boolean
         }
         ComputedFields: never
         Insert: {
@@ -48,6 +56,7 @@ export type Database = {
           is_live_shared?: boolean | null
           is_public?: boolean | null
           likes_count?: number | null
+          metricas_cliente?: Json | null
           public_points?: NonNullable<Json>
           reposts_count?: number
           splits?: NonNullable<Json>
@@ -56,6 +65,8 @@ export type Database = {
           title: string
           updated_at?: string | null
           user_id: string
+          verificacion?: string
+          verificada?: boolean
         }
         Update: {
           activity_type?: Database['public']['Enums']['activity_type'] | null
@@ -73,6 +84,7 @@ export type Database = {
           is_live_shared?: boolean | null
           is_public?: boolean | null
           likes_count?: number | null
+          metricas_cliente?: Json | null
           public_points?: NonNullable<Json>
           reposts_count?: number
           splits?: NonNullable<Json>
@@ -81,6 +93,8 @@ export type Database = {
           title?: string
           updated_at?: string | null
           user_id?: string
+          verificacion?: string
+          verificada?: boolean
         }
         Relationships: []
       }
@@ -199,6 +213,7 @@ export type Database = {
           created_at: string | null
           id: string
           post_id: string
+          updated_at: string
           user_id: string
         }
         ComputedFields: never
@@ -207,6 +222,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           post_id: string
+          updated_at?: string
           user_id: string
         }
         Update: {
@@ -214,6 +230,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           post_id?: string
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -222,17 +239,20 @@ export type Database = {
         Row: {
           created_at: string | null
           post_id: string
+          updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string | null
           post_id: string
+          updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string | null
           post_id?: string
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -318,11 +338,11 @@ export type Database = {
     Views: {
       activity_summaries: {
         Row: {
-          activity_id: string
+          activity_id: string | null
           distance_meters: number | null
           duration_seconds: number | null
-          point_count: number
-          updated_at: string
+          point_count: number | null
+          updated_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -343,28 +363,31 @@ export type Database = {
       }
       activity_tracks: {
         Row: {
-          activity_id: string
-          points: NonNullable<Json>
-          user_id: string
+          activity_id: string | null
+          points: Json | null
+          updated_at: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
           activity_id?: string | null
           points?: Json | null
+          updated_at?: string | null
           user_id?: string | null
         }
         Update: {
           activity_id?: string | null
           points?: Json | null
+          updated_at?: string | null
           user_id?: string | null
         }
         Relationships: []
       }
       app_settings: {
         Row: {
-          key: string
-          updated_at: string
-          value: NonNullable<Json>
+          key: string | null
+          updated_at: string | null
+          value: Json | null
         }
         ComputedFields: never
         Insert: {
@@ -379,13 +402,87 @@ export type Database = {
         }
         Relationships: []
       }
+      catalogo_logros: {
+        Row: {
+          categoria: string | null
+          code: string | null
+          como_conseguirlo: string | null
+          descripcion: string | null
+          medalla_origen: string | null
+          meta: number | null
+          orden: number | null
+          titulo: string | null
+          unidad: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          categoria?: string | null
+          code?: string | null
+          como_conseguirlo?: string | null
+          descripcion?: string | null
+          medalla_origen?: string | null
+          meta?: number | null
+          orden?: number | null
+          titulo?: string | null
+          unidad?: string | null
+        }
+        Update: {
+          categoria?: string | null
+          code?: string | null
+          como_conseguirlo?: string | null
+          descripcion?: string | null
+          medalla_origen?: string | null
+          meta?: number | null
+          orden?: number | null
+          titulo?: string | null
+          unidad?: string | null
+        }
+        Relationships: []
+      }
+      club_images: {
+        Row: {
+          caption: string | null
+          club_id: string | null
+          created_at: string | null
+          created_by: string | null
+          id: string | null
+          link_url: string | null
+          path: string | null
+          position: number | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string | null
+          club_id?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          id?: string | null
+          link_url?: string | null
+          path?: string | null
+          position?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          caption?: string | null
+          club_id?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          id?: string | null
+          link_url?: string | null
+          path?: string | null
+          position?: number | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       club_members: {
         Row: {
-          club_id: string
-          created_at: string
-          role: string
-          status: string
-          user_id: string
+          club_id: string | null
+          created_at: string | null
+          role: string | null
+          status: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -406,30 +503,32 @@ export type Database = {
       }
       clubs: {
         Row: {
-          city: string
+          city: string | null
           community_id: string | null
           contact: string | null
           cover_path: string | null
-          created_at: string
-          description: string
+          created_at: string | null
+          description: string | null
+          frase: string | null
           hidden_at: string | null
-          id: string
-          kind: string
-          level: string
-          location: string
+          id: string | null
+          kind: string | null
+          level: string | null
+          link_url: string | null
+          location: string | null
           logo_path: string | null
           max_members: number | null
           meeting_lat: number | null
           meeting_lng: number | null
           meeting_place: string | null
-          members_count: number
-          name: string
-          owner_id: string
+          members_count: number | null
+          name: string | null
+          owner_id: string | null
           pace_s_km: number | null
-          requires_approval: boolean
-          training_days: number[]
+          requires_approval: boolean | null
+          training_days: number[] | null
           training_time: string | null
-          updated_at: string
+          updated_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -439,10 +538,12 @@ export type Database = {
           cover_path?: string | null
           created_at?: string | null
           description?: string | null
+          frase?: string | null
           hidden_at?: string | null
           id?: string | null
           kind?: string | null
           level?: string | null
+          link_url?: string | null
           location?: string | null
           logo_path?: string | null
           max_members?: number | null
@@ -465,10 +566,12 @@ export type Database = {
           cover_path?: string | null
           created_at?: string | null
           description?: string | null
+          frase?: string | null
           hidden_at?: string | null
           id?: string | null
           kind?: string | null
           level?: string | null
+          link_url?: string | null
           location?: string | null
           logo_path?: string | null
           max_members?: number | null
@@ -488,12 +591,12 @@ export type Database = {
       }
       consents: {
         Row: {
-          created_at: string
-          granted: boolean
-          id: string
-          kind: string
-          user_id: string
-          version: string
+          created_at: string | null
+          granted: boolean | null
+          id: string | null
+          kind: string | null
+          user_id: string | null
+          version: string | null
         }
         ComputedFields: never
         Insert: {
@@ -516,12 +619,12 @@ export type Database = {
       }
       content_report_actions: {
         Row: {
-          action: string
-          created_at: string
-          id: string
+          action: string | null
+          created_at: string | null
+          id: string | null
           moderator_id: string | null
-          note: string
-          report_id: string
+          note: string | null
+          report_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -545,19 +648,20 @@ export type Database = {
       content_reports: {
         Row: {
           assigned_to: string | null
-          created_at: string
-          detail: string
-          id: string
+          created_at: string | null
+          detail: string | null
+          id: string | null
           legacy_post_report_id: string | null
-          reason: string
-          reporter_id: string
-          resolution_note: string
+          priority: string | null
+          reason: string | null
+          reporter_id: string | null
+          resolution_note: string | null
           resolved_at: string | null
           resolved_by: string | null
-          status: string
-          target_id: string
-          target_type: string
-          updated_at: string
+          status: string | null
+          target_id: string | null
+          target_type: string | null
+          updated_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -566,6 +670,7 @@ export type Database = {
           detail?: string | null
           id?: string | null
           legacy_post_report_id?: string | null
+          priority?: string | null
           reason?: string | null
           reporter_id?: string | null
           resolution_note?: string | null
@@ -582,6 +687,7 @@ export type Database = {
           detail?: string | null
           id?: string | null
           legacy_post_report_id?: string | null
+          priority?: string | null
           reason?: string | null
           reporter_id?: string | null
           resolution_note?: string | null
@@ -594,11 +700,57 @@ export type Database = {
         }
         Relationships: []
       }
+      event_payments: {
+        Row: {
+          comprobante_path: string | null
+          created_at: string | null
+          estado: string | null
+          event_id: string | null
+          id: string | null
+          monto: number | null
+          motivo_rechazo: string | null
+          referencia: string | null
+          revisado_at: string | null
+          revisado_por: string | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          comprobante_path?: string | null
+          created_at?: string | null
+          estado?: string | null
+          event_id?: string | null
+          id?: string | null
+          monto?: number | null
+          motivo_rechazo?: string | null
+          referencia?: string | null
+          revisado_at?: string | null
+          revisado_por?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          comprobante_path?: string | null
+          created_at?: string | null
+          estado?: string | null
+          event_id?: string | null
+          id?: string | null
+          monto?: number | null
+          motivo_rechazo?: string | null
+          referencia?: string | null
+          revisado_at?: string | null
+          revisado_por?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       event_reminders: {
         Row: {
-          event_id: string
-          kind: string
-          user_id: string
+          event_id: string | null
+          kind: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -609,6 +761,34 @@ export type Database = {
         Update: {
           event_id?: string | null
           kind?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      event_results: {
+        Row: {
+          created_at: string | null
+          distance_km: number | null
+          event_id: string | null
+          position: number | null
+          time_seconds: number | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          distance_km?: number | null
+          event_id?: string | null
+          position?: number | null
+          time_seconds?: number | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          distance_km?: number | null
+          event_id?: string | null
+          position?: number | null
+          time_seconds?: number | null
           user_id?: string | null
         }
         Relationships: []
@@ -616,86 +796,107 @@ export type Database = {
       event_rsvps: {
         Row: {
           created_at: string | null
-          event_id: string
-          status: string
-          user_id: string
+          event_id: string | null
+          status: string | null
+          updated_at: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string | null
           event_id?: string | null
           status?: string | null
+          updated_at?: string | null
           user_id?: string | null
         }
         Update: {
           created_at?: string | null
           event_id?: string | null
           status?: string | null
+          updated_at?: string | null
           user_id?: string | null
         }
         Relationships: []
       }
       events: {
         Row: {
-          base_participants: number
+          base_participants: number | null
           club_id: string | null
+          cover_url: string | null
           created_at: string | null
           created_by: string | null
-          date_label: string
-          description: string
-          distance_km: number
-          id: string
-          kind: string
-          location: string
+          date_label: string | null
+          description: string | null
+          distance_km: number | null
+          es_pagado: boolean | null
+          id: string | null
+          kind: string | null
+          location: string | null
           max_participants: number | null
           meeting_lat: number | null
           meeting_lng: number | null
-          published: boolean
+          moneda: string | null
+          pago_instrucciones: string | null
+          precio: number | null
+          published: boolean | null
           route_id: string | null
           starts_at: string | null
-          time_label: string
-          title: string
+          time_label: string | null
+          title: string | null
+          updated_at: string | null
         }
         ComputedFields: never
         Insert: {
           base_participants?: number | null
           club_id?: string | null
+          cover_url?: string | null
           created_at?: string | null
           created_by?: string | null
           date_label?: string | null
           description?: string | null
           distance_km?: number | null
+          es_pagado?: boolean | null
           id?: string | null
           kind?: string | null
           location?: string | null
           max_participants?: number | null
           meeting_lat?: number | null
           meeting_lng?: number | null
+          moneda?: string | null
+          pago_instrucciones?: string | null
+          precio?: number | null
           published?: boolean | null
           route_id?: string | null
           starts_at?: string | null
           time_label?: string | null
           title?: string | null
+          updated_at?: string | null
         }
         Update: {
           base_participants?: number | null
           club_id?: string | null
+          cover_url?: string | null
           created_at?: string | null
           created_by?: string | null
           date_label?: string | null
           description?: string | null
           distance_km?: number | null
+          es_pagado?: boolean | null
           id?: string | null
           kind?: string | null
           location?: string | null
           max_participants?: number | null
           meeting_lat?: number | null
           meeting_lng?: number | null
+          moneda?: string | null
+          pago_instrucciones?: string | null
+          precio?: number | null
           published?: boolean | null
           route_id?: string | null
           starts_at?: string | null
           time_label?: string | null
           title?: string | null
+          updated_at?: string | null
         }
         Relationships: []
       }
@@ -745,14 +946,14 @@ export type Database = {
       }
       importaciones_ecu911: {
         Row: {
-          archivo: string
-          estado: string
-          fecha: string
-          filas: number
-          filas_loja: number
-          id: number
+          archivo: string | null
+          estado: string | null
+          fecha: string | null
+          filas: number | null
+          filas_loja: number | null
+          id: number | null
           mensaje: string | null
-          periodo: string
+          periodo: string | null
         }
         ComputedFields: never
         Insert: {
@@ -779,16 +980,16 @@ export type Database = {
       }
       incidentes_agregados: {
         Row: {
-          anio: number
-          cod_parroquia: string
-          conteo: number
-          dia_semana: number
-          fecha_carga: string
-          fuente: string
-          id: number
-          mes: number
-          servicio: string
-          subtipo: string
+          anio: number | null
+          cod_parroquia: string | null
+          conteo: number | null
+          dia_semana: number | null
+          fecha_carga: string | null
+          fuente: string | null
+          id: number | null
+          mes: number | null
+          servicio: string | null
+          subtipo: string | null
         }
         ComputedFields: never
         Insert: {
@@ -819,9 +1020,9 @@ export type Database = {
       }
       incidentes_confirmaciones: {
         Row: {
-          created_at: string
-          incidente_id: string
-          user_id: string
+          created_at: string | null
+          incidente_id: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -838,15 +1039,15 @@ export type Database = {
       }
       incidentes_publicos: {
         Row: {
-          confirmaciones: number
+          confirmaciones: number | null
           descripcion: string | null
-          estado: string
-          fotos: string[]
-          id: string
+          estado: string | null
+          fotos: string[] | null
+          id: string | null
           lat: number | null
           lng: number | null
           ocurrido_hora: string | null
-          tipo: string
+          tipo: string | null
         }
         ComputedFields: never
         Insert: {
@@ -875,17 +1076,17 @@ export type Database = {
       }
       incidentes_usuario: {
         Row: {
-          confirmaciones: number
-          created_at: string
+          confirmaciones: number | null
+          created_at: string | null
           descripcion: string | null
           direccion: string | null
-          estado: string
-          fotos: string[]
+          estado: string | null
+          fotos: string[] | null
           geom: unknown
-          id: string
-          ocurrido_at: string
-          tipo: string
-          user_id: string
+          id: string | null
+          ocurrido_at: string | null
+          tipo: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -918,9 +1119,9 @@ export type Database = {
       }
       legal_versions: {
         Row: {
-          kind: string
-          published_at: string
-          version: string
+          kind: string | null
+          published_at: string | null
+          version: string | null
         }
         ComputedFields: never
         Insert: {
@@ -937,9 +1138,9 @@ export type Database = {
       }
       live_private: {
         Row: {
-          session_id: string
-          start_lat: number
-          start_lng: number
+          session_id: string | null
+          start_lat: number | null
+          start_lng: number | null
         }
         ComputedFields: never
         Insert: {
@@ -956,11 +1157,11 @@ export type Database = {
       }
       live_sharing_settings: {
         Row: {
-          audience: string
-          enabled: boolean
-          notify_followers: boolean
-          updated_at: string
-          user_id: string
+          audience: string | null
+          enabled: boolean | null
+          notify_followers: boolean | null
+          updated_at: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -981,28 +1182,37 @@ export type Database = {
       }
       notifications: {
         Row: {
-          actor_name: string
+          actor_id: string | null
+          actor_name: string | null
           created_at: string | null
-          id: string
-          message: string
-          read: boolean
-          type: string
-          user_id: string
+          data: Json | null
+          id: string | null
+          link: string | null
+          message: string | null
+          read: boolean | null
+          type: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
+          actor_id?: string | null
           actor_name?: string | null
           created_at?: string | null
+          data?: Json | null
           id?: string | null
+          link?: string | null
           message?: string | null
           read?: boolean | null
           type?: string | null
           user_id?: string | null
         }
         Update: {
+          actor_id?: string | null
           actor_name?: string | null
           created_at?: string | null
+          data?: Json | null
           id?: string | null
+          link?: string | null
           message?: string | null
           read?: boolean | null
           type?: string | null
@@ -1012,12 +1222,12 @@ export type Database = {
       }
       parroquias: {
         Row: {
-          canton: string
-          cod_parroquia: string
+          canton: string | null
+          cod_parroquia: string | null
           geom: unknown
-          nombre: string
+          nombre: string | null
           poblacion: number | null
-          provincia: string
+          provincia: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1038,36 +1248,14 @@ export type Database = {
         }
         Relationships: []
       }
-      pg_all_foreign_keys: {
-        Row: {
-          fk_columns: unknown[] | null
-          fk_constraint_name: unknown
-          fk_schema_name: unknown
-          fk_table_name: unknown
-          fk_table_oid: unknown
-          is_deferrable: boolean | null
-          is_deferred: boolean | null
-          match_type: string | null
-          on_delete: string | null
-          on_update: string | null
-          pk_columns: unknown[] | null
-          pk_constraint_name: unknown
-          pk_index_name: unknown
-          pk_schema_name: unknown
-          pk_table_name: unknown
-          pk_table_oid: unknown
-        }
-        ComputedFields: never
-        Relationships: []
-      }
       post_images: {
         Row: {
-          activity_id: string
-          created_at: string
-          id: string
-          path: string
-          position: number
-          user_id: string
+          activity_id: string | null
+          created_at: string | null
+          id: string | null
+          path: string | null
+          position: number | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1090,14 +1278,14 @@ export type Database = {
       }
       post_reports: {
         Row: {
-          created_at: string
-          detail: string
-          id: string
-          post_id: string
-          reason: string
-          reporter_id: string
+          created_at: string | null
+          detail: string | null
+          id: string | null
+          post_id: string | null
+          reason: string | null
+          reporter_id: string | null
           resolved_by: string | null
-          status: string
+          status: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1128,14 +1316,16 @@ export type Database = {
           avatar_url: string | null
           bio: string | null
           created_at: string | null
+          frase: string | null
           full_name: string | null
           gender: string | null
-          id: string
+          id: string | null
           location: string | null
           privacy_level: Database['public']['Enums']['privacy_level'] | null
+          qr_code: string | null
           suspended_at: string | null
           updated_at: string | null
-          username: string
+          username: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1143,11 +1333,13 @@ export type Database = {
           avatar_url?: string | null
           bio?: string | null
           created_at?: string | null
+          frase?: string | null
           full_name?: string | null
           gender?: string | null
           id?: string | null
           location?: string | null
           privacy_level?: Database['public']['Enums']['privacy_level'] | null
+          qr_code?: string | null
           suspended_at?: string | null
           updated_at?: string | null
           username?: string | null
@@ -1157,11 +1349,13 @@ export type Database = {
           avatar_url?: string | null
           bio?: string | null
           created_at?: string | null
+          frase?: string | null
           full_name?: string | null
           gender?: string | null
           id?: string | null
           location?: string | null
           privacy_level?: Database['public']['Enums']['privacy_level'] | null
+          qr_code?: string | null
           suspended_at?: string | null
           updated_at?: string | null
           username?: string | null
@@ -1171,11 +1365,11 @@ export type Database = {
       report_target_types: {
         Row: {
           autor_fn: unknown
-          created_at: string
-          etiqueta: string
-          key: string
+          created_at: string | null
+          etiqueta: string | null
+          key: string | null
           ocultar_fn: unknown
-          referencia: string
+          referencia: string | null
           resolver_fn: unknown
           resumen_fn: unknown
         }
@@ -1202,11 +1396,39 @@ export type Database = {
         }
         Relationships: []
       }
+      respuestas_rapidas: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          id: string | null
+          texto: string | null
+          titulo: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          id?: string | null
+          texto?: string | null
+          titulo?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          id?: string | null
+          texto?: string | null
+          titulo?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       route_likes: {
         Row: {
-          created_at: string
-          route_id: string
-          user_id: string
+          created_at: string | null
+          route_id: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1223,11 +1445,11 @@ export type Database = {
       }
       route_photos: {
         Row: {
-          created_at: string
-          id: string
-          path: string
-          route_id: string
-          user_id: string
+          created_at: string | null
+          id: string | null
+          path: string | null
+          route_id: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1248,12 +1470,12 @@ export type Database = {
       }
       route_reviews: {
         Row: {
-          comment: string
-          created_at: string
-          id: string
-          rating: number
-          route_id: string
-          user_id: string
+          comment: string | null
+          created_at: string | null
+          id: string | null
+          rating: number | null
+          route_id: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1276,10 +1498,10 @@ export type Database = {
       }
       route_runs: {
         Row: {
-          activity_id: string
-          created_at: string
-          route_id: string
-          user_id: string
+          activity_id: string | null
+          created_at: string | null
+          route_id: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1296,34 +1518,65 @@ export type Database = {
         }
         Relationships: []
       }
+      route_suggestions: {
+        Row: {
+          created_at: string | null
+          dia: string | null
+          indice: number | null
+          nivel: string | null
+          objetivo_km: number | null
+          route_id: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          dia?: string | null
+          indice?: number | null
+          nivel?: string | null
+          objetivo_km?: number | null
+          route_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          dia?: string | null
+          indice?: number | null
+          nivel?: string | null
+          objetivo_km?: number | null
+          route_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       routes: {
         Row: {
           author_id: string | null
           category: string | null
           created_at: string | null
-          description: string
-          difficulty: string
-          distance_km: number
-          elevation_loss_m: number
-          elevation_m: number
-          elevation_profile: NonNullable<Json>
+          description: string | null
+          difficulty: string | null
+          distance_km: number | null
+          elevation_loss_m: number | null
+          elevation_m: number | null
+          elevation_profile: Json | null
           geom: unknown
-          id: string
-          is_official: boolean
-          is_public: boolean
+          id: string | null
+          is_official: boolean | null
+          is_public: boolean | null
           license: string | null
-          likes_count: number
-          name: string
-          origin: string
-          path: NonNullable<Json>
+          likes_count: number | null
+          name: string | null
+          origin: string | null
+          path: Json | null
           rating_avg: number | null
-          rating_count: number
+          rating_count: number | null
           slug: string | null
           source: string | null
           source_activity_id: string | null
           start_point: unknown
           surface: string | null
-          tags: string[]
+          tags: string[] | null
         }
         ComputedFields: never
         Insert: {
@@ -1387,48 +1640,125 @@ export type Database = {
       saved_routes: {
         Row: {
           created_at: string | null
-          route_id: string
-          user_id: string
+          route_id: string | null
+          updated_at: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string | null
           route_id?: string | null
+          updated_at?: string | null
           user_id?: string | null
         }
         Update: {
           created_at?: string | null
           route_id?: string | null
+          updated_at?: string | null
           user_id?: string | null
         }
         Relationships: []
       }
-      tap_funky: {
+      seguridad_rutas_cache: {
         Row: {
-          args: string | null
-          is_definer: boolean | null
-          is_strict: boolean | null
-          is_visible: boolean | null
-          kind: unknown
-          langoid: unknown
-          name: unknown
-          oid: unknown
-          owner: unknown
-          returns: string | null
-          returns_set: boolean | null
-          schema: unknown
-          volatility: string | null
+          dia: string | null
+          hora: number | null
+          indice: number | null
+          nivel: string | null
+          puntaje: number | null
+          reportes_30d: number | null
+          reportes_7d: number | null
+          route_id: string | null
         }
         ComputedFields: never
+        Insert: {
+          dia?: string | null
+          hora?: number | null
+          indice?: number | null
+          nivel?: string | null
+          puntaje?: number | null
+          reportes_30d?: number | null
+          reportes_7d?: number | null
+          route_id?: string | null
+        }
+        Update: {
+          dia?: string | null
+          hora?: number | null
+          indice?: number | null
+          nivel?: string | null
+          puntaje?: number | null
+          reportes_30d?: number | null
+          reportes_7d?: number | null
+          route_id?: string | null
+        }
+        Relationships: []
+      }
+      sos_alertas: {
+        Row: {
+          ended_at: string | null
+          id: string | null
+          last_at: string | null
+          last_lat: number | null
+          last_lng: number | null
+          points: Json | null
+          started_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ended_at?: string | null
+          id?: string | null
+          last_at?: string | null
+          last_lat?: number | null
+          last_lng?: number | null
+          points?: Json | null
+          started_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          ended_at?: string | null
+          id?: string | null
+          last_at?: string | null
+          last_lat?: number | null
+          last_lng?: number | null
+          points?: Json | null
+          started_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      sync_borrados: {
+        Row: {
+          clave: string | null
+          deleted_at: string | null
+          id: number | null
+          tabla: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          clave?: string | null
+          deleted_at?: string | null
+          id?: number | null
+          tabla?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          clave?: string | null
+          deleted_at?: string | null
+          id?: number | null
+          tabla?: string | null
+          user_id?: string | null
+        }
         Relationships: []
       }
       track_batches: {
         Row: {
-          activity_id: string
-          client_batch_id: string
-          created_at: string
-          id: string
-          point_count: number
+          activity_id: string | null
+          client_batch_id: string | null
+          created_at: string | null
+          id: string | null
+          point_count: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1450,14 +1780,14 @@ export type Database = {
       track_points: {
         Row: {
           accuracy_meters: number | null
-          activity_id: string
+          activity_id: string | null
           bearing_degrees: number | null
           created_at: string | null
           elevation_meters: number | null
-          id: string
+          id: string | null
           location: unknown
           speed_mps: number | null
-          timestamp: string
+          timestamp: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1486,9 +1816,9 @@ export type Database = {
       }
       user_achievements: {
         Row: {
-          code: string
-          unlocked_at: string
-          user_id: string
+          code: string | null
+          unlocked_at: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1505,9 +1835,9 @@ export type Database = {
       }
       user_roles: {
         Row: {
-          granted_at: string
-          role: string
-          user_id: string
+          granted_at: string | null
+          role: string | null
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1524,14 +1854,15 @@ export type Database = {
       }
       user_settings: {
         Row: {
-          hide_home: boolean
-          home_radius_m: number
-          precise_location: boolean
-          prefs: NonNullable<Json>
+          hide_home: boolean | null
+          home_radius_m: number | null
+          precise_location: boolean | null
+          prefs: Json | null
           updated_at: string | null
-          user_id: string
-          visibility: Database['public']['Enums']['privacy_level']
-          weekly_goal_runs: number
+          user_id: string | null
+          visibility: Database['public']['Enums']['privacy_level'] | null
+          weekly_goal_km: number | null
+          weekly_goal_runs: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1542,6 +1873,7 @@ export type Database = {
           updated_at?: string | null
           user_id?: string | null
           visibility?: Database['public']['Enums']['privacy_level'] | null
+          weekly_goal_km?: number | null
           weekly_goal_runs?: number | null
         }
         Update: {
@@ -1552,21 +1884,22 @@ export type Database = {
           updated_at?: string | null
           user_id?: string | null
           visibility?: Database['public']['Enums']['privacy_level'] | null
+          weekly_goal_km?: number | null
           weekly_goal_runs?: number | null
         }
         Relationships: []
       }
       user_streaks: {
         Row: {
-          best_daily: number
-          best_weekly: number
-          current_daily: number
-          current_weekly: number
+          best_daily: number | null
+          best_weekly: number | null
+          current_daily: number | null
+          current_weekly: number | null
           last_active_date: string | null
-          runs_this_week: number
-          updated_at: string
-          user_id: string
-          weekly_goal_runs: number
+          runs_this_week: number | null
+          updated_at: string | null
+          user_id: string | null
+          weekly_goal_runs: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1593,63 +1926,159 @@ export type Database = {
         }
         Relationships: []
       }
+      uso_app: {
+        Row: {
+          plataforma: string | null
+          user_id: string | null
+          version_code: number | null
+          version_name: string | null
+          visto_en: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          plataforma?: string | null
+          user_id?: string | null
+          version_code?: number | null
+          version_name?: string | null
+          visto_en?: string | null
+        }
+        Update: {
+          plataforma?: string | null
+          user_id?: string | null
+          version_code?: number | null
+          version_name?: string | null
+          visto_en?: string | null
+        }
+        Relationships: []
+      }
+      versiones_app: {
+        Row: {
+          apk_bytes: number | null
+          canal: string | null
+          notas: string | null
+          plataforma: string | null
+          publicada_en: string | null
+          version_code: number | null
+          version_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          apk_bytes?: number | null
+          canal?: string | null
+          notas?: string | null
+          plataforma?: string | null
+          publicada_en?: string | null
+          version_code?: number | null
+          version_name?: string | null
+        }
+        Update: {
+          apk_bytes?: number | null
+          canal?: string | null
+          notas?: string | null
+          plataforma?: string | null
+          publicada_en?: string | null
+          version_code?: number | null
+          version_name?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
-      _cleanup: { Args: Record<PropertyKey, never>; Returns: boolean }
-      _contract_on: { Args: { '': string }; Returns: unknown }
-      _currtest: { Args: Record<PropertyKey, never>; Returns: number }
-      _db_privs: { Args: Record<PropertyKey, never>; Returns: unknown[] }
-      _extensions: { Args: Record<PropertyKey, never>; Returns: unknown[] }
-      _get: { Args: { '': string }; Returns: number }
-      _get_latest: { Args: { '': string }; Returns: number[] }
-      _get_note: { Args: { '': string }; Returns: string }
-      _is_verbose: { Args: Record<PropertyKey, never>; Returns: boolean }
       _postgis_deprecate: {
         Args: { newname: string; oldname: string; version: string }
         Returns: undefined
       }
-      _postgis_index_extent: { Args: { col: string; tbl: unknown }; Returns: unknown }
-      _postgis_pgsql_version: { Args: Record<PropertyKey, never>; Returns: string }
-      _postgis_scripts_pgsql_version: { Args: Record<PropertyKey, never>; Returns: string }
+      _postgis_index_extent: {
+        Args: { col: string; tbl: unknown }
+        Returns: unknown
+      }
+      _postgis_pgsql_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      _postgis_scripts_pgsql_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       _postgis_selectivity: {
         Args: { att_name: string; geom: unknown; mode?: string; tbl: unknown }
         Returns: number
       }
-      _postgis_stats: { Args: { ''?: string; att_name: string; tbl: unknown }; Returns: string }
-      _prokind: { Args: { p_oid: unknown }; Returns: unknown }
-      _query: { Args: { '': string }; Returns: string }
-      _refine_vol: { Args: { '': string }; Returns: string }
-      _st_3dintersects: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _st_contains: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _st_containsproperly: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      _postgis_stats: {
+        Args: { ''?: string; att_name: string; tbl: unknown }
+        Returns: string
+      }
+      _st_3dintersects: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_contains: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_containsproperly: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
       _st_coveredby:
         | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
         | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       _st_covers:
         | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
         | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _st_crosses: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      _st_crosses: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
       _st_dwithin: {
-        Args: { geog1: unknown; geog2: unknown; tolerance: number; use_spheroid?: boolean }
+        Args: {
+          geog1: unknown
+          geog2: unknown
+          tolerance: number
+          use_spheroid?: boolean
+        }
         Returns: boolean
       }
       _st_equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _st_intersects: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _st_linecrossingdirection: { Args: { line1: unknown; line2: unknown }; Returns: number }
-      _st_longestline: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      _st_maxdistance: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-      _st_orderingequals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _st_overlaps: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      _st_intersects: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_linecrossingdirection: {
+        Args: { line1: unknown; line2: unknown }
+        Returns: number
+      }
+      _st_longestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      _st_maxdistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      _st_orderingequals: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_overlaps: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
       _st_sortablehash: { Args: { geom: unknown }; Returns: number }
-      _st_touches: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      _st_touches: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
       _st_voronoi: {
-        Args: { clip?: unknown; g1: unknown; return_polygons?: boolean; tolerance?: number }
+        Args: {
+          clip?: unknown
+          g1: unknown
+          return_polygons?: boolean
+          tolerance?: number
+        }
         Returns: unknown
       }
       _st_within: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _table_privs: { Args: Record<PropertyKey, never>; Returns: unknown[] }
-      _temptypes: { Args: { '': string }; Returns: string }
-      _todo: { Args: Record<PropertyKey, never>; Returns: string }
       addauth: { Args: { '': string }; Returns: boolean }
       addgeometrycolumn:
         | {
@@ -1688,6 +2117,12 @@ export type Database = {
             }
             Returns: string
           }
+      admin_actividad_reciente: { Args: { limite?: number }; Returns: Json }
+      admin_borrar_respuesta_rapida: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      admin_club_ficha: { Args: { club: string }; Returns: Json }
       admin_cola_reportes: {
         Args: { estado?: string; tipo?: string }
         Returns: {
@@ -1705,9 +2140,118 @@ export type Database = {
           updated_at: string
         }[]
       }
-      admin_estadisticas: { Args: { desde: string; hasta: string }; Returns: Json }
+      admin_cola_reportes_sla: {
+        Args: { estado?: string; tipo?: string }
+        Returns: {
+          acciones: Json
+          created_at: string
+          detail: string
+          id: string
+          prioridad: string
+          reason: string
+          reportante: string
+          resumen: string
+          status: string
+          target_id: string
+          target_type: string
+          total_reportes: number
+          updated_at: string
+          vence_en: string
+        }[]
+      }
+      admin_comprobantes: {
+        Args: { p_estado?: string; p_event_id?: string }
+        Returns: {
+          avatar_url: string
+          comprobante_path: string
+          created_at: string
+          estado: string
+          event_id: string
+          evento: string
+          full_name: string
+          id: string
+          moneda: string
+          monto: number
+          motivo_rechazo: string
+          precio: number
+          referencia: string
+          revisado_at: string
+          revisado_por: string
+          user_id: string
+          username: string
+        }[]
+      }
+      admin_editar_perfil: {
+        Args: {
+          p_bio: string
+          p_full_name: string
+          p_location: string
+          p_username: string
+          uid: string
+        }
+        Returns: undefined
+      }
+      admin_estadisticas: {
+        Args: { desde: string; hasta: string }
+        Returns: Json
+      }
+      admin_evento_ficha: { Args: { evento: string }; Returns: Json }
+      admin_guardar_respuesta_rapida: {
+        Args: { p_id: string; p_texto: string; p_titulo: string }
+        Returns: string
+      }
+      admin_horas_sla: { Args: { prioridad: string }; Returns: number }
       admin_metricas: { Args: Record<PropertyKey, never>; Returns: Json }
-      admin_suspender: { Args: { suspender: boolean; uid: string }; Returns: undefined }
+      admin_muestra_trazo: { Args: { n?: number; trazo: Json }; Returns: Json }
+      admin_prioridad_reporte: {
+        Args: { prioridad: string; reporte: string }
+        Returns: undefined
+      }
+      admin_rachas: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_respuestas_rapidas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          texto: string
+          titulo: string
+          updated_at: string
+        }[]
+      }
+      admin_revisar_comprobante: {
+        Args: { p_aprobar: boolean; p_motivo?: string; p_pago: string }
+        Returns: string
+      }
+      admin_ruta_ficha: { Args: { ruta: string }; Returns: Json }
+      admin_sos_alertas: {
+        Args: { horas?: number }
+        Returns: {
+          activa: boolean
+          ended_at: string
+          id: string
+          last_at: string
+          lat: number
+          lng: number
+          nombre: string
+          puntos: number
+          started_at: string
+          user_id: string
+        }[]
+      }
+      admin_suspender: {
+        Args: { suspender: boolean; uid: string }
+        Returns: undefined
+      }
+      admin_ultimo_acceso: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          plataforma: string
+          ultimo_acceso: string
+          ultimo_inicio_sesion: string
+          version_name: string
+        }[]
+      }
+      admin_usuario_ficha: { Args: { uid: string }; Returns: Json }
       admin_usuarios: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1722,40 +2266,41 @@ export type Database = {
           username: string
         }[]
       }
+      admin_versiones_en_uso: {
+        Args: { dias?: number }
+        Returns: {
+          plataforma: string
+          ultimo: string
+          usuarios: number
+          version_code: number
+          version_name: string
+        }[]
+      }
+      admin_versiones_publicadas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          apk_bytes: number
+          canal: string
+          notas: string
+          plataforma: string
+          publicada_en: string
+          version_code: number
+          version_name: string
+        }[]
+      }
       append_track_batch: {
-        Args: { p_activity_id: string; p_client_batch_id: string; p_points: Json }
+        Args: {
+          p_activity_id: string
+          p_client_batch_id: string
+          p_points: Json
+        }
         Returns: number
       }
-      avisar_rachas_en_riesgo: { Args: Record<PropertyKey, never>; Returns: number }
+      avisar_rachas_en_riesgo: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       can_view_user: { Args: { owner: string }; Returns: boolean }
-      col_is_null:
-        | {
-            Args: {
-              column_name: unknown
-              description?: string
-              schema_name: unknown
-              table_name: unknown
-            }
-            Returns: string
-          }
-        | {
-            Args: { column_name: unknown; description?: string; table_name: unknown }
-            Returns: string
-          }
-      col_not_null:
-        | {
-            Args: {
-              column_name: unknown
-              description?: string
-              schema_name: unknown
-              table_name: unknown
-            }
-            Returns: string
-          }
-        | {
-            Args: { column_name: unknown; description?: string; table_name: unknown }
-            Returns: string
-          }
       comentarios_publicacion: {
         Args: { p_post: string }
         Returns: {
@@ -1766,7 +2311,10 @@ export type Database = {
           user_id: string
         }[]
       }
-      consentimiento_vigente: { Args: { tipo: string; uid: string }; Returns: boolean }
+      consentimiento_vigente: {
+        Args: { tipo: string; uid: string }
+        Returns: boolean
+      }
       corredores_ruta: {
         Args: { ruta: string }
         Returns: {
@@ -1778,24 +2326,10 @@ export type Database = {
           veces: number
         }[]
       }
-      diag:
-        | {
-            Args: { msg: unknown }
-            Returns: {
-              error: true
-            } & 'Could not choose the best candidate function between: public.diag(msg => text), public.diag(msg => anyelement). Try renaming the parameters or the function itself in the database so function overloading can be resolved'
-          }
-        | {
-            Args: { msg: string }
-            Returns: {
-              error: true
-            } & 'Could not choose the best candidate function between: public.diag(msg => text), public.diag(msg => anyelement). Try renaming the parameters or the function itself in the database so function overloading can be resolved'
-          }
-      diag_test_name: { Args: { '': string }; Returns: string }
-      disablelongtransactions: { Args: Record<PropertyKey, never>; Returns: string }
-      do_tap:
-        | { Args: Record<PropertyKey, never>; Returns: string[] }
-        | { Args: { '': string }; Returns: string[] }
+      disablelongtransactions: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       dropgeometrycolumn:
         | {
             Args: {
@@ -1807,19 +2341,42 @@ export type Database = {
             Returns: string
           }
         | {
-            Args: { column_name: string; schema_name: string; table_name: string }
+            Args: {
+              column_name: string
+              schema_name: string
+              table_name: string
+            }
             Returns: string
           }
         | { Args: { column_name: string; table_name: string }; Returns: string }
       dropgeometrytable:
         | {
-            Args: { catalog_name: string; schema_name: string; table_name: string }
+            Args: {
+              catalog_name: string
+              schema_name: string
+              table_name: string
+            }
             Returns: string
           }
         | { Args: { schema_name: string; table_name: string }; Returns: string }
         | { Args: { table_name: string }; Returns: string }
-      eliminar_mi_cuenta: { Args: Record<PropertyKey, never>; Returns: undefined }
-      enablelongtransactions: { Args: Record<PropertyKey, never>; Returns: string }
+      eliminar_mi_cuenta: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      enablelongtransactions: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      enviar_comprobante: {
+        Args: {
+          p_event_id: string
+          p_monto?: number
+          p_path: string
+          p_referencia?: string
+        }
+        Returns: string
+      }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       es_moderador: { Args: { uid?: string }; Returns: boolean }
       event_participants: { Args: { eid: string }; Returns: number }
@@ -1848,10 +2405,10 @@ export type Database = {
           mi_posicion: number
         }[]
       }
-      eventos_recordatorios: { Args: Record<PropertyKey, never>; Returns: number }
-      fail:
-        | { Args: Record<PropertyKey, never>; Returns: string }
-        | { Args: { '': string }; Returns: string }
+      eventos_recordatorios: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       feed_comunidad: {
         Args: { p_antes?: string; p_limite?: number }
         Returns: {
@@ -1878,51 +2435,144 @@ export type Database = {
           user_id: string
         }[]
       }
-      findfuncs: { Args: { '': string }; Returns: string[] }
-      finish: { Args: { exception_on_failure?: boolean }; Returns: string[] }
       geometry: { Args: { '': string }; Returns: unknown }
-      geometry_above: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_below: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_cmp: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-      geometry_contained_3d: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_contains: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_contains_3d: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_distance_box: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-      geometry_distance_centroid: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-      geometry_eq: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_ge: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_gt: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_le: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_left: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_lt: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_overabove: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_overbelow: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_overlaps: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_overlaps_3d: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_overleft: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_overright: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_right: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_same: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_same_3d: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      geometry_within: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      geometry_above: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_below: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_cmp: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      geometry_contained_3d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_contains: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_contains_3d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_distance_box: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      geometry_distance_centroid: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      geometry_eq: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_ge: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_gt: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_le: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_left: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_lt: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overabove: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overbelow: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overlaps: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overlaps_3d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overleft: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overright: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_right: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_same: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_same_3d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_within: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
       geomfromewkt: { Args: { '': string }; Returns: unknown }
       gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown }
-      has_unique: { Args: { '': string }; Returns: string }
-      in_todo: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_admin: { Args: { uid?: string }; Returns: boolean }
-      is_empty: { Args: { '': string }; Returns: string }
-      isnt_empty: { Args: { '': string }; Returns: string }
-      live_cerrar_inactivas: { Args: Record<PropertyKey, never>; Returns: number }
+      km_grupos: {
+        Args: { p_semanas?: number }
+        Returns: {
+          club_id: string
+          corredores: number
+          km: number
+          semana: string
+        }[]
+      }
+      live_cerrar_inactivas: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       live_enviar: {
-        Args: { distancia_m: number; lat: number; lng: number; segundos: number; sesion: string }
+        Args: {
+          distancia_m: number
+          lat: number
+          lng: number
+          segundos: number
+          sesion: string
+        }
         Returns: boolean
       }
       live_iniciar: { Args: { audiencia?: string }; Returns: string }
       live_iniciar_evento: { Args: { evento: string }; Returns: string }
       live_terminar: { Args: { sesion: string }; Returns: undefined }
-      lives_ok: { Args: { '': string }; Returns: string }
-      longtransactionsenabled: { Args: Record<PropertyKey, never>; Returns: boolean }
-      mapa_publicar: { Args: { corriendo: boolean; lat: number; lng: number }; Returns: boolean }
+      longtransactionsenabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      mapa_publicar: {
+        Args: { corriendo: boolean; lat: number; lng: number }
+        Returns: boolean
+      }
+      marcar_notificaciones_leidas: {
+        Args: { p_ids?: string[] }
+        Returns: number
+      }
       mi_racha: {
         Args: Record<PropertyKey, never>
         Returns: Database['public']['Views']['user_streaks']['Row']
@@ -1933,26 +2583,65 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      moderacion_autor_comentario: { Args: { objetivo: string }; Returns: string }
+      moderacion_autor_club: { Args: { objetivo: string }; Returns: string }
+      moderacion_autor_comentario: {
+        Args: { objetivo: string }
+        Returns: string
+      }
       moderacion_autor_evento: { Args: { objetivo: string }; Returns: string }
-      moderacion_autor_incidente: { Args: { objetivo: string }; Returns: string }
+      moderacion_autor_incidente: {
+        Args: { objetivo: string }
+        Returns: string
+      }
       moderacion_autor_post: { Args: { objetivo: string }; Returns: string }
       moderacion_autor_usuario: { Args: { objetivo: string }; Returns: string }
-      moderacion_ocultar_comentario: { Args: { objetivo: string }; Returns: undefined }
-      moderacion_ocultar_evento: { Args: { objetivo: string }; Returns: undefined }
-      moderacion_ocultar_incidente: { Args: { objetivo: string }; Returns: undefined }
-      moderacion_ocultar_post: { Args: { objetivo: string }; Returns: undefined }
-      moderacion_ocultar_usuario: { Args: { objetivo: string }; Returns: undefined }
+      moderacion_ocultar_club: {
+        Args: { objetivo: string }
+        Returns: undefined
+      }
+      moderacion_ocultar_comentario: {
+        Args: { objetivo: string }
+        Returns: undefined
+      }
+      moderacion_ocultar_evento: {
+        Args: { objetivo: string }
+        Returns: undefined
+      }
+      moderacion_ocultar_incidente: {
+        Args: { objetivo: string }
+        Returns: undefined
+      }
+      moderacion_ocultar_post: {
+        Args: { objetivo: string }
+        Returns: undefined
+      }
+      moderacion_ocultar_usuario: {
+        Args: { objetivo: string }
+        Returns: undefined
+      }
       moderacion_resolver_incidente: {
         Args: { objetivo: string; resultado: string }
         Returns: undefined
       }
-      moderacion_resumen: { Args: { objetivo: string; tipo: string }; Returns: string }
-      moderacion_resumen_comentario: { Args: { objetivo: string }; Returns: string }
+      moderacion_resumen: {
+        Args: { objetivo: string; tipo: string }
+        Returns: string
+      }
+      moderacion_resumen_club: { Args: { objetivo: string }; Returns: string }
+      moderacion_resumen_comentario: {
+        Args: { objetivo: string }
+        Returns: string
+      }
       moderacion_resumen_evento: { Args: { objetivo: string }; Returns: string }
-      moderacion_resumen_incidente: { Args: { objetivo: string }; Returns: string }
+      moderacion_resumen_incidente: {
+        Args: { objetivo: string }
+        Returns: string
+      }
       moderacion_resumen_post: { Args: { objetivo: string }; Returns: string }
-      moderacion_resumen_usuario: { Args: { objetivo: string }; Returns: string }
+      moderacion_resumen_usuario: {
+        Args: { objetivo: string }
+        Returns: string
+      }
       moderar_reporte: {
         Args: { accion: string; nota?: string; reporte: string }
         Returns: Database['public']['Views']['content_reports']['Row']
@@ -1974,9 +2663,6 @@ export type Database = {
           tramo: number
         }[]
       }
-      no_plan: { Args: Record<PropertyKey, never>; Returns: boolean[] }
-      num_failed: { Args: Record<PropertyKey, never>; Returns: number }
-      os_name: { Args: Record<PropertyKey, never>; Returns: string }
       participantes_eventos: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1984,12 +2670,17 @@ export type Database = {
           otros: number
         }[]
       }
-      pass:
-        | { Args: Record<PropertyKey, never>; Returns: string }
-        | { Args: { '': string }; Returns: string }
-      pg_version: { Args: Record<PropertyKey, never>; Returns: string }
-      pg_version_num: { Args: Record<PropertyKey, never>; Returns: number }
-      pgtap_version: { Args: Record<PropertyKey, never>; Returns: number }
+      perfil_por_qr: {
+        Args: { p_codigo: string }
+        Returns: {
+          avatar_url: string
+          frase: string
+          full_name: string
+          id: string
+          location: string
+          username: string
+        }[]
+      }
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
         | { Args: { use_typmod?: boolean }; Returns: string }
@@ -2005,29 +2696,80 @@ export type Database = {
         Args: { geomcolumn: string; geomschema: string; geomtable: string }
         Returns: string
       }
-      postgis_extensions_upgrade: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_full_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_geos_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_lib_build_date: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_lib_revision: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_extensions_upgrade: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_full_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_geos_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_build_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_revision: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       postgis_lib_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_libjson_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_liblwgeom_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_libprotobuf_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_libxml_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_proj_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_scripts_build_date: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_scripts_installed: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_scripts_released: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_libjson_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_liblwgeom_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_libprotobuf_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_libxml_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_proj_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_build_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_installed: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_released: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       postgis_svn_version: { Args: Record<PropertyKey, never>; Returns: string }
       postgis_type_name: {
-        Args: { coord_dimension: number; geomname: string; use_new_name?: boolean }
+        Args: {
+          coord_dimension: number
+          geomname: string
+          use_new_name?: boolean
+        }
         Returns: string
       }
       postgis_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_wagyu_version: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_wagyu_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      puede_editar_club: { Args: { club: string }; Returns: boolean }
+      puede_editar_club_carpeta: { Args: { carpeta: string }; Returns: boolean }
       puede_subir_vista_previa: { Args: { nombre: string }; Returns: boolean }
-      puede_ver_en_vivo: { Args: { audiencia: string; dueno: string }; Returns: boolean }
+      puede_ver_en_vivo: {
+        Args: { audiencia: string; dueno: string }
+        Returns: boolean
+      }
       recalcular_racha: {
         Args: { notificar?: boolean; uid: string }
         Returns: Database['public']['Views']['user_streaks']['Row']
@@ -2039,15 +2781,51 @@ export type Database = {
         }
       }
       reemplazar_incidentes_ecu911: {
-        Args: { p_agregados: Json; p_archivo: string; p_filas: number; p_filas_loja: number }
+        Args: {
+          p_agregados: Json
+          p_archivo: string
+          p_filas: number
+          p_filas_loja: number
+        }
         Returns: number
       }
-      registrar_error_ecu911: { Args: { p_archivo: string; p_mensaje: string }; Returns: undefined }
-      reporte_personal: { Args: { periodo: string; referencia?: string }; Returns: Json }
+      regenerar_qr: { Args: Record<PropertyKey, never>; Returns: string }
+      registrar_error_ecu911: {
+        Args: { p_archivo: string; p_mensaje: string }
+        Returns: undefined
+      }
+      registrar_uso_app: {
+        Args: {
+          p_plataforma: string
+          p_version_code?: number
+          p_version_name?: string
+        }
+        Returns: undefined
+      }
+      registrar_version_app: {
+        Args: {
+          p_apk_bytes?: number
+          p_canal: string
+          p_notas?: string
+          p_plataforma?: string
+          p_version_code: number
+          p_version_name: string
+        }
+        Returns: undefined
+      }
+      reporte_personal: {
+        Args: { periodo: string; referencia?: string }
+        Returns: Json
+      }
+      resumen_seguridad_zona: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       rol_club: { Args: { club: string; usuario?: string }; Returns: string }
-      runtests:
-        | { Args: Record<PropertyKey, never>; Returns: string[] }
-        | { Args: { '': string }; Returns: string[] }
+      ruta_sugerida_hoy: {
+        Args: { p_lat?: number; p_lng?: number }
+        Returns: Json
+      }
       rutas_cercanas: {
         Args: { lat: number; lng: number; radio_km?: number }
         Returns: {
@@ -2055,30 +2833,96 @@ export type Database = {
           id: string
         }[]
       }
-      ruta_sugerida_hoy: { Args: { p_lat?: number | null; p_lng?: number | null }; Returns: Json }
+      seguir_por_qr: { Args: { p_codigo: string }; Returns: string }
+      seguridad_rutas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          indice: number
+          nivel: string
+          puntaje: number
+          reportes_30d: number
+          reportes_7d: number
+          route_id: string
+        }[]
+      }
       seguridad_zona_ruta: { Args: { p_ruta_id: string }; Returns: Json }
-      skip:
-        | { Args: { '': string }; Returns: string }
-        | { Args: { how_many: number; why: string }; Returns: string }
-      st_3dclosestpoint: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_3ddistance: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-      st_3dintersects: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_3dlongestline: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_3dmakebox: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_3dmaxdistance: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-      st_3dshortestline: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_addpoint: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
+      sos_cerrar_inactivas: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      sos_enviar: {
+        Args: { alerta: string; lat: number; lng: number }
+        Returns: boolean
+      }
+      sos_iniciar: { Args: { lat?: number; lng?: number }; Returns: string }
+      sos_terminar: { Args: { alerta: string }; Returns: undefined }
+      sos_ver: {
+        Args: { alerta: string }
+        Returns: {
+          activa: boolean
+          last_at: string
+          lat: number
+          lng: number
+          nombre: string
+          points: Json
+          started_at: string
+        }[]
+      }
+      st_3dclosestpoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_3ddistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      st_3dintersects: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_3dlongestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_3dmakebox: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_3dmaxdistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      st_3dshortestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_addpoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
       st_angle:
         | { Args: { line1: unknown; line2: unknown }; Returns: number }
-        | { Args: { pt1: unknown; pt2: unknown; pt3: unknown; pt4?: unknown }; Returns: number }
+        | {
+            Args: { pt1: unknown; pt2: unknown; pt3: unknown; pt4?: unknown }
+            Returns: number
+          }
       st_area:
         | { Args: { geog: unknown; use_spheroid?: boolean }; Returns: number }
         | { Args: { '': string }; Returns: number }
-      st_asencodedpolyline: { Args: { geom: unknown; nprecision?: number }; Returns: string }
+      st_asencodedpolyline: {
+        Args: { geom: unknown; nprecision?: number }
+        Returns: string
+      }
       st_asewkt: { Args: { '': string }; Returns: string }
       st_asgeojson:
-        | { Args: { geog: unknown; maxdecimaldigits?: number; options?: number }; Returns: string }
-        | { Args: { geom: unknown; maxdecimaldigits?: number; options?: number }; Returns: string }
+        | {
+            Args: { geog: unknown; maxdecimaldigits?: number; options?: number }
+            Returns: string
+          }
+        | {
+            Args: { geom: unknown; maxdecimaldigits?: number; options?: number }
+            Returns: string
+          }
         | {
             Args: {
               geom_column?: string
@@ -2100,7 +2944,10 @@ export type Database = {
             }
             Returns: string
           }
-        | { Args: { geom: unknown; maxdecimaldigits?: number; options?: number }; Returns: string }
+        | {
+            Args: { geom: unknown; maxdecimaldigits?: number; options?: number }
+            Returns: string
+          }
         | { Args: { '': string }; Returns: string }
         | {
             Args: {
@@ -2125,10 +2972,19 @@ export type Database = {
             Returns: string
           }
       st_askml:
-        | { Args: { geog: unknown; maxdecimaldigits?: number; nprefix?: string }; Returns: string }
-        | { Args: { geom: unknown; maxdecimaldigits?: number; nprefix?: string }; Returns: string }
+        | {
+            Args: { geog: unknown; maxdecimaldigits?: number; nprefix?: string }
+            Returns: string
+          }
+        | {
+            Args: { geom: unknown; maxdecimaldigits?: number; nprefix?: string }
+            Returns: string
+          }
         | { Args: { '': string }; Returns: string }
-      st_aslatlontext: { Args: { geom: unknown; tmpl?: string }; Returns: string }
+      st_aslatlontext: {
+        Args: { geom: unknown; tmpl?: string }
+        Returns: string
+      }
       st_asmarc21: { Args: { format?: string; geom: unknown }; Returns: string }
       st_asmvtgeom: {
         Args: {
@@ -2141,8 +2997,14 @@ export type Database = {
         Returns: unknown
       }
       st_assvg:
-        | { Args: { geog: unknown; maxdecimaldigits?: number; rel?: number }; Returns: string }
-        | { Args: { geom: unknown; maxdecimaldigits?: number; rel?: number }; Returns: string }
+        | {
+            Args: { geog: unknown; maxdecimaldigits?: number; rel?: number }
+            Returns: string
+          }
+        | {
+            Args: { geom: unknown; maxdecimaldigits?: number; rel?: number }
+            Returns: string
+          }
         | { Args: { '': string }; Returns: string }
       st_astext: { Args: { '': string }; Returns: string }
       st_astwkb:
@@ -2176,20 +3038,45 @@ export type Database = {
       st_azimuth:
         | { Args: { geog1: unknown; geog2: unknown }; Returns: number }
         | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-      st_boundingdiagonal: { Args: { fits?: boolean; geom: unknown }; Returns: unknown }
-      st_buffer:
-        | { Args: { geom: unknown; options?: string; radius: number }; Returns: unknown }
-        | { Args: { geom: unknown; quadsegs: number; radius: number }; Returns: unknown }
-      st_centroid: { Args: { '': string }; Returns: unknown }
-      st_clipbybox2d: { Args: { box: unknown; geom: unknown }; Returns: unknown }
-      st_closestpoint: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_collect: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_concavehull: {
-        Args: { param_allow_holes?: boolean; param_geom: unknown; param_pctconvex: number }
+      st_boundingdiagonal: {
+        Args: { fits?: boolean; geom: unknown }
         Returns: unknown
       }
-      st_contains: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_containsproperly: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      st_buffer:
+        | {
+            Args: { geom: unknown; options?: string; radius: number }
+            Returns: unknown
+          }
+        | {
+            Args: { geom: unknown; quadsegs: number; radius: number }
+            Returns: unknown
+          }
+      st_centroid: { Args: { '': string }; Returns: unknown }
+      st_clipbybox2d: {
+        Args: { box: unknown; geom: unknown }
+        Returns: unknown
+      }
+      st_closestpoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_collect: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
+      st_concavehull: {
+        Args: {
+          param_allow_holes?: boolean
+          param_geom: unknown
+          param_pctconvex: number
+        }
+        Returns: unknown
+      }
+      st_contains: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_containsproperly: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
       st_coorddim: { Args: { geometry: unknown }; Returns: number }
       st_coveredby:
         | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
@@ -2210,33 +3097,71 @@ export type Database = {
         Args: { geom1: unknown; geom2: unknown; gridsize?: number }
         Returns: unknown
       }
-      st_disjoint: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      st_disjoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
       st_distance:
-        | { Args: { geog1: unknown; geog2: unknown; use_spheroid?: boolean }; Returns: number }
+        | {
+            Args: { geog1: unknown; geog2: unknown; use_spheroid?: boolean }
+            Returns: number
+          }
         | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
       st_distancesphere:
         | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-        | { Args: { geom1: unknown; geom2: unknown; radius: number }; Returns: number }
-      st_distancespheroid: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
+        | {
+            Args: { geom1: unknown; geom2: unknown; radius: number }
+            Returns: number
+          }
+      st_distancespheroid: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
       st_dwithin: {
-        Args: { geog1: unknown; geog2: unknown; tolerance: number; use_spheroid?: boolean }
+        Args: {
+          geog1: unknown
+          geog2: unknown
+          tolerance: number
+          use_spheroid?: boolean
+        }
         Returns: boolean
       }
       st_equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       st_expand:
         | { Args: { box: unknown; dx: number; dy: number }; Returns: unknown }
-        | { Args: { box: unknown; dx: number; dy: number; dz?: number }; Returns: unknown }
         | {
-            Args: { dm?: number; dx: number; dy: number; dz?: number; geom: unknown }
+            Args: { box: unknown; dx: number; dy: number; dz?: number }
+            Returns: unknown
+          }
+        | {
+            Args: {
+              dm?: number
+              dx: number
+              dy: number
+              dz?: number
+              geom: unknown
+            }
             Returns: unknown
           }
       st_force3d: { Args: { geom: unknown; zvalue?: number }; Returns: unknown }
-      st_force3dm: { Args: { geom: unknown; mvalue?: number }; Returns: unknown }
-      st_force3dz: { Args: { geom: unknown; zvalue?: number }; Returns: unknown }
-      st_force4d: { Args: { geom: unknown; mvalue?: number; zvalue?: number }; Returns: unknown }
+      st_force3dm: {
+        Args: { geom: unknown; mvalue?: number }
+        Returns: unknown
+      }
+      st_force3dz: {
+        Args: { geom: unknown; zvalue?: number }
+        Returns: unknown
+      }
+      st_force4d: {
+        Args: { geom: unknown; mvalue?: number; zvalue?: number }
+        Returns: unknown
+      }
       st_generatepoints:
         | { Args: { area: unknown; npoints: number }; Returns: unknown }
-        | { Args: { area: unknown; npoints: number; seed: number }; Returns: unknown }
+        | {
+            Args: { area: unknown; npoints: number; seed: number }
+            Returns: unknown
+          }
       st_geogfromtext: { Args: { '': string }; Returns: unknown }
       st_geographyfromtext: { Args: { '': string }; Returns: unknown }
       st_geohash:
@@ -2244,7 +3169,12 @@ export type Database = {
         | { Args: { geom: unknown; maxchars?: number }; Returns: string }
       st_geomcollfromtext: { Args: { '': string }; Returns: unknown }
       st_geometricmedian: {
-        Args: { fail_if_not_converged?: boolean; g: unknown; max_iter?: number; tolerance?: number }
+        Args: {
+          fail_if_not_converged?: boolean
+          g: unknown
+          max_iter?: number
+          tolerance?: number
+        }
         Returns: unknown
       }
       st_geometryfromtext: { Args: { '': string }; Returns: unknown }
@@ -2259,7 +3189,10 @@ export type Database = {
       st_geomfromtext: { Args: { '': string }; Returns: unknown }
       st_gmltosql: { Args: { '': string }; Returns: unknown }
       st_hasarc: { Args: { geometry: unknown }; Returns: boolean }
-      st_hausdorffdistance: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
+      st_hausdorffdistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
       st_hexagon: {
         Args: { cell_i: number; cell_j: number; origin?: unknown; size: number }
         Returns: unknown
@@ -2268,7 +3201,10 @@ export type Database = {
         Args: { bounds: unknown; size: number }
         Returns: Record<string, unknown>[]
       }
-      st_interpolatepoint: { Args: { line: unknown; point: unknown }; Returns: number }
+      st_interpolatepoint: {
+        Args: { line: unknown; point: unknown }
+        Returns: number
+      }
       st_intersection: {
         Args: { geom1: unknown; geom2: unknown; gridsize?: number }
         Returns: unknown
@@ -2290,10 +3226,19 @@ export type Database = {
         | { Args: { geog: unknown; use_spheroid?: boolean }; Returns: number }
         | { Args: { '': string }; Returns: number }
       st_letters: { Args: { font?: Json; letters: string }; Returns: unknown }
-      st_linecrossingdirection: { Args: { line1: unknown; line2: unknown }; Returns: number }
-      st_linefromencodedpolyline: { Args: { nprecision?: number; txtin: string }; Returns: unknown }
+      st_linecrossingdirection: {
+        Args: { line1: unknown; line2: unknown }
+        Returns: number
+      }
+      st_linefromencodedpolyline: {
+        Args: { nprecision?: number; txtin: string }
+        Returns: unknown
+      }
       st_linefromtext: { Args: { '': string }; Returns: unknown }
-      st_linelocatepoint: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
+      st_linelocatepoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
       st_linetocurve: { Args: { geometry: unknown }; Returns: unknown }
       st_locatealong: {
         Args: { geometry: unknown; leftrightoffset?: number; measure: number }
@@ -2312,11 +3257,26 @@ export type Database = {
         Args: { fromelevation: number; geometry: unknown; toelevation: number }
         Returns: unknown
       }
-      st_longestline: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_makebox2d: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_makeline: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_makevalid: { Args: { geom: unknown; params: string }; Returns: unknown }
-      st_maxdistance: { Args: { geom1: unknown; geom2: unknown }; Returns: number }
+      st_longestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_makebox2d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_makeline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_makevalid: {
+        Args: { geom: unknown; params: string }
+        Returns: unknown
+      }
+      st_maxdistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
       st_minimumboundingcircle: {
         Args: { inputgeom: unknown; segs_per_quarter?: number }
         Returns: unknown
@@ -2333,16 +3293,35 @@ export type Database = {
         Args: { distance: number; line: unknown; params?: string }
         Returns: unknown
       }
-      st_orderingequals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_overlaps: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_perimeter: { Args: { geog: unknown; use_spheroid?: boolean }; Returns: number }
+      st_orderingequals: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_overlaps: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_perimeter: {
+        Args: { geog: unknown; use_spheroid?: boolean }
+        Returns: number
+      }
       st_pointfromtext: { Args: { '': string }; Returns: unknown }
       st_pointm: {
-        Args: { mcoordinate: number; srid?: number; xcoordinate: number; ycoordinate: number }
+        Args: {
+          mcoordinate: number
+          srid?: number
+          xcoordinate: number
+          ycoordinate: number
+        }
         Returns: unknown
       }
       st_pointz: {
-        Args: { srid?: number; xcoordinate: number; ycoordinate: number; zcoordinate: number }
+        Args: {
+          srid?: number
+          xcoordinate: number
+          ycoordinate: number
+          zcoordinate: number
+        }
         Returns: unknown
       }
       st_pointzm: {
@@ -2357,20 +3336,44 @@ export type Database = {
       }
       st_polyfromtext: { Args: { '': string }; Returns: unknown }
       st_polygonfromtext: { Args: { '': string }; Returns: unknown }
-      st_project: { Args: { azimuth: number; distance: number; geog: unknown }; Returns: unknown }
-      st_quantizecoordinates: {
-        Args: { g: unknown; prec_m?: number; prec_x: number; prec_y?: number; prec_z?: number }
+      st_project: {
+        Args: { azimuth: number; distance: number; geog: unknown }
         Returns: unknown
       }
-      st_reduceprecision: { Args: { geom: unknown; gridsize: number }; Returns: unknown }
+      st_quantizecoordinates: {
+        Args: {
+          g: unknown
+          prec_m?: number
+          prec_x: number
+          prec_y?: number
+          prec_z?: number
+        }
+        Returns: unknown
+      }
+      st_reduceprecision: {
+        Args: { geom: unknown; gridsize: number }
+        Returns: unknown
+      }
       st_relate: { Args: { geom1: unknown; geom2: unknown }; Returns: string }
-      st_removerepeatedpoints: { Args: { geom: unknown; tolerance?: number }; Returns: unknown }
-      st_segmentize: { Args: { geog: unknown; max_segment_length: number }; Returns: unknown }
+      st_removerepeatedpoints: {
+        Args: { geom: unknown; tolerance?: number }
+        Returns: unknown
+      }
+      st_segmentize: {
+        Args: { geog: unknown; max_segment_length: number }
+        Returns: unknown
+      }
       st_setsrid:
         | { Args: { geog: unknown; srid: number }; Returns: unknown }
         | { Args: { geom: unknown; srid: number }; Returns: unknown }
-      st_sharedpaths: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_shortestline: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
+      st_sharedpaths: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_shortestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
       st_simplifypolygonhull: {
         Args: { geom: unknown; is_outer?: boolean; vertex_fraction: number }
         Returns: unknown
@@ -2380,32 +3383,56 @@ export type Database = {
         Args: { cell_i: number; cell_j: number; origin?: unknown; size: number }
         Returns: unknown
       }
-      st_squaregrid: { Args: { bounds: unknown; size: number }; Returns: Record<string, unknown>[] }
+      st_squaregrid: {
+        Args: { bounds: unknown; size: number }
+        Returns: Record<string, unknown>[]
+      }
       st_srid:
         { Args: { geog: unknown }; Returns: number } | { Args: { geom: unknown }; Returns: number }
       st_subdivide: {
         Args: { geom: unknown; gridsize?: number; maxvertices?: number }
         Returns: unknown[]
       }
-      st_swapordinates: { Args: { geom: unknown; ords: unknown }; Returns: unknown }
+      st_swapordinates: {
+        Args: { geom: unknown; ords: unknown }
+        Returns: unknown
+      }
       st_symdifference: {
         Args: { geom1: unknown; geom2: unknown; gridsize?: number }
         Returns: unknown
       }
-      st_symmetricdifference: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
+      st_symmetricdifference: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
       st_tileenvelope: {
-        Args: { bounds?: unknown; margin?: number; x: number; y: number; zoom: number }
+        Args: {
+          bounds?: unknown
+          margin?: number
+          x: number
+          y: number
+          zoom: number
+        }
         Returns: unknown
       }
       st_touches: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       st_transform:
-        | { Args: { from_proj: string; geom: unknown; to_proj: string }; Returns: unknown }
-        | { Args: { from_proj: string; geom: unknown; to_srid: number }; Returns: unknown }
+        | {
+            Args: { from_proj: string; geom: unknown; to_proj: string }
+            Returns: unknown
+          }
+        | {
+            Args: { from_proj: string; geom: unknown; to_srid: number }
+            Returns: unknown
+          }
         | { Args: { geom: unknown; to_proj: string }; Returns: unknown }
       st_triangulatepolygon: { Args: { g1: unknown }; Returns: unknown }
       st_union:
         | { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-        | { Args: { geom1: unknown; geom2: unknown; gridsize: number }; Returns: unknown }
+        | {
+            Args: { geom1: unknown; geom2: unknown; gridsize: number }
+            Returns: unknown
+          }
       st_voronoilines: {
         Args: { extend_to?: unknown; g1: unknown; tolerance?: number }
         Returns: unknown
@@ -2417,17 +3444,11 @@ export type Database = {
       st_within: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       st_wkbtosql: { Args: { wkb: string }; Returns: unknown }
       st_wkttosql: { Args: { '': string }; Returns: unknown }
-      st_wrapx: { Args: { geom: unknown; move: number; wrap: number }; Returns: unknown }
-      throws_ok: { Args: { '': string }; Returns: string }
-      todo:
-        | { Args: { how_many: number }; Returns: boolean[] }
-        | { Args: { how_many: number; why: string }; Returns: boolean[] }
-        | { Args: { why: string }; Returns: boolean[] }
-        | { Args: { how_many: number; why: string }; Returns: boolean[] }
-      todo_end: { Args: Record<PropertyKey, never>; Returns: boolean[] }
-      todo_start:
-        | { Args: Record<PropertyKey, never>; Returns: boolean[] }
-        | { Args: { '': string }; Returns: boolean[] }
+      st_wrapx: {
+        Args: { geom: unknown; move: number; wrap: number }
+        Returns: unknown
+      }
+      sync_reloj: { Args: Record<PropertyKey, never>; Returns: string }
       unlockrows: { Args: { '': string }; Returns: number }
       updategeometrysrid: {
         Args: {
@@ -2445,9 +3466,6 @@ export type Database = {
       privacy_level: 'public' | 'followers' | 'private'
     }
     CompositeTypes: {
-      _time_trial_type: {
-        a_time: number | null
-      }
       geometry_dump: {
         path: number[] | null
         geom: unknown
@@ -2475,7 +3493,9 @@ export type Tables<
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])[TableName] extends {
       Row: infer R
@@ -2498,7 +3518,9 @@ export type TablesInsert<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Insert: infer I
     }
@@ -2520,7 +3542,9 @@ export type TablesUpdate<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Update: infer U
     }
@@ -2542,7 +3566,9 @@ export type Enums<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
     : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums'][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema['Enums']
     ? DefaultSchema['Enums'][DefaultSchemaEnumNameOrOptions]
@@ -2556,7 +3582,9 @@ export type CompositeTypes<
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
     : never) = never,
-> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes'][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema['CompositeTypes']
     ? DefaultSchema['CompositeTypes'][PublicCompositeTypeNameOrOptions]
