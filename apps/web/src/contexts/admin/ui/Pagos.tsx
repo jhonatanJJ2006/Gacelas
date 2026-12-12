@@ -3,12 +3,7 @@ import { useParamUrl } from './enlaces'
 import { Boton, Cabecera, Chip, Dialogo, ErrorCarga, haceCuanto, Kpi, Vacio, useCarga } from './kit'
 import { CargandoLista } from './crud'
 import { Eventos } from './Eventos'
-import {
-  esPdf,
-  type ComprobanteAdmin,
-  type EstadoComprobante,
-  type FuenteAdmin,
-} from './fuente'
+import { esPdf, type ComprobanteAdmin, type EstadoComprobante, type FuenteAdmin } from './fuente'
 
 /*
  * Pagos de eventos: comprobantes que adjuntan los corredores en los eventos pagados. Se ve la
@@ -183,12 +178,26 @@ function VisorComprobante({
     setError(null)
     if (!path) return
     let vivo = true
+    let blob: string | null = null
     f.urlComprobante(path).then(
-      (u) => vivo && setUrl(u),
+      (u) => {
+        if (!vivo) return
+        // Chrome no abre PDF en data: dentro de un iframe (modo demo): se pasa a blob:.
+        if (
+          u.startsWith('data:application/pdf;base64,') &&
+          typeof URL.createObjectURL === 'function'
+        ) {
+          const bytes = Uint8Array.from(atob(u.split(',')[1]), (ch) => ch.charCodeAt(0))
+          blob = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+          return setUrl(blob)
+        }
+        setUrl(u)
+      },
       (e: Error) => vivo && setErrorUrl(e.message)
     )
     return () => {
       vivo = false
+      if (blob) URL.revokeObjectURL(blob)
     }
   }, [f, path])
 
@@ -270,7 +279,7 @@ function VisorComprobante({
               </p>
             ) : !url ? (
               <p className="adm-t3">Cargando comprobante...</p>
-            ) : esPdf(c.comprobante_path) || url.startsWith('data:application/pdf') ? (
+            ) : esPdf(c.comprobante_path) ? (
               <iframe src={url} title={`Comprobante PDF de ${c.nombre}`} data-testid="visor-pdf" />
             ) : (
               <img src={url} alt={`Comprobante de ${c.nombre}`} data-testid="visor-imagen" />

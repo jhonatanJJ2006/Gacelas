@@ -566,4 +566,3 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-campana-menu {
   color: hsl(var(--peligro-texto));
   font-size: 13px;
 }
-

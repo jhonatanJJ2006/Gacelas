@@ -406,9 +406,7 @@ export interface FuenteAdmin<R, A, E> {
   revisarComprobante(id: string, aprobar: boolean, motivo?: string): Promise<string>
   imagenesClub(clubId: string): Promise<ImagenClub[]>
   subirImagenClub(clubId: string, archivo: File): Promise<string>
-  guardarImagenClub(
-    img: Partial<ImagenClub> & { club_id: string; path: string }
-  ): Promise<void>
+  guardarImagenClub(img: Partial<ImagenClub> & { club_id: string; path: string }): Promise<void>
   borrarImagenClub(id: string): Promise<void>
 }
 
@@ -1606,7 +1604,9 @@ function reciboDemo(nombre: string): string {
     '<text x="300" y="165" font-family="Arial" font-size="20" text-anchor="middle" fill="#6b6777">Transferencia exitosa</text>' +
     '<text x="300" y="260" font-family="Arial" font-size="56" font-weight="700" text-anchor="middle" fill="#7c3aed">$12,00</text>' +
     '<text x="80" y="360" font-family="Arial" font-size="20" fill="#6b6777">Ordenante</text>' +
-    '<text x="520" y="360" font-family="Arial" font-size="20" text-anchor="end" fill="#1d1b22">' + nombre + '</text>' +
+    '<text x="520" y="360" font-family="Arial" font-size="20" text-anchor="end" fill="#1d1b22">' +
+    nombre +
+    '</text>' +
     '<text x="80" y="410" font-family="Arial" font-size="20" fill="#6b6777">Beneficiario</text>' +
     '<text x="520" y="410" font-family="Arial" font-size="20" text-anchor="end" fill="#1d1b22">Runcity</text>' +
     '<text x="80" y="460" font-family="Arial" font-size="20" fill="#6b6777">Cuenta</text>' +
@@ -1637,6 +1637,7 @@ function pdfDemo(nombre: string): string {
   const xref = pdf.length
   pdf += 'xref\n0 ' + (objetos.length + 1) + '\n0000000000 65535 f \n'
   for (const p of pos) pdf += String(p).padStart(10, '0') + ' 00000 n \n'
-  pdf += 'trailer\n<< /Size ' + (objetos.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF'
+  pdf +=
+    'trailer\n<< /Size ' + (objetos.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF'
   return 'data:application/pdf;base64,' + btoa(pdf)
 }

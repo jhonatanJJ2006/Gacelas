@@ -30,7 +30,10 @@ describe('Avisos del panel', () => {
       AHORA
     )
     expect(lista.map((a) => a.id)).toEqual(['sos-s1', 'comprobante-p1', 'caso-r1', 'usuario-u1'])
-    expect(lista[1]).toMatchObject({ destino: 'eventos', params: { vista: 'pagos', comprobante: 'p1' } })
+    expect(lista[1]).toMatchObject({
+      destino: 'eventos',
+      params: { vista: 'pagos', comprobante: 'p1' },
+    })
   })
 })
 
@@ -50,7 +53,9 @@ describe('Campana de notificaciones', () => {
     expect(await within(menu).findByText('SOS activo')).toBeInTheDocument()
     fireEvent.click(within(menu).getByTestId('marcar-leidas'))
     await waitFor(() => expect(screen.queryByTestId('campana-sin-leer')).toBeNull())
-    expect(JSON.parse(localStorage.getItem('runcity.admin.avisos.leidos') ?? '[]').length).toBeGreaterThan(0)
+    expect(
+      JSON.parse(localStorage.getItem('runcity.admin.avisos.leidos') ?? '[]').length
+    ).toBeGreaterThan(0)
     fireEvent.click(within(menu).getByTestId('ver-todas'))
     expect(await screen.findByTestId('todas-notificaciones')).toBeInTheDocument()
     expect(screen.queryByTestId('menu-notificaciones')).toBeNull()
@@ -73,7 +78,9 @@ describe('Eventos pagados y comprobantes', () => {
     expect(validarEvento({ title: 'Nocturna', es_pagado: true }).precio).toBeTruthy()
     expect(validarEvento({ title: 'Nocturna', es_pagado: true, precio: 0 }).precio).toBeTruthy()
     expect(validarEvento({ title: 'Nocturna', es_pagado: true, precio: 1.234 }).precio).toBeTruthy()
-    expect(validarEvento({ title: 'Nocturna', es_pagado: true, precio: 12.5 }).precio).toBeUndefined()
+    expect(
+      validarEvento({ title: 'Nocturna', es_pagado: true, precio: 12.5 }).precio
+    ).toBeUndefined()
     expect(validarEvento({ title: 'Nocturna', es_pagado: false }).precio).toBeUndefined()
     expect(errorEnlace('instagram.com/club')).toBeTruthy()
     expect(errorEnlace('https://instagram.com/club')).toBeUndefined()
@@ -139,7 +146,13 @@ describe('Eventos pagados y comprobantes', () => {
     expect((await f.imagenesClub('c1')).length).toBe(1)
     await f.guardarClub({ id: 'c1', name: 'Club Gacelas Loja', frase: 'Nueva frase' })
     expect((await f.clubes()).find((c) => c.id === 'c1')?.frase).toBe('Nueva frase')
-    await f.editarPerfil('u0', { username: 'jhona', full_name: null, bio: null, location: null, frase: 'Vamos' })
+    await f.editarPerfil('u0', {
+      username: 'jhona',
+      full_name: null,
+      bio: null,
+      location: null,
+      frase: 'Vamos',
+    })
     expect((await f.usuarioFicha('u0'))?.frase).toBe('Vamos')
   })
 })
