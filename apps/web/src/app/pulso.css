@@ -4,25 +4,30 @@
  * acento) a las pantallas de usuario. No toca el panel: todo se excluye cuando hay un .adm-app.
  * Con "reducir movimiento" no hay animaciones.
  */
+/*
+ * Ronda 3 (GAC-36): contraste y limpieza del tablero bancario de referencia llevados a los
+ * morados de Pulso. Fondo casi negro, tarjetas oscuras limpias con un brillo morado en una
+ * esquina, filos de luz finos y cifras grandes en blanco.
+ */
 html:not(.tema-claro):not(:has(.adm-app)) {
-  --c-bg-primary: 11 8 19;
-  --c-background: 11 8 19;
-  --c-bg-secondary: 24 18 36;
-  --c-c2-bg: 11 8 19;
-  --c-c2-card: 24 18 36;
-  --c-c2-s2: 37 28 54;
-  --c-c2-linea: 54 42 78;
-  --c-surface: 11 8 19;
-  --c-surface-container: 26 20 40;
-  --c-surface-container-high: 34 26 50;
-  --c-surface-container-highest: 44 34 64;
-  --c-surface-container-lowest: 7 5 13;
-  --c-border-subtle: 54 42 78;
+  --c-bg-primary: 8 6 13;
+  --c-background: 8 6 13;
+  --c-bg-secondary: 18 14 26;
+  --c-c2-bg: 8 6 13;
+  --c-c2-card: 18 14 26;
+  --c-c2-s2: 30 23 44;
+  --c-c2-linea: 46 36 66;
+  --c-surface: 8 6 13;
+  --c-surface-container: 20 16 30;
+  --c-surface-container-high: 28 22 41;
+  --c-surface-container-highest: 38 30 56;
+  --c-surface-container-lowest: 4 3 8;
+  --c-border-subtle: 46 36 66;
 }
 html:not(.tema-claro):not(:has(.adm-app)) body {
   background:
-    radial-gradient(1100px 620px at 88% -12%, rgb(168 85 247 / 0.18), transparent 60%),
-    radial-gradient(900px 520px at -10% 108%, rgb(236 72 153 / 0.1), transparent 60%), rgb(11 8 19);
+    radial-gradient(1000px 560px at 92% -14%, rgb(168 85 247 / 0.14), transparent 60%),
+    radial-gradient(800px 480px at -12% 110%, rgb(123 31 162 / 0.12), transparent 60%), rgb(8 6 13);
   background-attachment: fixed;
 }
 .tema-claro:not(:has(.adm-app)) body {
@@ -37,11 +42,12 @@ html:not(.tema-claro):not(:has(.adm-app)) body {
 html:not(:has(.adm-app)) .panel-c2.bg-c2-card,
 html:not(:has(.adm-app)) .tarjeta-c2 {
   background:
-    radial-gradient(120% 90% at 100% 0%, rgb(168 85 247 / 0.16), transparent 55%),
-    linear-gradient(180deg, rgb(32 24 48), rgb(20 15 32));
+    radial-gradient(90% 70% at 100% 0%, rgb(168 85 247 / 0.2), transparent 60%),
+    linear-gradient(180deg, rgb(22 17 32), rgb(14 11 21));
+  border-color: rgb(var(--c-c2-linea) / 0.9);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    inset 0 0 0 1px rgb(192 132 252 / 0.05);
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 18px 40px -28px rgb(123 31 162 / 0.55);
   transition:
     border-color 0.25s ease,
     translate 0.25s ease,
@@ -61,12 +67,17 @@ html.tema-claro:not(:has(.adm-app)) .tarjeta-c2 {
   }
 }
 
-/* Paneles hero: el halo morado y magenta respira despacio. */
+/* Paneles hero: tarjeta con degradado morado intenso que se apaga hacia el negro, como la
+   tarjeta de saldo de la referencia; el brillo respira despacio. */
 html:not(:has(.adm-app)) .fondo-hero {
+  border-color: rgb(192 132 252 / 0.28) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 30px 60px -30px rgb(168 85 247 / 0.7);
   background:
-    radial-gradient(60% 80% at 85% 10%, rgb(236 72 153 / 0.22), transparent 60%),
-    radial-gradient(70% 90% at 10% 100%, rgb(168 85 247 / 0.35), transparent 60%),
-    linear-gradient(160deg, #2e0c45 0%, #1c0b33 55%, #140d24 100%);
+    radial-gradient(70% 90% at 100% 0%, rgb(192 132 252 / 0.55), transparent 62%),
+    radial-gradient(60% 80% at 0% 100%, rgb(123 31 162 / 0.45), transparent 60%),
+    linear-gradient(135deg, #5b1785 0%, #2a0c45 45%, #0e0918 100%);
   background-size:
     160% 160%,
     160% 160%,
@@ -86,6 +97,28 @@ html.tema-claro:not(:has(.adm-app)) .fondo-hero {
 /* Cifras con brillo: violeta a magenta en las grandes del hero. */
 html:not(.tema-claro):not(:has(.adm-app)) .fondo-hero .cifra-c2 {
   text-shadow: 0 0 22px rgb(192 132 252 / 0.35);
+}
+/* Titulares y cifras grandes: blanco puro, peso alto y numeros tabulares. */
+html:not(.tema-claro):not(:has(.adm-app)) .fondo-hero .titular-c2 {
+  color: #fff;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 24px rgb(0 0 0 / 0.35);
+}
+html:not(.tema-claro):not(:has(.adm-app)) .cifra-c2 {
+  font-variant-numeric: tabular-nums;
+}
+/* Cajas de cifras dentro y bajo el hero: vidrio oscuro con filo fino (como Income y Expenses). */
+html:not(.tema-claro):not(:has(.adm-app)) .fondo-hero .panel-c2:not(a),
+html:not(.tema-claro):not(:has(.adm-app)) [data-testid='inicio-escenario'] ~ div .panel-c2 {
+  background: linear-gradient(180deg, rgb(14 10 22 / 0.72), rgb(8 6 13 / 0.6));
+  border-color: rgb(192 132 252 / 0.18);
+  backdrop-filter: blur(6px);
+}
+/* Boton principal: degradado con brillo inferior. */
+html:not(.tema-claro):not(:has(.adm-app)) a.panel-c2[href='/correr'] {
+  box-shadow:
+    0 14px 34px -14px rgb(168 85 247 / 0.9),
+    inset 0 1px 0 rgb(255 255 255 / 0.25);
 }
 
 /* Entrada de paneles: suben con fundido al montar (los que no tienen escalon propio). */
