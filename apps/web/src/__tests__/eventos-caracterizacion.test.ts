@@ -37,6 +37,8 @@ describe('eventos y clubes', () => {
       ritmoSegKm: null,
       cupo: null,
       oculto: false,
+      frase: '',
+      enlace: null,
     })
   })
 })

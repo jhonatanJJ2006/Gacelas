@@ -8,6 +8,8 @@ import { ModalReporte } from '../../comunidad'
 import { yaReportado } from '../../moderacion/api'
 import { estadoEvento, textoCupo, TIPOS_EVENTO, type EstadoEvento } from '../api'
 import { useEventos } from '../application/estado'
+import { textoPrecio } from '../domain/pagos'
+import { BotonPago, ModalComprobante, usePagos } from './PagoEvento'
 
 export function DetalleEvento() {
   const navigate = useNavigate()
@@ -18,6 +20,8 @@ export function DetalleEvento() {
   const [aviso, mostrarAviso] = useAviso()
   const [estado, setEstado] = useState<EstadoEvento | null>(null)
   const [reportando, setReportando] = useState(false)
+  const [pagando, setPagando] = useState(false)
+  const { pagos, recargar: recargarPagos } = usePagos()
   useEffect(() => {
     void estadoEvento(id).then(setEstado)
   }, [id, inscritos])
@@ -82,6 +86,12 @@ export function DetalleEvento() {
         <div className="flex flex-wrap gap-2 mb-4 lg:col-span-2">
           <span className="px-3 py-1 rounded-full bg-surface-container text-sm text-text-secondary">
             {TIPOS_EVENTO[evento.tipo ?? 'grupal']}
+          </span>
+          <span
+            data-testid="precio-detalle"
+            className={`px-3 py-1 rounded-full text-sm font-bold ${evento.esPagado ? 'text-white bg-[linear-gradient(135deg,#a855f7,#ec4899)]' : 'bg-c2-menta/15 text-c2-menta'}`}
+          >
+            {textoPrecio(evento.esPagado, evento.precio, evento.moneda)}
           </span>
           {evento.clubId && (
             <Link
@@ -170,6 +180,20 @@ export function DetalleEvento() {
 
         {evento.pasado ? (
           <p className="text-center text-text-secondary">Este evento ya terminó.</p>
+        ) : evento.esPagado && !inscrito ? (
+          <div className="flex flex-col gap-2">
+            <BotonPago
+              evento={evento}
+              pago={pagos[evento.id]}
+              grande
+              onPagar={() => setPagando(true)}
+            />
+            {pagos[evento.id]?.estado === 'pendiente' && (
+              <p className="text-[12.5px] text-text-secondary text-center">
+                Recibimos tu comprobante. Te avisaremos cuando el organizador lo apruebe.
+              </p>
+            )}
+          </div>
         ) : (
           <button
             onClick={() => {
@@ -229,6 +253,16 @@ export function DetalleEvento() {
         onEnviado={(ok) => {
           setReportando(false)
           mostrarAviso(ok ? 'Reporte enviado' : 'No se pudo enviar el reporte. Revisa tu conexión')
+        }}
+      />
+      <ModalComprobante
+        evento={pagando ? evento : null}
+        pago={pagos[evento.id]}
+        onCerrar={() => setPagando(false)}
+        onEnviado={() => {
+          setPagando(false)
+          recargarPagos()
+          mostrarAviso('Comprobante enviado. Te avisaremos cuando se apruebe')
         }}
       />
       <Aviso mensaje={aviso} />

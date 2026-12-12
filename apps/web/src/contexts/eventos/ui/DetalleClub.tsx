@@ -1,3 +1,5 @@
+import { abrirEnlace, GaleriaClub } from './GaleriaClub'
+import { destinoEnlace } from '../domain/clubes'
 import { Portada } from '../../../shared/ui/Portada'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -157,7 +159,26 @@ export function DetalleClub() {
                 )}
               </div>
             </div>
+            {club.frase && (
+              <p
+                className="text-[17px] font-display italic text-text-primary"
+                data-testid="frase-club"
+              >
+                “{club.frase}”
+              </p>
+            )}
             <p className="text-text-secondary">{club.descripcion || 'Sin descripción.'}</p>
+            {club.enlace && (
+              <button
+                type="button"
+                onClick={() => abrirEnlace(club.enlace!)}
+                data-testid="enlace-club"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-c2-morado/15 text-c2-violeta text-[13px] font-bold"
+              >
+                <span className="material-symbols-outlined text-[17px]">open_in_new</span>
+                {destinoEnlace(club.enlace) ?? 'Visitar'}
+              </button>
+            )}
             <p className="text-sm text-text-secondary" data-testid="miembros-club">
               {club.miembros}
               {club.cupo != null ? `/${club.cupo}` : ''}{' '}
@@ -230,6 +251,7 @@ export function DetalleClub() {
               <p className="text-sm text-text-secondary">El grupo está lleno.</p>
             )}
           </section>
+          <GaleriaClub clubId={club.id} gestiono={Boolean(gestiono)} onAviso={mostrarAviso} />
 
           <section aria-labelledby="titulo-feed" className="space-y-3">
             <h2 id="titulo-feed" className="font-title-md text-title-md text-text-primary">

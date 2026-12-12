@@ -117,7 +117,7 @@ export class SupabaseComunidadRepository implements ComunidadRepository {
     const q = consulta.trim().replace(/[%,()*]/g, '')
     let consultaSb = this.sb
       .from('profiles')
-      .select('id,full_name,username,avatar_url,location')
+      .select('id,full_name,username,avatar_url,location,frase')
       .neq('id', user.id)
       .order('full_name', { ascending: true })
       .limit(24)
@@ -130,6 +130,7 @@ export class SupabaseComunidadRepository implements ComunidadRepository {
       username: (f.username as string) ?? '',
       foto: (f.avatar_url as string) ?? null,
       ubicacion: (f.location as string) ?? '',
+      frase: (f.frase as string) ?? '',
     }))
   }
   async siguiendo() {

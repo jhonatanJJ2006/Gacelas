@@ -255,6 +255,14 @@ export function Clubes() {
             <p className="font-display italic text-[20px] leading-tight text-text-primary truncate group-hover:text-c2-violeta">
               {c.nombre}
             </p>
+            {c.frase && (
+              <p
+                className="text-[12.5px] text-c2-muted italic truncate"
+                data-testid="frase-club-tarjeta"
+              >
+                “{c.frase}”
+              </p>
+            )}
           </div>
           {mio && (
             <span className="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-full bg-c2-menta/15 text-c2-menta">

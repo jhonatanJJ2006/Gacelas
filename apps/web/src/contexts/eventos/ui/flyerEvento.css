@@ -1,0 +1,230 @@
+/* Flyer de evento en la app de usuario: mismas capas que el panel admin (escenario.css). */
+.fe-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.fe-flyer {
+  --magenta: #ff3fa4;
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 20px;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  border: 1px solid rgb(255 63 164 / 0.25);
+  background:
+    radial-gradient(90% 60% at 70% 20%, rgb(168 85 247 / 0.35), transparent 65%),
+    radial-gradient(70% 50% at 20% 0%, rgb(255 63 164 / 0.28), transparent 60%),
+    linear-gradient(180deg, #1d0b26 0%, #120818 60%, #0a050d 100%);
+  box-shadow: 0 18px 40px -18px rgb(168 85 247 / 0.55);
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 0.35s;
+}
+@media (hover: hover) {
+  .fe-flyer:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 26px 50px -18px rgb(236 72 153 / 0.55);
+  }
+  .fe-flyer:hover .portada-img-lista {
+    transform: scale(1.05);
+  }
+}
+.fe-flyer .fe-portada {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+.fe-flyer .portada-img-lista {
+  transition: transform 0.7s cubic-bezier(0.2, 0, 0, 1);
+}
+.fe-velo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgb(18 8 24 / 0.25) 0%,
+    rgb(18 8 24 / 0.05) 30%,
+    rgb(12 5 17 / 0.45) 52%,
+    rgb(8 3 11 / 0.8) 72%,
+    rgb(6 2 9 / 0.94) 100%
+  );
+}
+.fe-estela {
+  position: absolute;
+  z-index: 1;
+  width: 180px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, #ff3fa4, #c084fc, transparent);
+  opacity: 0.85;
+  pointer-events: none;
+  transform: rotate(-38deg);
+}
+.fe-estela.a {
+  top: 34px;
+  right: -50px;
+}
+.fe-estela.b {
+  bottom: 26px;
+  left: -60px;
+}
+.fe-marca {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  left: 18px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.9;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+.fe-chips {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.fe-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  background: rgb(14 6 20 / 0.65);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  backdrop-filter: blur(8px);
+}
+.fe-chip-gratis {
+  color: #bbf7d0;
+  border-color: rgb(74 222 128 / 0.55);
+}
+.fe-chip-precio {
+  font-size: 13px;
+  background: linear-gradient(135deg, #a855f7, #ec4899);
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgb(236 72 153 / 0.45);
+}
+.fe-chip-ok {
+  color: #bbf7d0;
+  border-color: rgb(74 222 128 / 0.55);
+}
+.fe-chip-espera {
+  color: #fde68a;
+  border-color: rgb(250 204 21 / 0.55);
+}
+.fe-cuerpo {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 16px 18px;
+}
+.fe-arriba {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #ffd6ec;
+}
+.fe-titulo {
+  font-family: Anton, Archivo, sans-serif;
+  font-size: clamp(24px, 6.5vw, 32px);
+  line-height: 0.98;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  text-shadow:
+    0 2px 4px rgb(0 0 0 / 0.85),
+    0 0 18px rgb(255 63 164 / 0.7);
+}
+@media (min-width: 640px) {
+  .fe-titulo {
+    font-size: 28px;
+  }
+}
+.fe-cuando {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fe-fecha,
+.fe-lugar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
+}
+.fe-fecha .material-symbols-outlined,
+.fe-lugar .material-symbols-outlined {
+  color: var(--magenta);
+}
+.fe-lugar {
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.88);
+}
+.fe-hora {
+  font-family: Anton, Archivo, sans-serif;
+  font-size: 22px;
+}
+.fe-mini {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+.fe-mini > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1px solid rgb(255 63 164 / 0.55);
+  background: rgb(14 6 20 / 0.62);
+  backdrop-filter: blur(8px);
+}
+.fe-mini small {
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ff9ad0;
+}
+.fe-mini b {
+  font-size: 15px;
+}
+.fe-accion {
+  display: flex;
+}
+.fe-accion > * {
+  flex: 1;
+}
+.fe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fe-flyer,
+  .fe-flyer .portada-img-lista {
+    transition: none;
+  }
+}

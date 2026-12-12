@@ -1,5 +1,7 @@
 import { obtenerSupabase } from '../../../shared/supabase/client'
 import {
+  normalizarEnlace,
+  type ImagenClub,
   mensajeErrorClub,
   type BorradorClub,
   type Club,
@@ -51,6 +53,8 @@ export const clubDesdeFila = (f: Fila): Club => {
     ritmoSegKm: numero(f.pace_s_km),
     cupo: numero(f.max_members),
     oculto: Boolean(f.hidden_at),
+    frase: texto(f.frase),
+    enlace: f.link_url ? String(f.link_url) : null,
   }
 }
 
@@ -75,6 +79,8 @@ export const filaDesdeBorrador = (b: BorradorClub): Fila => {
     level: grupo ? b.nivel : 'todos',
     pace_s_km: grupo ? b.ritmoSegKm : null,
     max_members: grupo ? b.cupo : null,
+    frase: b.frase.trim().slice(0, 120) || null,
+    link_url: normalizarEnlace(b.enlace),
   }
 }
 
@@ -179,6 +185,51 @@ export const clubes = {
     const r = await sb().storage.from('post-images').upload(ruta, archivo, { upsert: false })
     if (r.error) throw new Error('No se pudo subir la imagen')
     return `post-images/${ruta}`
+  },
+  /** Galeria del club (tabla club_images, migracion 058), en orden. */
+  async imagenes(clubId: string): Promise<ImagenClub[]> {
+    const c = obtenerSupabase()
+    if (!c) return []
+    const r = await c.from('club_images').select('*').eq('club_id', clubId).order('position')
+    if (r.error || !r.data) return []
+    return (r.data as Fila[]).map((f) => ({
+      id: String(f.id),
+      clubId: String(f.club_id),
+      ruta: String(f.path),
+      enlace: f.link_url ? String(f.link_url) : null,
+      texto: f.caption ? String(f.caption) : null,
+      posicion: Number(f.position ?? 0),
+    }))
+  },
+  /** Sube una imagen al bucket club-images/<club>/ y la agrega a la galeria con su enlace. */
+  async agregarImagen(clubId: string, archivo: Blob, nombre: string, enlace: string, texto = '') {
+    const ext = (/\.(png|webp|jpe?g)$/i.exec(nombre)?.[1] ?? 'jpg').toLowerCase()
+    const ruta = `${clubId}/${Date.now()}.${ext}`
+    const subida = await sb().storage.from('club-images').upload(ruta, archivo, { upsert: false })
+    if (subida.error) throw new Error('No se pudo subir la imagen')
+    const actuales = await clubes.imagenes(clubId)
+    ok(
+      await sb()
+        .from('club_images')
+        .insert({
+          club_id: clubId,
+          path: `club-images/${ruta}`,
+          link_url: normalizarEnlace(enlace),
+          caption: texto.trim().slice(0, 140) || null,
+          position: actuales.length,
+        })
+    )
+  },
+  async editarEnlaceImagen(id: string, enlace: string) {
+    ok(
+      await sb()
+        .from('club_images')
+        .update({ link_url: normalizarEnlace(enlace) })
+        .eq('id', id)
+    )
+  },
+  async borrarImagen(id: string) {
+    ok(await sb().from('club_images').delete().eq('id', id))
   },
   async grupos(comunidadId: string) {
     return (

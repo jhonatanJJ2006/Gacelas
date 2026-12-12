@@ -29,6 +29,10 @@ export function eventoDesdeFila(f: Fila, uid?: string): Evento {
     clubId: (f.club_id as string) ?? null,
     rutaId: (f.route_id as string) ?? null,
     portada: (f.cover_url as string) ?? null,
+    esPagado: Boolean(f.es_pagado),
+    precio: f.precio == null ? null : Number(f.precio),
+    moneda: (f.moneda as string) ?? 'USD',
+    pagoInstrucciones: (f.pago_instrucciones as string) ?? null,
   }
 }
 
@@ -69,12 +73,14 @@ export class SupabaseEventosRepository implements EventosRepository {
     if (!user) return this.local.inscritos()
     const { data, error } = await this.sb
       .from('event_rsvps')
-      .select('event_id')
+      .select('event_id,status')
       .eq('user_id', user.id)
     if (error) return this.local.inscritos()
+    // Las inscripciones pendientes de pago no cuentan como inscritas hasta que el admin aprueba.
+    const confirmadas = ((data ?? []) as Fila[]).filter((f) => f.status !== 'pending')
     return escribir(
       'eventos-inscritos',
-      ((data ?? []) as Fila[]).map((f) => f.event_id as string)
+      confirmadas.map((f) => f.event_id as string)
     )
   }
 

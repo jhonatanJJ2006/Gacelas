@@ -17,6 +17,7 @@ export function EditarPerfil() {
   const [nombre, setNombre] = useState(sesion?.nombre ?? '')
   const [username, setUsername] = useState(sesion?.username ?? '')
   const [bio, setBio] = useState(sesion?.bio ?? '')
+  const [frase, setFrase] = useState(sesion?.frase ?? '')
   const [ubicacion, setUbicacion] = useState(sesion?.ubicacion ?? '')
   const [edad, setEdad] = useState(sesion?.edad ?? '')
   const [genero, setGenero] = useState(sesion?.genero ?? 'Prefiero no decir')
@@ -55,6 +56,7 @@ export function EditarPerfil() {
         nombre: nombre.trim(),
         username: usuario,
         bio,
+        frase: frase.trim(),
         ubicacion: ubicacion.trim(),
         edad,
         genero,
@@ -181,6 +183,23 @@ export function EditarPerfil() {
               onChange={(e) => setUbicacion(e.target.value)}
               className={entrada}
             />
+          </div>
+          <div>
+            <label htmlFor="frase" className="block text-sm font-medium text-text-primary mb-2">
+              Tu frase
+            </label>
+            <input
+              id="frase"
+              type="text"
+              maxLength={120}
+              value={frase}
+              onChange={(e) => setFrase(e.target.value.slice(0, 120))}
+              placeholder="Cada kilómetro cuenta"
+              className={entrada}
+            />
+            <p className="text-xs text-text-secondary mt-1">
+              Se muestra en tu tarjeta de corredor y en tu QR. {frase.length}/120
+            </p>
           </div>
           <div>
             <label htmlFor="bio" className="block text-sm font-medium text-text-primary mb-2">
