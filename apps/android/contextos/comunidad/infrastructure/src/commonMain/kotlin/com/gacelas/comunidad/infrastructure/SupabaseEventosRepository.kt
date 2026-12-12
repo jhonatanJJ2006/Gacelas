@@ -52,6 +52,10 @@ fun eventoDesdeFila(f: JsonObject, uid: String? = null): Evento {
         tipo = f.texto("kind") ?: "grupal",
         clubId = f.texto("club_id"),
         portada = f.texto("cover_url")?.ifBlank { null },
+        esPagado = f.texto("es_pagado") == "true",
+        precio = f.numero("precio"),
+        moneda = f.texto("moneda")?.ifBlank { null } ?: "USD",
+        pagoInstrucciones = f.texto("pago_instrucciones").orEmpty(),
     )
 }
 
@@ -124,6 +128,30 @@ class SupabaseEventosRepository(
             }))
             backend.insert("event_rsvps", listOf(buildJsonObject { put("event_id", evento.id); put("user_id", uid) }))
         }
+    }
+
+    override suspend fun miPago(eventId: String): com.gacelas.comunidad.domain.modelo.PagoEvento? {
+        val uid = userId() ?: return null
+        val f = runCatching {
+            backend.select("event_payments", mapOf("event_id" to eventId, "user_id" to uid), "created_at", descendente = true).firstOrNull()
+        }.getOrNull() ?: return null
+        return com.gacelas.comunidad.domain.modelo.PagoEvento(
+            f.texto("id").orEmpty(), f.texto("estado") ?: "pendiente", f.texto("motivo_rechazo"), f.numero("monto"), f.texto("referencia"),
+        )
+    }
+
+    override suspend fun enviarComprobante(eventId: String, bytes: ByteArray, tipo: String, extension: String, monto: Double?, referencia: String?) {
+        val uid = userId() ?: error("Inicia sesión para enviar el comprobante")
+        require(bytes.size <= 5 * 1024 * 1024) { "El comprobante pesa más de 5 MB" }
+        val ruta = uid + "/" + eventId + "/" + ahoraMs() + "." + extension
+        backend.subirArchivo("comprobantes-pago", ruta, bytes, tipo)
+        backend.rpc("enviar_comprobante", buildJsonObject {
+            put("p_event_id", eventId)
+            put("p_path", ruta)
+            monto?.let { put("p_monto", it) }
+            referencia?.trim()?.takeIf { it.isNotEmpty() }?.let { put("p_referencia", it) }
+        })
+        inscritosValor.actualizar { it + eventId }
     }
 
     override suspend fun alternarInscripcion(id: String) {

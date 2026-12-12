@@ -304,12 +304,16 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
     composable(Destinos.CONFIG_NOTIFICACIONES) { ConfiguracionNotificacionesScreen(onAtras = { nav.atras() }) }
     composable(Destinos.NOTIFICACIONES) {
         NotificacionesScreen(onAtras = { nav.atras() }, onAbrir = { n ->
-            when (n.tipo) {
+            // 058: la notificacion trae su ruta (link, p. ej. /comunidad/eventos/1); si la app no la conoce, se usa el tipo.
+            val porEnlace = n.link?.removePrefix("/")?.takeIf { it.isNotBlank() }?.let { ruta -> runCatching { nav.ir(ruta) }.isSuccess } == true
+            if (!porEnlace) when (n.tipo) {
                 // La notificacion no trae el id del evento: se abre la lista en vez de un evento fijo.
                 TipoNotificacion.Evento -> nav.ir(Destinos.EVENTOS)
                 TipoNotificacion.EnVivo -> nav.ir(Destinos.EN_VIVO)
                 TipoNotificacion.Comentario, TipoNotificacion.Like -> nav.irAPestana(Destinos.COMUNIDAD)
-                TipoNotificacion.Seguidor, TipoNotificacion.Racha, TipoNotificacion.Reporte -> nav.irAPestana(Destinos.PERFIL)
+                TipoNotificacion.Seguidor, TipoNotificacion.Racha, TipoNotificacion.Reporte, TipoNotificacion.Logro -> nav.irAPestana(Destinos.PERFIL)
+                TipoNotificacion.Pago -> nav.ir(Destinos.EVENTOS)
+                TipoNotificacion.Club -> nav.ir(Destinos.CLUBES)
             }
         })
     }

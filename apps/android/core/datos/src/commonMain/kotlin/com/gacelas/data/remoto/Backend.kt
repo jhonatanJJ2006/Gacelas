@@ -60,6 +60,8 @@ interface Backend {
     suspend fun rpc(funcion: String, args: JsonObject): kotlinx.serialization.json.JsonElement
     /** Sube un archivo a Storage y devuelve su URL publica. */
     suspend fun subirArchivo(bucket: String, ruta: String, bytes: ByteArray, tipo: String): String
+    /** URL temporal de un archivo de un bucket privado (comprobantes de pago). */
+    suspend fun urlFirmada(bucket: String, ruta: String, segundos: Int = 600): String = throw ErrorRemoto("No disponible sin conexión")
     fun urlPublica(bucket: String, ruta: String): String
 }
 
@@ -118,6 +120,10 @@ class SupabaseBackend(url: String, clave: String) : Backend {
     }
 
     override fun urlPublica(bucket: String, ruta: String) = cliente.storage.from(bucket).publicUrl(ruta)
+
+    override suspend fun urlFirmada(bucket: String, ruta: String, segundos: Int) = remoto {
+        cliente.storage.from(bucket).createSignedUrl(ruta, kotlin.time.Duration.parse(segundos.toString() + "s"))
+    }
 
     private fun aUsuario(u: io.github.jan.supabase.auth.user.UserInfo) =
         UsuarioRemoto(u.id, u.email.orEmpty().lowercase(), u.userMetadata ?: JsonObject(emptyMap()))

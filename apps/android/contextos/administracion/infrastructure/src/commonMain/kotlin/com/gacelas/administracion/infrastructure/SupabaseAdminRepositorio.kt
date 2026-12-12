@@ -107,6 +107,10 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 id = it.texto("id"), titulo = it.texto("title").orEmpty(), descripcion = it.texto("description").orEmpty(),
                 iniciaEn = it.texto("starts_at"), lugar = it.texto("location").orEmpty(), distanciaKm = it.decimal("distance_km"),
                 publicado = (it["published"] as? JsonPrimitive)?.booleanOrNull ?: false, portadaUrl = it.texto("cover_url"),
+                esPagado = (it["es_pagado"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                precio = it.texto("precio")?.toDoubleOrNull(),
+                moneda = it.texto("moneda")?.ifBlank { null } ?: "USD",
+                pagoInstrucciones = it.texto("pago_instrucciones").orEmpty(),
             )
         }
 
@@ -117,6 +121,10 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 "starts_at" to (e.iniciaEn?.let(::JsonPrimitive) ?: JsonNull), "location" to JsonPrimitive(e.lugar),
                 "distance_km" to JsonPrimitive(e.distanciaKm), "published" to JsonPrimitive(e.publicado),
                 "date_label" to JsonPrimitive(etiquetaFecha(e.iniciaEn)), "time_label" to JsonPrimitive(etiquetaHora(e.iniciaEn)),
+                "es_pagado" to JsonPrimitive(e.esPagado),
+                "precio" to (if (e.esPagado) e.precio?.let(::JsonPrimitive) ?: JsonNull else JsonNull),
+                "moneda" to JsonPrimitive(e.moneda.ifBlank { "USD" }),
+                "pago_instrucciones" to (e.pagoInstrucciones.trim().ifBlank { null }?.let(::JsonPrimitive) ?: JsonNull),
             ),
         )
         if (e.id != null) backend.update("events", fila, mapOf("id" to e.id!!)) else backend.insert("events", listOf(fila))
@@ -155,6 +163,7 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
             it.texto("id").orEmpty(), it.texto("name").orEmpty(), it.texto("description").orEmpty(),
             ubicacion = it.texto("location").orEmpty(), ciudad = it.texto("city").orEmpty(),
             puntoEncuentro = it.texto("meeting_place").orEmpty(), archivadoEn = it.texto("hidden_at"),
+            frase = it.texto("frase").orEmpty(), enlace = it.texto("link_url").orEmpty(),
         )
     }
 
@@ -166,6 +175,8 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 "location" to JsonPrimitive(c.ubicacion.trim()),
                 "city" to JsonPrimitive(c.ciudad.trim()),
                 "meeting_place" to JsonPrimitive(c.puntoEncuentro.trim()),
+                "frase" to (c.frase.trim().take(120).ifBlank { null }?.let(::JsonPrimitive) ?: JsonNull),
+                "link_url" to (c.enlace.trim().ifBlank { null }?.let { if (it.startsWith("http")) it else "https://" + it }?.let(::JsonPrimitive) ?: JsonNull),
             ),
         )
         if (c.id.isNotBlank()) backend.update("clubs", fila, mapOf("id" to c.id))
@@ -202,6 +213,30 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
     }
 
     override suspend fun borrarClub(id: String) = backend.delete("clubs", mapOf("id" to id))
+
+    override suspend fun comprobantes(estado: String?): List<com.gacelas.administracion.domain.ComprobanteAdmin> {
+        val r = backend.rpc("admin_comprobantes", JsonObject(mapOf("p_estado" to (estado?.let(::JsonPrimitive) ?: JsonNull))))
+        return (r as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.map {
+            com.gacelas.administracion.domain.ComprobanteAdmin(
+                id = it.texto("id").orEmpty(), eventId = it.texto("event_id").orEmpty(), evento = it.texto("evento").orEmpty(),
+                precio = it.texto("precio")?.toDoubleOrNull(), moneda = it.texto("moneda") ?: "USD",
+                usuario = it.texto("username").orEmpty(), nombre = it.texto("full_name").orEmpty(),
+                path = it.texto("comprobante_path").orEmpty(), monto = it.texto("monto")?.toDoubleOrNull(),
+                referencia = it.texto("referencia"), estado = it.texto("estado") ?: "pendiente",
+                motivo = it.texto("motivo_rechazo"), creadoEn = it.texto("created_at"),
+            )
+        }
+    }
+
+    override suspend fun revisarComprobante(id: String, aprobar: Boolean, motivo: String?): String {
+        val r = backend.rpc(
+            "admin_revisar_comprobante",
+            JsonObject(mapOf("p_pago" to JsonPrimitive(id), "p_aprobar" to JsonPrimitive(aprobar), "p_motivo" to (motivo?.trim()?.ifBlank { null }?.let(::JsonPrimitive) ?: JsonNull))),
+        )
+        return (r as? JsonPrimitive)?.content.orEmpty()
+    }
+
+    override suspend fun urlComprobante(path: String): String? = runCatching { backend.urlFirmada("comprobantes-pago", path, 600) }.getOrNull()
 
     override suspend fun ajustes(): List<AjusteApp> = backend.select("app_settings", emptyMap(), ordenarPor = "key").map {
         AjusteApp(it.texto("key").orEmpty(), it["value"] ?: JsonNull)

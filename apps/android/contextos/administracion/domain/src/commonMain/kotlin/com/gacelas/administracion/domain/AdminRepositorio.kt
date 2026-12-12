@@ -46,4 +46,12 @@ interface AdminRepositorio {
     suspend fun versionesPublicadas(): List<VersionPublicada>
     suspend fun versionesEnUso(): List<VersionEnUso>
     suspend fun importacionesEcu(): List<ImportacionEcu>
+
+    // Migracion 058: comprobantes de pago de eventos.
+    /** admin_comprobantes(p_estado); estado null trae todos. */
+    suspend fun comprobantes(estado: String?): List<ComprobanteAdmin> = emptyList()
+    /** admin_revisar_comprobante: devuelve going, waitlist o rechazado. */
+    suspend fun revisarComprobante(id: String, aprobar: Boolean, motivo: String?): String = ""
+    /** URL firmada del archivo del comprobante (bucket privado comprobantes-pago). */
+    suspend fun urlComprobante(path: String): String? = null
 }
