@@ -108,6 +108,7 @@ fun DetalleClubContenido(
         val yo = datos.yo
         val gestiono = datos.gestiono
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            com.gacelas.ui.components.PortadaC2(c.portada, c.nombre, alto = 170.dp)
             Tarjeta {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LogoClub(c, 56)

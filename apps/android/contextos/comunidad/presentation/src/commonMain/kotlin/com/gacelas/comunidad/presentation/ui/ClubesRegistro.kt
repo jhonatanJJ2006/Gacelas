@@ -251,8 +251,8 @@ internal fun TarjetaClub(
 ) = Tarjeta(Modifier.testTag("tarjeta-club"), onClick = onClick) {
     val esGrupo = c.tipo == TipoClub.grupo
     // Franja de marca arriba (rediseno movil): violeta para grupos, menta para comunidades.
-    Box(Modifier.fillMaxWidth().height(3.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-        if (esGrupo) listOf(GColors.Primary, GColors.C2Morado) else listOf(GColors.C2Menta, GColors.C2Cielo))))
+    // Portada del club (cover_path) con esqueleto al cargar y respaldo neon sin foto.
+    com.gacelas.ui.components.PortadaC2(c.portada, c.nombre, alto = 120.dp, forma = RoundedCornerShape(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         LogoClub(c, 48)
         Column(Modifier.weight(1f)) {

@@ -20,6 +20,8 @@ data class Evento(
     val cupo: Int? = null,
     val tipo: String = "grupal",
     val clubId: String? = null,
+    /** Portada del evento (cover_url): URL publica o ruta del bucket; null sin foto. */
+    val portada: String? = null,
 )
 
 enum class TipoNotificacion { Like, Comentario, Seguidor, Evento, EnVivo, Racha, Reporte }

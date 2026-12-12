@@ -22,4 +22,19 @@ class CuentaRegresivaTextoTest {
     @Test fun dejaMargenParaLaCursiva() {
         assertTrue(CuentaRegresivaTexto.MARGEN_CURSIVA.value > 0f)
     }
+
+    @Test fun elNumeroSaleDelTiempoDesdeElInicio() {
+        assertEquals(3, CuentaRegresivaTexto.numeroEn(3, 0))
+        assertEquals(3, CuentaRegresivaTexto.numeroEn(3, 999))
+        assertEquals(2, CuentaRegresivaTexto.numeroEn(3, 1000))
+        assertEquals(1, CuentaRegresivaTexto.numeroEn(3, 2500))
+        assertEquals(0, CuentaRegresivaTexto.numeroEn(3, 3000))
+        assertEquals(0, CuentaRegresivaTexto.numeroEn(3, 9000))
+    }
+
+    @Test fun elAnilloSeVaciaCadaSegundo() {
+        assertEquals(1f, CuentaRegresivaTexto.anilloEn(3, 0), 0.001f)
+        assertEquals(0.5f, CuentaRegresivaTexto.anilloEn(3, 1500), 0.001f)
+        assertEquals(0f, CuentaRegresivaTexto.anilloEn(3, 3000), 0.001f)
+    }
 }

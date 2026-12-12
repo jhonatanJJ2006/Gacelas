@@ -24,6 +24,7 @@ import com.gacelas.administracion.domain.RolAdmin
 import com.gacelas.administracion.domain.RutaAdmin
 import com.gacelas.administracion.domain.UsuarioAdmin
 import com.gacelas.data.remoto.Backend
+import com.gacelas.administracion.domain.PerfilEditable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -105,7 +106,7 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
             EventoAdmin(
                 id = it.texto("id"), titulo = it.texto("title").orEmpty(), descripcion = it.texto("description").orEmpty(),
                 iniciaEn = it.texto("starts_at"), lugar = it.texto("location").orEmpty(), distanciaKm = it.decimal("distance_km"),
-                publicado = (it["published"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                publicado = (it["published"] as? JsonPrimitive)?.booleanOrNull ?: false, portadaUrl = it.texto("cover_url"),
             )
         }
 
@@ -122,13 +123,82 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
     }
 
     override suspend fun rutas(): List<RutaAdmin> = backend.select("routes", emptyMap(), ordenarPor = "name").map {
-        RutaAdmin(it.texto("id").orEmpty(), it.texto("name").orEmpty(), it.decimal("distance_km"), it.texto("difficulty").orEmpty())
+        RutaAdmin(
+            it.texto("id").orEmpty(), it.texto("name").orEmpty(), it.decimal("distance_km"), it.texto("difficulty").orEmpty(),
+            descripcion = it.texto("description").orEmpty(), desnivelM = it.decimal("elevation_m").toInt(),
+            publica = (it["is_public"] as? JsonPrimitive)?.booleanOrNull ?: true,
+        )
     }
+
+    override suspend fun guardarRuta(r: RutaAdmin) {
+        val fila = JsonObject(
+            mapOf(
+                "name" to JsonPrimitive(r.nombre.trim()),
+                "distance_km" to JsonPrimitive(r.distanciaKm),
+                "difficulty" to JsonPrimitive(r.dificultad),
+                "elevation_m" to JsonPrimitive(r.desnivelM),
+                "description" to JsonPrimitive(r.descripcion.trim()),
+                "is_public" to JsonPrimitive(r.publica),
+            ),
+        )
+        if (r.id.isNotBlank()) backend.update("routes", fila, mapOf("id" to r.id))
+        else backend.insert("routes", listOf(JsonObject(fila + mapOf("origin" to JsonPrimitive("dibujada"), "path" to JsonArray(emptyList())))))
+    }
+
+    override suspend fun archivarRuta(id: String, archivar: Boolean) =
+        backend.update("routes", JsonObject(mapOf("is_public" to JsonPrimitive(!archivar))), mapOf("id" to id))
 
     override suspend fun borrarRuta(id: String) = backend.delete("routes", mapOf("id" to id))
 
     override suspend fun clubes(): List<ClubAdmin> = backend.select("clubs", emptyMap(), ordenarPor = "name").map {
-        ClubAdmin(it.texto("id").orEmpty(), it.texto("name").orEmpty(), it.texto("description").orEmpty())
+        ClubAdmin(
+            it.texto("id").orEmpty(), it.texto("name").orEmpty(), it.texto("description").orEmpty(),
+            ubicacion = it.texto("location").orEmpty(), ciudad = it.texto("city").orEmpty(),
+            puntoEncuentro = it.texto("meeting_place").orEmpty(), archivadoEn = it.texto("hidden_at"),
+        )
+    }
+
+    override suspend fun guardarClub(c: ClubAdmin) {
+        val fila = JsonObject(
+            mapOf(
+                "name" to JsonPrimitive(c.nombre.trim()),
+                "description" to JsonPrimitive(c.descripcion.trim()),
+                "location" to JsonPrimitive(c.ubicacion.trim()),
+                "city" to JsonPrimitive(c.ciudad.trim()),
+                "meeting_place" to JsonPrimitive(c.puntoEncuentro.trim()),
+            ),
+        )
+        if (c.id.isNotBlank()) backend.update("clubs", fila, mapOf("id" to c.id))
+        else {
+            val yo = backend.usuarioActual()?.id ?: error("La sesión expiró. Vuelve a entrar.")
+            backend.insert("clubs", listOf(JsonObject(fila + mapOf("kind" to JsonPrimitive("grupo"), "owner_id" to JsonPrimitive(yo)))))
+        }
+    }
+
+    override suspend fun archivarClub(id: String, archivar: Boolean) {
+        val valor: JsonElement = if (archivar) JsonPrimitive(kotlinx.datetime.Clock.System.now().toString()) else JsonNull
+        backend.update("clubs", JsonObject(mapOf("hidden_at" to valor)), mapOf("id" to id))
+    }
+
+    override suspend fun perfilEditable(id: String): PerfilEditable {
+        val f = backend.select("profiles", mapOf("id" to id)).firstOrNull() ?: error("No se encontró el perfil.")
+        return PerfilEditable(f.texto("username").orEmpty(), f.texto("full_name").orEmpty(), f.texto("bio").orEmpty(), f.texto("location").orEmpty())
+    }
+
+    override suspend fun editarPerfil(id: String, p: PerfilEditable) {
+        fun opcional(s: String): JsonElement = s.trim().ifBlank { null }?.let { JsonPrimitive(it) } ?: JsonNull
+        backend.rpc(
+            "admin_editar_perfil",
+            JsonObject(
+                mapOf(
+                    "uid" to JsonPrimitive(id),
+                    "p_username" to JsonPrimitive(p.username.trim()),
+                    "p_full_name" to opcional(p.nombre),
+                    "p_bio" to opcional(p.bio),
+                    "p_location" to opcional(p.ubicacion),
+                ),
+            ),
+        )
     }
 
     override suspend fun borrarClub(id: String) = backend.delete("clubs", mapOf("id" to id))

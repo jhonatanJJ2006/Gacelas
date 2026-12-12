@@ -14,7 +14,8 @@ import com.gacelas.administracion.presentation.EstadisticasAdminViewModel
 import com.gacelas.administracion.presentation.EventosAdminViewModel
 import com.gacelas.administracion.presentation.ModeracionAdminViewModel
 import com.gacelas.administracion.presentation.RangoEstadisticas
-import com.gacelas.administracion.presentation.RutasClubesAdminViewModel
+import com.gacelas.administracion.presentation.ClubesAdminViewModel
+import com.gacelas.administracion.presentation.RutasAdminViewModel
 import com.gacelas.administracion.presentation.UsuariosAdminViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -125,11 +126,23 @@ class AdminViewModelsTest {
     @Test
     fun rutasYClubesSeBorran() = runTest {
         val repo = AdminRepositorioMemoria()
-        val vm = RutasClubesAdminViewModel(repo)
-        vm.borrarRuta(vm.estado.value.datos().rutas.first())
-        vm.borrarClub(vm.estado.value.datos().clubes.first())
-        assertEquals(1, vm.estado.value.datos().rutas.size)
-        assertEquals(1, vm.estado.value.datos().clubes.size)
+        val rutas = RutasAdminViewModel(repo)
+        val clubes = ClubesAdminViewModel(repo)
+        rutas.borrar(rutas.estado.value.datos().first())
+        clubes.borrar(clubes.estado.value.datos().first())
+        assertEquals(1, rutas.estado.value.datos().size)
+        assertEquals(1, clubes.estado.value.datos().size)
+    }
+
+    @Test
+    fun rutasYClubesSeArchivanYRestauran() = runTest {
+        val repo = AdminRepositorioMemoria()
+        val rutas = RutasAdminViewModel(repo)
+        rutas.archivar(rutas.estado.value.datos().first())
+        assertEquals(false, rutas.estado.value.datos().first().publica)
+        val clubes = ClubesAdminViewModel(repo)
+        clubes.archivar(clubes.estado.value.datos().first())
+        assertEquals(true, clubes.estado.value.datos().first().archivado)
     }
 
     @Test

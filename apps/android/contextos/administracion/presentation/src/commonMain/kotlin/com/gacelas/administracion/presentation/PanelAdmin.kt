@@ -1,6 +1,17 @@
 package com.gacelas.administracion.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Sos
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +58,6 @@ import com.gacelas.administracion.domain.AdminRepositorio
 import com.gacelas.administracion.domain.EstadoReporte
 import com.gacelas.administracion.domain.SeccionAdmin
 import com.gacelas.ui.components.EsqueletoTarjetas
-import com.gacelas.ui.navegacion.BarraNavColapsable
-import com.gacelas.ui.navegacion.ColoresNavColapsable
 import com.gacelas.ui.navegacion.ItemNavColapsable
 import com.gacelas.ui.theme.GType
 import kotlinx.coroutines.delay
@@ -85,8 +94,7 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
             val pendientes by produceState<Int?>(null, repo, actual) {
                 value = try { repo.reportes(EstadoReporte.Pendiente, null).size } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             }
-            val items = acceso.secciones.map { it.itemNav() }.distinctBy { it.id }
-                .sortedBy { ordenBarra.indexOf(it.id) }
+            val items = acceso.secciones.map { it.itemNav() }
                 .map { if (it.id == "moderacion") it.copy(insignia = pendientes) else it }
             Column(Modifier.fillMaxSize().background(Esc.Fondo).testTag("panel-admin")) {
                 Box(Modifier.weight(1f)) {
@@ -98,8 +106,10 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
                         SeccionAdmin.Usuarios -> UsuariosAdmin(repo, onAtras)
                         SeccionAdmin.Moderacion -> ModeracionAdmin(repo, onAtras, casoFoco)
                         SeccionAdmin.Estadisticas -> EstadisticasAdmin(repo, onAtras)
-                        SeccionAdmin.Eventos -> RutasEventosAdmin(repo, onAtras, PestanaRutas.Eventos)
-                        SeccionAdmin.RutasYClubes -> RutasEventosAdmin(repo, onAtras, PestanaRutas.Rutas)
+                        SeccionAdmin.EnVivo -> EnVivoAdmin(repo, onAtras)
+                        SeccionAdmin.Rutas -> RutasAdmin(repo, onAtras)
+                        SeccionAdmin.Eventos -> EventosAdmin(repo, onAtras)
+                        SeccionAdmin.Clubes -> ClubesAdmin(repo, onAtras)
                         SeccionAdmin.Ajustes -> AjustesAdmin(repo, onAtras)
                     }
                 }
@@ -114,15 +124,13 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
                 }
                 // Con un solo destino (moderador) no hay a donde saltar: no se muestra la barra.
                 if (items.size > 1) {
-                    BarraNavColapsable(
+                    BarraSeccionesAdmin(
                         items = items,
                         seleccionado = actual.itemNav().id,
                         onElegir = { id ->
                             casoFoco = null
                             seccion = (acceso.secciones.firstOrNull { it.itemNav().id == id } ?: actual).name
                         },
-                        colores = coloresNavAdmin(),
-                        prefijoTag = "admin-nav",
                     )
                 }
             }
@@ -130,23 +138,63 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
     }
 }
 
-private val ordenBarra = listOf("resumen", "moderacion", "usuarios", "rutas", "reportes", "ajustes")
-
-/** Colores de la barra con los tokens Escenario del panel. */
+/**
+ * Barra de las 9 secciones (paridad con la barra de secciones de la web, #277): desplazable en
+ * horizontal para que todas queden a mano en un telefono; la activa se resalta y se lleva a la vista.
+ */
 @Composable
-private fun coloresNavAdmin() = ColoresNavColapsable(
-    fondo = Esc.Fondo, barra = Esc.Card, borde = Esc.Borde, texto = Esc.Texto3, activo = Esc.Violeta,
-    burbujaDesde = Esc.Morado, burbujaHasta = Color(0xFF5E1781), sobreBurbuja = Color.White,
-    insignia = Color(0xFFEF4444), sobreInsignia = Color.White,
-)
+private fun BarraSeccionesAdmin(items: List<ItemNavColapsable>, seleccionado: String, onElegir: (String) -> Unit) {
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    Row(
+        Modifier.fillMaxWidth().background(Esc.Card).navigationBarsPadding().horizontalScroll(scroll)
+            .padding(horizontal = 10.dp, vertical = 8.dp).testTag("admin-nav-barra"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items.forEach { item ->
+            val activo = item.id == seleccionado
+            Column(
+                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                    .background(if (activo) Esc.Morado else Color.Transparent)
+                    .clickable { onElegir(item.id) }
+                    .semantics(mergeDescendants = true) {
+                        selected = activo
+                        contentDescription = item.insignia?.takeIf { it > 0 }?.let { item.etiqueta + ", " + it + " pendientes" } ?: item.etiqueta
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("admin-nav-" + item.id),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box {
+                    Icon(item.icono, contentDescription = null, tint = if (activo) Color.White else Esc.Texto2, modifier = Modifier.size(22.dp))
+                    val n = item.insignia
+                    if (n != null && n > 0) {
+                        Text(
+                            if (n > 99) "99+" else n.toString(), style = GType.labelMd, color = Color.White,
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp).clip(androidx.compose.foundation.shape.CircleShape).background(RojoInsignia).padding(horizontal = 5.dp).testTag("navc-insignia"),
+                        )
+                    }
+                }
+                Text(item.etiqueta, style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = if (activo) Color.White else Esc.Texto2, maxLines = 1)
+            }
+        }
+    }
+    // Lleva la seccion activa a la vista al abrir el panel en una seccion del final.
+    LaunchedEffect(seleccionado) {
+        val i = items.indexOfFirst { it.id == seleccionado }
+        if (i > 3) scroll.animateScrollTo(scroll.maxValue * i / maxOf(1, items.size - 1))
+    }
+}
 
-/** Destino de la barra de cada seccion: Eventos comparte ranura con Rutas. */
+/** Destino de la barra de cada seccion: una entrada por seccion, en el orden de la web. */
 private fun SeccionAdmin.itemNav(): ItemNavColapsable = when (this) {
     SeccionAdmin.Dashboard -> ItemNavColapsable("resumen", "Resumen", Icons.Filled.SpaceDashboard)
+    SeccionAdmin.EnVivo -> ItemNavColapsable("envivo", "En vivo", Icons.Filled.Sos)
     SeccionAdmin.Moderacion -> ItemNavColapsable("moderacion", "Moderación", Icons.Filled.Flag)
     SeccionAdmin.Usuarios -> ItemNavColapsable("usuarios", "Usuarios", Icons.Filled.Group)
-    SeccionAdmin.RutasYClubes, SeccionAdmin.Eventos -> ItemNavColapsable("rutas", "Rutas", Icons.Filled.Map)
-    SeccionAdmin.Estadisticas -> ItemNavColapsable("reportes", "Reportes", Icons.Filled.Insights)
+    SeccionAdmin.Rutas -> ItemNavColapsable("rutas", "Rutas", Icons.Filled.Map)
+    SeccionAdmin.Eventos -> ItemNavColapsable("eventos", "Eventos", Icons.Filled.Event)
+    SeccionAdmin.Clubes -> ItemNavColapsable("clubes", "Clubes", Icons.Filled.Groups)
+    SeccionAdmin.Estadisticas -> ItemNavColapsable("reportes", "Estadísticas", Icons.Filled.Insights)
     SeccionAdmin.Ajustes -> ItemNavColapsable("ajustes", "Ajustes", Icons.Filled.Tune)
 }
 
@@ -188,7 +236,8 @@ internal fun MarcoAdmin(
 
 private val exitos = setOf(
     "Cuenta reactivada", "Cuenta suspendida", "Rol actualizado", "Caso actualizado", "Evento oculto", "Evento publicado",
-    "Evento guardado", "Ruta eliminada", "Club eliminado", "Ajuste guardado", "Versión mínima guardada",
+    "Evento guardado", "Ruta eliminada", "Club eliminado", "Ruta guardada", "Ruta archivada", "Ruta restaurada",
+    "Club guardado", "Club archivado", "Club restaurado", "Perfil actualizado", "Ajuste guardado", "Versión mínima guardada",
     "Prioridad actualizada", "Plazos guardados", "Respuesta guardada", "Respuesta eliminada", "CSV listo para compartir",
 )
 

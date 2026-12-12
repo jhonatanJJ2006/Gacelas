@@ -48,10 +48,10 @@ import kotlinx.datetime.Instant
 private fun modo(oscuro: Long, claro: Long) = Color(if (GColors.claro) claro else oscuro)
 
 internal object Esc {
-    val Fondo get() = modo(0xFF070B14, 0xFFF4F3F8)
-    val Card get() = modo(0xFF0F1626, 0xFFFFFFFF)
-    val CardAlta get() = modo(0xFF161E33, 0xFFEDEBF4)
-    val Borde get() = modo(0xFF232C45, 0xFFD9D5E6)
+    val Fondo get() = modo(0xFF0B0813, 0xFFF4F3F8)
+    val Card get() = modo(0xFF181224, 0xFFFFFFFF)
+    val CardAlta get() = modo(0xFF251C36, 0xFFEDEBF4)
+    val Borde get() = modo(0xFF362A4E, 0xFFD9D5E6)
     val Texto get() = modo(0xFFF3F5FA, 0xFF14111F)
     val Texto2 get() = modo(0xFFA4ADC3, 0xFF54506A)
     val Texto3 get() = modo(0xFF6F7993, 0xFF7C7893)

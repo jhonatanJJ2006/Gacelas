@@ -35,11 +35,13 @@ data class AccesoAdmin(val rol: RolAdmin?) {
 /** Secciones del panel, en el mismo orden que la web. */
 enum class SeccionAdmin(val titulo: String, val descripcion: String) {
     Dashboard("Resumen", "Estado del panel y siguiente caso"),
-    Usuarios("Usuarios", "Buscar, suspender y cambiar rol"),
+    EnVivo("SOS y en vivo", "Mapa en vivo y alertas SOS"),
     Moderacion("Moderación", "Cola de reportes"),
-    Estadisticas("Reportes", "Uso por rango de fechas"),
+    Usuarios("Usuarios", "Buscar, editar, suspender y cambiar rol"),
+    Rutas("Rutas", "Crear, editar y archivar rutas"),
     Eventos("Eventos", "Publicar y editar eventos"),
-    RutasYClubes("Rutas y eventos", "Rutas, eventos y clubes"),
+    Clubes("Clubes", "Crear, editar y archivar clubes"),
+    Estadisticas("Estadísticas", "Uso por rango de fechas"),
     Ajustes("Ajustes", "Versión mínima e interruptores"),
 }
 
@@ -93,11 +95,36 @@ data class EventoAdmin(
     val lugar: String = "",
     val distanciaKm: Double = 0.0,
     val publicado: Boolean = false,
+    /** Portada del evento (cover_url); null sin foto. */
+    val portadaUrl: String? = null,
 )
 
-data class RutaAdmin(val id: String, val nombre: String, val distanciaKm: Double, val dificultad: String)
+data class RutaAdmin(
+    val id: String,
+    val nombre: String,
+    val distanciaKm: Double,
+    val dificultad: String,
+    val descripcion: String = "",
+    val desnivelM: Int = 0,
+    /** false: archivada (no se ve en la app). */
+    val publica: Boolean = true,
+)
 
-data class ClubAdmin(val id: String, val nombre: String, val descripcion: String)
+data class ClubAdmin(
+    val id: String,
+    val nombre: String,
+    val descripcion: String,
+    val ubicacion: String = "",
+    val ciudad: String = "",
+    val puntoEncuentro: String = "",
+    /** Fecha en que se archivo (oculto en la app); null si esta activo. */
+    val archivadoEn: String? = null,
+) {
+    val archivado: Boolean get() = archivadoEn != null
+}
+
+/** Datos del perfil que un admin puede corregir (RPC admin_editar_perfil, migracion 057). */
+data class PerfilEditable(val username: String, val nombre: String = "", val bio: String = "", val ubicacion: String = "")
 
 /** Ajuste de app_settings. [valor] es el JSON tal cual (booleano, texto o numero). */
 data class AjusteApp(val clave: String, val valor: kotlinx.serialization.json.JsonElement)

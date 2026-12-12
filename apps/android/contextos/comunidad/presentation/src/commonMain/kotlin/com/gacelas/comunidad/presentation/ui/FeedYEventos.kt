@@ -488,7 +488,7 @@ private fun EventoPrincipal(e: Evento, inscrito: Boolean, onClick: () -> Unit, o
     val total = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
     val lleno = e.cupo != null && total >= e.cupo!!
     Tarjeta(padding = 0.dp, onClick = onClick, fondo = GColors.C2Card) {
-        Box(Modifier.fillMaxWidth().height(3.dp).background(Brush.horizontalGradient(listOf(GColors.C2Morado, GColors.C2Violeta))))
+        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 168.dp, forma = RoundedCornerShape(0.dp))
         Column(Modifier.padding(16.dp).testTag("evento-principal"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Evento principal", style = GType.labelMd, color = GColors.Primary500, modifier = Modifier.weight(1f))
@@ -534,6 +534,7 @@ private fun TarjetaEvento(e: Evento, inscrito: Boolean, onClick: () -> Unit, onI
     // C2: bloque de fecha, titular Anton en cursiva, datos en una linea y boton inclinado.
     val total = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
     Tarjeta(onClick = onClick, fondo = GColors.C2Card, padding = 14.dp) {
+        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 112.dp, forma = RoundedCornerShape(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             val dm = e.inicioMs?.let { com.gacelas.actividad.domain.reglas.EstadisticasPerfil.diaYMes(it) }
             com.gacelas.ui.components.FechaC2("${dm?.first ?: "--"}", dm?.second ?: "")
@@ -575,6 +576,7 @@ fun DetalleEventoContenido(
     Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(GColors.Primary700, GColors.BgPrimary)))) {
+                com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 220.dp, forma = RoundedCornerShape(0.dp))
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp)) {
                     IconButton(onClick = onAtras, modifier = Modifier.clip(CircleShape).background(GColors.BgPrimary.copy(alpha = 0.6f))) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás", tint = GColors.TextPrimary)
@@ -590,7 +592,6 @@ fun DetalleEventoContenido(
                         }
                     }
                 }
-                Icon(Icons.Filled.Event, null, tint = GColors.TextPrimary.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.Center).size(72.dp))
                 Row(Modifier.align(Alignment.BottomStart).padding(16.dp).clip(CircleShape).background(GColors.Primary).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.AutoMirrored.Filled.DirectionsRun, null, tint = GColors.TextPrimary, modifier = Modifier.size(14.dp))
                     Text(" ${e.distanciaKm} km", style = GType.labelMd, color = GColors.TextPrimary)

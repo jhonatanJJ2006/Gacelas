@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity() {
                         androidx.compose.runtime.CompositionLocalProvider(
                             com.gacelas.ui.components.LocalHojasC2 provides hojas,
                             com.gacelas.ui.movimiento.LocalEscalaMovimiento provides escalaMov,
+                            com.gacelas.ui.components.LocalImagenRemota provides com.gacelas.ui.components.ImagenCoil,
                         ) {
                             GacelasRaiz()
                             com.gacelas.actualizacion.AvisoActualizacion()

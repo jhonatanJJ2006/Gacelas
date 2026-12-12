@@ -60,6 +60,7 @@ fun DetalleCarreraScreen(id: String, onAtras: () -> Unit) {
         c = c, fecha = c?.let { SimpleDateFormat("EEEE d 'de' MMMM, HH:mm", Locale("es", "EC")).format(Date(it.inicioMs)) }.orEmpty(), m = m,
         onAtras = onAtras, onEliminar = { vm.eliminar(); onAtras() },
         onExportarTcx = { carrera -> compartirTcx(context, carrera) },
+        todas = com.gacelas.ui.carrerasState().value,
         mapa = { carrera ->
             MapaGacelas(carrera.puntos.aLatLng(), Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(20.dp)),
                 paddingEncuadre = com.gacelas.mapa.EncuadreMapa.paddingDp(androidx.compose.ui.platform.LocalDensity.current.density, arriba = 32f, abajo = 32f, izquierda = 32f, derecha = 32f)) {
