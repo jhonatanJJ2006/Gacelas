@@ -191,7 +191,7 @@ export function Perfil() {
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-[1fr_1fr_auto] lg:grid-cols-1 gap-2 lg:w-[200px]">
+          <div className="grid grid-cols-[1fr_1fr_auto_auto] lg:grid-cols-1 gap-2 lg:w-[200px]">
             <Link
               to="/perfil/avatar"
               className="panel-c2 h-10 flex items-center justify-center gap-1.5 bg-[linear-gradient(90deg,#7B1FA2,#A855F7)] text-on-primary text-[13px] font-bold"
@@ -204,6 +204,17 @@ export function Perfil() {
               className="h-10 rounded-md flex items-center justify-center gap-1.5 border border-c2-linea text-text-primary text-[13px] hover:border-c2-morado"
             >
               Editar perfil
+            </Link>
+            <Link
+              to="/mi-qr"
+              aria-label="Mi QR"
+              data-testid="enlace-mi-qr"
+              className="h-10 w-10 lg:w-auto lg:px-3 rounded-md flex items-center justify-center gap-1.5 border border-c2-linea text-c2-muted text-[13px] hover:text-text-primary hover:border-c2-morado"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                qr_code_2
+              </span>
+              <span className="hidden lg:inline">Mi QR</span>
             </Link>
             <Link
               to="/ajustes"

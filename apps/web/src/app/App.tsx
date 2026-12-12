@@ -69,6 +69,12 @@ const NavegacionRuta = lazy(() =>
   import('../contexts/rutas/ui/NavegacionRuta').then((m) => ({ default: m.NavegacionRuta }))
 )
 
+const MiQR = lazy(() =>
+  import('../contexts/comunidad/ui/qr/MiQR').then((m) => ({ default: m.MiQR }))
+)
+const SeguirQR = lazy(() =>
+  import('../contexts/comunidad/ui/qr/SeguirQR').then((m) => ({ default: m.SeguirQR }))
+)
 const Feed = lazy(() => import('../contexts/comunidad/ui/Feed').then((m) => ({ default: m.Feed })))
 const Eventos = lazy(() =>
   import('../contexts/eventos/ui/Eventos').then((m) => ({ default: m.Eventos }))
@@ -259,6 +265,8 @@ export function AppRoutes() {
               <Route path="perfil" element={<Perfil />} />
             </Route>
 
+            <Route path="/mi-qr" element={<MiQR />} />
+            <Route path="/seguir/:codigo" element={<SeguirQR />} />
             <Route path="/correr" element={<Correr />} />
             <Route path="/correr/en-curso" element={<CarreraEnCurso />} />
             <Route path="/correr/cronometro" element={<Cronometro />} />
