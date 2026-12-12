@@ -310,6 +310,7 @@ export function Usuarios({ f, subnav }: { f: FuenteAdmin; subnav?: ReactNode }) 
                   full_name: actual.full_name,
                   bio: d?.bio ?? null,
                   location: d?.location ?? null,
+                  frase: d?.frase ?? null,
                 })
               )
             }

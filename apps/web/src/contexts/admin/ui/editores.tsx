@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Boton, Dialogo, useCarga } from './kit'
+import { ImagenesClub } from './ImagenesClub'
 import {
   Campo,
   DIFICULTADES,
@@ -116,6 +117,9 @@ export function EditorEvento({
           title: (x.title ?? '').trim(),
           location: (x.location ?? '').trim(),
           description: (x.description ?? '').trim(),
+          es_pagado: Boolean(x.es_pagado),
+          precio: x.es_pagado ? x.precio : null,
+          moneda: x.moneda ?? 'USD',
         })
       )
       .then((ok) => ok && alGuardar())
@@ -291,6 +295,62 @@ export function EditorEvento({
               )}
             </Campo>
           </div>
+          <fieldset className="adm-precio" data-testid="evento-precio">
+            <legend className="adm-lbl">Inscripción</legend>
+            <div className="adm-seg" role="radiogroup" aria-label="Tipo de inscripción">
+              {[
+                { si: false, t: 'Gratis' },
+                { si: true, t: 'Pagado' },
+              ].map((o) => (
+                <button
+                  key={o.t}
+                  type="button"
+                  role="radio"
+                  aria-checked={Boolean(v.es_pagado) === o.si}
+                  onClick={() => {
+                    poner('es_pagado', o.si)
+                    if (!o.si) poner('precio', null)
+                  }}
+                >
+                  {o.t}
+                </button>
+              ))}
+            </div>
+            {v.es_pagado && (
+              <>
+                <Campo
+                  etiqueta="Precio en USD"
+                  error={errores.precio}
+                  ayuda="Los corredores adjuntan su comprobante y lo apruebas en Pagos."
+                >
+                  {(p) => (
+                    <input
+                      {...p}
+                      type="number"
+                      inputMode="decimal"
+                      min={0.01}
+                      step={0.01}
+                      className="adm-input"
+                      value={v.precio ?? ''}
+                      onChange={(e) => poner('precio', numero(e.target.value) ?? null)}
+                    />
+                  )}
+                </Campo>
+                <Campo etiqueta="Cómo pagar" error={errores.pago_instrucciones}>
+                  {(p) => (
+                    <textarea
+                      {...p}
+                      rows={2}
+                      className="adm-input adm-area"
+                      placeholder="Banco, número de cuenta y titular"
+                      value={v.pago_instrucciones ?? ''}
+                      onChange={(e) => poner('pago_instrucciones', e.target.value)}
+                    />
+                  )}
+                </Campo>
+              </>
+            )}
+          </fieldset>
           <label className="adm-check">
             <input
               type="checkbox"
@@ -463,6 +523,8 @@ export function EditorClub({
           location: (x.location ?? '').trim(),
           city: (x.city ?? '').trim() || 'Loja',
           meeting_place: (x.meeting_place ?? '').trim(),
+          frase: (x.frase ?? '').trim(),
+          link_url: (x.link_url ?? '').trim(),
         })
       )
       .then((ok) => ok && alGuardar())
@@ -537,6 +599,36 @@ export function EditorClub({
               />
             )}
           </Campo>
+          <Campo etiqueta="Frase del club" error={errores.frase} ayuda="Aparece en su tarjeta.">
+            {(p) => (
+              <input
+                {...p}
+                maxLength={120}
+                className="adm-input"
+                placeholder="Corremos Loja juntos"
+                value={v.frase ?? ''}
+                onChange={(e) => poner('frase', e.target.value)}
+              />
+            )}
+          </Campo>
+          <Campo etiqueta="Enlace (web o Instagram)" error={errores.link_url}>
+            {(p) => (
+              <input
+                {...p}
+                type="url"
+                inputMode="url"
+                className="adm-input"
+                placeholder="https://instagram.com/club"
+                value={v.link_url ?? ''}
+                onChange={(e) => poner('link_url', e.target.value)}
+              />
+            )}
+          </Campo>
+          {v.id ? (
+            <ImagenesClub f={f} clubId={v.id} />
+          ) : (
+            <p className="adm-t3 adm-form-nota">Guarda el club para agregar imágenes.</p>
+          )}
           <ErrorFormulario mensaje={form.error} />
         </div>
       )}
@@ -622,6 +714,17 @@ export function EditorPerfil({
                 className="adm-input adm-area"
                 value={v.bio ?? ''}
                 onChange={(e) => poner('bio', e.target.value)}
+              />
+            )}
+          </Campo>
+          <Campo etiqueta="Frase del corredor" error={errores.frase} ayuda="Aparece en su tarjeta.">
+            {(p) => (
+              <input
+                {...p}
+                maxLength={120}
+                className="adm-input"
+                value={v.frase ?? ''}
+                onChange={(e) => poner('frase', e.target.value)}
               />
             )}
           </Campo>
