@@ -110,6 +110,43 @@ class ContenedorApp(
     val clubes: ClubesRepository?
     /** Id del usuario con sesion (para su QR); null sin sesion o sin backend. */
     suspend fun miId(): String? = backend?.usuarioActual()?.id
+
+    /** Frase y codigo QR del usuario (profiles.frase, profiles.qr_code; migracion 058). */
+    suspend fun miTarjeta(): Pair<String, String?> {
+        val b = backend ?: return "" to null
+        val id = b.usuarioActual()?.id ?: return "" to null
+        val f = runCatching { b.select("profiles", mapOf("id" to id)).firstOrNull() }.getOrNull() ?: return "" to null
+        fun t(k: String) = (f[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }?.content
+        return t("frase").orEmpty() to t("qr_code")
+    }
+
+    suspend fun guardarFrase(frase: String) {
+        val b = backend ?: error("Necesitas conexión")
+        val id = b.usuarioActual()?.id ?: error("La sesión expiró")
+        val valor = frase.trim().take(120)
+        b.update("profiles", kotlinx.serialization.json.JsonObject(mapOf("frase" to if (valor.isEmpty()) kotlinx.serialization.json.JsonNull else kotlinx.serialization.json.JsonPrimitive(valor))), mapOf("id" to id))
+    }
+
+    /** Vista previa del corredor de un QR: username, full_name y frase (RPC perfil_por_qr). */
+    suspend fun perfilPorQr(codigo: String): Map<String, String>? {
+        val b = backend ?: return null
+        val r = runCatching { b.rpc("perfil_por_qr", kotlinx.serialization.json.JsonObject(mapOf("p_codigo" to kotlinx.serialization.json.JsonPrimitive(codigo)))) }.getOrNull()
+        val f = ((r as? kotlinx.serialization.json.JsonArray)?.firstOrNull() ?: r) as? kotlinx.serialization.json.JsonObject ?: return null
+        return f.mapNotNull { (k, v) -> (v as? kotlinx.serialization.json.JsonPrimitive)?.takeUnless { it is kotlinx.serialization.json.JsonNull }?.let { k to it.content } }.toMap()
+    }
+
+    /** Sigue al dueno del codigo (RPC seguir_por_qr, idempotente) y devuelve su id. */
+    suspend fun seguirPorQr(codigo: String): String {
+        val b = backend ?: error("Necesitas conexión para seguir")
+        val r = b.rpc("seguir_por_qr", kotlinx.serialization.json.JsonObject(mapOf("p_codigo" to kotlinx.serialization.json.JsonPrimitive(codigo))))
+        return (r as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+    }
+
+    /** Cambia el codigo QR del usuario e invalida el anterior (RPC regenerar_qr). */
+    suspend fun regenerarQr(): String? {
+        val b = backend ?: return null
+        return (b.rpc("regenerar_qr", kotlinx.serialization.json.JsonObject(emptyMap())) as? kotlinx.serialization.json.JsonPrimitive)?.content
+    }
     val feed: com.gacelas.comunidad.domain.repositorio.FeedRepository?
 
     /** Panel de administracion (mismas RPC que la web); null sin servidor. El servidor valida el rol. */

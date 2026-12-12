@@ -49,6 +49,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="runcity" android:host="seguir" />
             </intent-filter>
+            <!-- Mismo QR que la web: https://gacelas.vercel.app/seguir/<codigo>. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="gacelas.vercel.app" android:pathPrefix="/seguir/" />
+            </intent-filter>
         </activity>
 
         <!-- Location Service -->

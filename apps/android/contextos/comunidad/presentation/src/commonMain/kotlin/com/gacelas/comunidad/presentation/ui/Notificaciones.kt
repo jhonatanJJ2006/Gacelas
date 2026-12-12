@@ -1,5 +1,8 @@
 package com.gacelas.comunidad.presentation.ui
 
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.EmojiEvents
 import com.gacelas.ui.movimiento.entradaLista
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.runtime.collectAsState
@@ -61,6 +64,9 @@ fun iconoNotificacion(tipo: TipoNotificacion): Pair<ImageVector, Color> = when (
     TipoNotificacion.EnVivo -> Icons.Filled.Sensors to GColors.Secondary500
     TipoNotificacion.Racha -> Icons.Filled.LocalFireDepartment to GColors.Primary500
     TipoNotificacion.Reporte -> Icons.Filled.Flag to GColors.C2Violeta
+    TipoNotificacion.Logro -> Icons.Filled.EmojiEvents to GColors.C2Menta
+    TipoNotificacion.Pago -> Icons.Filled.Payments to GColors.C2Violeta
+    TipoNotificacion.Club -> Icons.Filled.Groups to GColors.Secondary500
 }
 
 @Composable

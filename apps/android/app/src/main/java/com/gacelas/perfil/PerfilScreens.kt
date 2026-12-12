@@ -201,7 +201,7 @@ fun PerfilScreen(onEditar: () -> Unit, onAvatar: () -> Unit, onAjustes: () -> Un
         com.gacelas.ui.components.BotonSecundario("Mi tarjeta y QR", { verTarjeta = true }, Modifier.fillMaxWidth().testTag("perfil-tarjeta-qr"))
         if (verTarjeta) perfil?.let { p ->
             TarjetaQrDialogo(
-                p.nombre.ifBlank { p.username }, p.username, p.bio.lineSequence().firstOrNull().orEmpty().take(80),
+                p.nombre.ifBlank { p.username }, p.username,
                 listOf(Unidades.texto(hist.km, m, 0) to Unidades.etiquetaDistancia(m), "${carreras.size}" to "carreras", "${social.seguidores}" to "seguidores"),
                 onCerrar = { verTarjeta = false },
             )

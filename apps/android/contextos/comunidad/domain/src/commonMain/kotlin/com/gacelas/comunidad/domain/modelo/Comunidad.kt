@@ -22,11 +22,30 @@ data class Evento(
     val clubId: String? = null,
     /** Portada del evento (cover_url): URL publica o ruta del bucket; null sin foto. */
     val portada: String? = null,
-)
+    /** Migracion 058: eventos pagados (precio en [moneda]) con instrucciones de pago. */
+    val esPagado: Boolean = false,
+    val precio: Double? = null,
+    val moneda: String = "USD",
+    val pagoInstrucciones: String = "",
+) {
+    /** "Gratis" o el precio con su moneda ("USD 12.00"). */
+    fun precioTexto(): String = if (!esPagado || (precio ?: 0.0) <= 0.0) "Gratis" else {
+        val p = precio ?: 0.0
+        val c = kotlin.math.round(p * 100).toLong()
+        val dec = (c % 100).toString().padStart(2, '0')
+        (if (moneda == "USD") "$" else moneda + " ") + (c / 100) + "." + dec
+    }
+}
 
-enum class TipoNotificacion { Like, Comentario, Seguidor, Evento, EnVivo, Racha, Reporte }
+/** Comprobante de pago del usuario para un evento (event_payments). Estado: pendiente, aprobado o rechazado. */
+data class PagoEvento(val id: String, val estado: String, val motivo: String? = null, val monto: Double? = null, val referencia: String? = null)
 
-data class Notificacion(val id: String, val tipo: TipoNotificacion, val usuario: String, val mensaje: String, val tiempo: String, val leida: Boolean)
+/** Imagen de la galeria de un club (club_images): al tocarla abre [enlace] si tiene. */
+data class ImagenClub(val id: String, val url: String, val enlace: String? = null, val leyenda: String = "")
+
+enum class TipoNotificacion { Like, Comentario, Seguidor, Evento, EnVivo, Racha, Reporte, Logro, Pago, Club }
+
+data class Notificacion(val id: String, val tipo: TipoNotificacion, val usuario: String, val mensaje: String, val tiempo: String, val leida: Boolean, val link: String? = null)
 
 enum class RolClub(val etiqueta: String) { owner("Fundador"), admin("Admin"), member("Miembro") }
 
@@ -55,6 +74,9 @@ data class Club(
     val ritmoSegKm: Int? = null,
     val cupo: Int? = null,
     val propietarioId: String? = null,
+    /** Migracion 058: frase del club y enlace externo (pagina, Instagram). */
+    val frase: String = "",
+    val enlace: String? = null,
 )
 
 /** Datos del formulario de registro o edicion. */

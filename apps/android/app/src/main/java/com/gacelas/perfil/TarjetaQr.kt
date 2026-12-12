@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,21 +64,24 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 
-/** Enlace del QR: abre la app (deep link) y propone seguir al corredor. */
+/**
+ * Enlace del QR, el mismo que la web: https://gacelas.vercel.app/seguir/<qr_code>. La app tambien abre
+ * runcity://seguir/<qr_code>. El codigo es profiles.qr_code (migracion 058), no el id del usuario.
+ */
 object EnlaceSeguir {
     const val ESQUEMA = "runcity"
     const val HOST = "seguir"
-    fun de(id: String) = "$ESQUEMA://$HOST/$id"
+    fun de(codigo: String) = com.gacelas.compartir.SITIO + "/seguir/" + codigo
 
-    /** Id del corredor de un enlace runcity://seguir/<id> o https://.../u/<id>; null si no es valido. */
+    /** Codigo de un enlace de seguir (https o runcity://); null si no es valido. */
     fun leer(texto: String?): String? {
         val t = texto?.trim() ?: return null
-        val id = when {
-            t.startsWith("$ESQUEMA://$HOST/") -> t.removePrefix("$ESQUEMA://$HOST/")
-            Regex("^https?://[^/]+/u/").containsMatchIn(t) -> t.substringAfter("/u/")
+        val codigo = when {
+            t.startsWith(ESQUEMA + "://" + HOST + "/") -> t.removePrefix(ESQUEMA + "://" + HOST + "/")
+            Regex("^https?://[^/]+/seguir/").containsMatchIn(t) -> t.substringAfter("/seguir/")
             else -> return null
-        }.substringBefore('?').substringBefore('/').trim()
-        return id.takeIf { Regex("^[A-Za-z0-9_-]{6,64}$").matches(it) }
+        }.substringBefore('?').substringBefore('#').substringBefore('/').trim()
+        return codigo.takeIf { Regex("^[A-Za-z0-9_-]{4,32}$").matches(it) }
     }
 }
 
@@ -96,7 +100,7 @@ fun bitmapQr(texto: String, lado: Int = 600): Bitmap {
 @Composable
 fun TarjetaGafete(
     nombre: String, usuario: String, frase: String, qr: Bitmap?, stats: List<Pair<String, String>>,
-    onCerrar: () -> Unit, onEscanear: () -> Unit, onCompartir: () -> Unit,
+    onCerrar: () -> Unit, onEscanear: () -> Unit, onCompartir: () -> Unit, onEditarFrase: (() -> Unit)? = null,
 ) {
     val activo = com.gacelas.ui.movimiento.Mov.activo
     val angulo = remember { Animatable(if (activo) -18f else 0f) }
@@ -151,6 +155,7 @@ fun TarjetaGafete(
                     Text(nombre, style = GType.headlineSm.copy(fontWeight = FontWeight.Black), color = Color.White, textAlign = TextAlign.Center)
                     Text("@" + usuario, style = GType.bodyMd, color = Color(0xFFB4A9C8))
                     if (frase.isNotBlank()) Text("\u201C" + frase + "\u201D", style = GType.bodyMd, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.testTag("gafete-frase"))
+                    else if (onEditarFrase != null) Text("Agrega tu frase", style = GType.labelMd, color = Color(0xFFC084FC), modifier = Modifier.clickable(onClick = onEditarFrase).testTag("gafete-agregar-frase"))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         stats.forEach { (v, e) ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -169,33 +174,62 @@ fun TarjetaGafete(
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 BotonPrimario("Escanear un QR", onEscanear, Modifier.fillMaxWidth().testTag("gafete-escanear"))
                 BotonSecundario("Compartir mi enlace", onCompartir, Modifier.fillMaxWidth())
+                if (onEditarFrase != null) BotonSecundario("Editar mi frase", onEditarFrase, Modifier.fillMaxWidth().testTag("gafete-editar-frase"))
             }
         }
     }
 }
 
-/** Pantalla de la tarjeta: genera el QR del usuario y abre el lector de Google (sin permiso de camara). */
+/** Pantalla de la tarjeta: QR con el codigo del usuario, su frase (editable) y el lector de QR. */
 @Composable
-fun TarjetaQrDialogo(nombre: String, usuario: String, frase: String, stats: List<Pair<String, String>>, onCerrar: () -> Unit) {
+fun TarjetaQrDialogo(nombre: String, usuario: String, stats: List<Pair<String, String>>, onCerrar: () -> Unit) {
     val context = LocalContext.current
     val c = com.gacelas.ui.contenedor()
-    var id by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { id = runCatching { c.miId() }.getOrNull() }
-    val qr = remember(id, usuario) { runCatching { bitmapQr(id?.let(EnlaceSeguir::de) ?: (com.gacelas.compartir.SITIO + "/u/" + usuario)) }.getOrNull() }
+    val scope = rememberCoroutineScope()
+    var frase by remember { mutableStateOf("") }
+    var codigo by remember { mutableStateOf<String?>(null) }
+    var editando by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { runCatching { c.miTarjeta() }.getOrNull()?.let { (f, q) -> frase = f; codigo = q } }
+    val enlace = codigo?.let(EnlaceSeguir::de)
+    val qr = remember(enlace) { enlace?.let { runCatching { bitmapQr(it) }.getOrNull() } }
     com.gacelas.ui.components.CapaHojaC2(onDismissRequest = onCerrar, velo = false) {
         TarjetaGafete(
             nombre, usuario, frase, qr, stats, onCerrar,
             onEscanear = { escanearQr(context) },
             onCompartir = {
-                val enlace = id?.let(EnlaceSeguir::de) ?: (com.gacelas.compartir.SITIO + "/u/" + usuario)
-                context.startActivity(
+                if (enlace == null) android.widget.Toast.makeText(context, "Tu código QR aún no está listo", android.widget.Toast.LENGTH_SHORT).show()
+                else context.startActivity(
                     android.content.Intent.createChooser(
                         android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Sígueme en Runcity: " + enlace),
                         "Compartir",
                     ),
                 )
             },
+            onEditarFrase = { editando = true },
         )
+    }
+    if (editando) {
+        var borrador by remember { mutableStateOf(frase) }
+        com.gacelas.ui.components.ModalC2(
+            icono = Icons.Filled.PersonAdd, titulo = "Tu frase de corredor",
+            texto = "Aparece en tu tarjeta. Hasta 120 caracteres.",
+            primario = "Guardar", tag = "modal-frase",
+            onPrimario = {
+                val nueva = borrador.trim().take(120)
+                editando = false
+                scope.launch {
+                    runCatching { c.guardarFrase(nueva) }
+                        .onSuccess { frase = nueva }
+                        .onFailure { android.widget.Toast.makeText(context, "No se pudo guardar: " + it.message, android.widget.Toast.LENGTH_SHORT).show() }
+                }
+            },
+            onCerrar = { editando = false }, secundario = "Cancelar",
+        ) {
+            androidx.compose.material3.OutlinedTextField(
+                borrador, { borrador = it.take(120) }, Modifier.fillMaxWidth().testTag("campo-frase"),
+                placeholder = { Text("Corro por las montañas de Loja") }, maxLines = 3,
+            )
+        }
     }
 }
 
@@ -206,39 +240,42 @@ fun escanearQr(context: android.content.Context) {
     com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, opciones).startScan()
         .addOnSuccessListener { b ->
             val id = EnlaceSeguir.leer(b.rawValue)
-            if (id != null) SeguirPendiente.id.value = id
+            if (id != null) SeguirPendiente.codigo.value = id
             else android.widget.Toast.makeText(context, "Ese QR no es de un corredor de Runcity", android.widget.Toast.LENGTH_SHORT).show()
         }
         .addOnFailureListener { android.widget.Toast.makeText(context, "No se pudo abrir el lector de QR", android.widget.Toast.LENGTH_SHORT).show() }
 }
 
-/** Corredor por seguir que llego por QR o por enlace; lo atiende [DialogoSeguirPendiente]. */
+/** Codigo QR de un corredor por seguir (escaneado o abierto como enlace); lo atiende [DialogoSeguirPendiente]. */
 object SeguirPendiente {
-    val id = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val codigo = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 
-/** Confirma y sigue al corredor del QR o del enlace runcity://seguir/<id>. */
+/** Muestra quien es el dueno del QR (perfil_por_qr) y lo sigue con seguir_por_qr. */
 @Composable
 fun DialogoSeguirPendiente() {
-    val pendiente by SeguirPendiente.id.collectAsState()
-    val id = pendiente ?: return
+    val pendiente by SeguirPendiente.codigo.collectAsState()
+    val codigo = pendiente ?: return
     val c = com.gacelas.ui.contenedor()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var perfil by remember(codigo) { mutableStateOf<Map<String, String>?>(null) }
+    LaunchedEffect(codigo) { perfil = runCatching { c.perfilPorQr(codigo) }.getOrNull() }
+    val nombre = perfil?.let { it["full_name"]?.ifBlank { null } ?: it["username"] }
+    val frase = perfil?.get("frase").orEmpty()
     com.gacelas.ui.components.ModalC2(
-        icono = Icons.Filled.PersonAdd, titulo = "Seguir a este corredor",
-        texto = "Escaneaste el QR de un corredor de Runcity. Síguelo para ver sus carreras en tu feed.",
-        primario = "Seguir", onPrimario = {
+        icono = Icons.Filled.PersonAdd, titulo = if (nombre != null) "Seguir a " + nombre else "Seguir a este corredor",
+        texto = listOfNotNull(perfil?.get("username")?.let { "@" + it }, frase.ifBlank { null }?.let { "“" + it + "”" })
+            .joinToString("\n").ifBlank { "Escaneaste el QR de un corredor de Runcity. Síguelo para ver sus carreras en tu feed." },
+        primario = "Seguir", tag = "dialogo-seguir-qr",
+        onPrimario = {
+            SeguirPendiente.codigo.value = null
             scope.launch {
-                val f = c.feed
-                if (f == null) { android.widget.Toast.makeText(context, "Necesitas conexión para seguir", android.widget.Toast.LENGTH_SHORT).show(); SeguirPendiente.id.value = null; return@launch }
-                runCatching { if (id !in f.siguiendo()) f.alternarSeguir(id) }
-                    .onSuccess { android.widget.Toast.makeText(context, "Ahora sigues a este corredor", android.widget.Toast.LENGTH_SHORT).show() }
-                    .onFailure { android.widget.Toast.makeText(context, "No se pudo seguir: " + it.message, android.widget.Toast.LENGTH_SHORT).show() }
-                SeguirPendiente.id.value = null
+                runCatching { c.seguirPorQr(codigo) }
+                    .onSuccess { android.widget.Toast.makeText(context, "Ahora sigues a " + (nombre ?: "este corredor"), android.widget.Toast.LENGTH_SHORT).show() }
+                    .onFailure { android.widget.Toast.makeText(context, "No se pudo seguir: " + (it.message ?: "código no válido"), android.widget.Toast.LENGTH_SHORT).show() }
             }
         },
-        onCerrar = { SeguirPendiente.id.value = null }, secundario = "Ahora no", tag = "dialogo-seguir-qr",
+        onCerrar = { SeguirPendiente.codigo.value = null }, secundario = "Ahora no",
     )
 }
-
