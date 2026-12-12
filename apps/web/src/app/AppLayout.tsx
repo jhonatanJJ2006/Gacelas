@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useEntradaPagina } from '../shared/lib/movimiento'
-import { notificacionesVisibles, useAvisos } from '../contexts/avisos/api'
+import { MenuNotificaciones } from '../contexts/avisos/ui/MenuNotificaciones'
 import { FotoPerfil } from '../contexts/identidad'
 import { useIdentidad } from '../contexts/identidad/api'
 import { BarraSuperior } from './BarraSuperior'
@@ -15,8 +15,6 @@ export function AppLayout() {
     location.pathname === path || location.pathname.startsWith(`${path}/`)
   const ajustes = useIdentidad((s) => s.ajustes)
   const sesion = useIdentidad((s) => s.sesion)
-  const listaNotif = useAvisos((s) => s.notificaciones)
-  const sinLeer = notificacionesVisibles(ajustes, listaNotif).filter((n) => !n.leida).length
 
   // Comunidad (Figma C2) e Inicio (rediseno web) traen su propia cabecera en movil.
   const sinBarra = location.pathname === '/comunidad' || location.pathname === '/inicio'
@@ -55,24 +53,7 @@ export function AppLayout() {
             </div>
           </div>
           <div className="flex items-center gap-space-xs">
-            <Link
-              to="/notificaciones"
-              aria-label={sinLeer ? `Notificaciones (${sinLeer} sin leer)` : 'Notificaciones'}
-              className="relative w-12 h-12 flex items-center justify-center rounded-full text-text-secondary hover:text-text-primary hover:bg-surface-container active:scale-95 transition"
-            >
-              <span
-                className="material-symbols-outlined text-[24px]"
-                style={{ fontVariationSettings: "'FILL' 1" }}
-              >
-                notifications
-              </span>
-              {sinLeer > 0 && (
-                <span
-                  data-testid="punto-notificaciones"
-                  className="mov-latido absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-primary-container ring-2 ring-bg-secondary"
-                ></span>
-              )}
-            </Link>
+            <MenuNotificaciones variante="redonda" />
           </div>
         </div>
       </header>

@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { create } from 'zustand'
 import { useEntradaPagina } from '../shared/lib/movimiento'
 import { useActividad } from '../contexts/actividad/api'
-import { notificacionesVisibles, useAvisos } from '../contexts/avisos/api'
 import { useIdentidad } from '../contexts/identidad/api'
 import { inicioSemana, resumenSemana } from '../shared/kernel/estadisticas'
 import { nivelCorredor } from '../shared/kernel/nivel'
@@ -30,7 +29,6 @@ const NAV_ESCRITORIO: { path: string; label: string; icon: string; contador?: Co
   { path: '/comunidad/eventos', label: 'Eventos', icon: 'event', contador: 'eventos' },
   { path: '/comunidad/en-vivo', label: 'En vivo', icon: 'sensors', contador: 'envivo' },
   { path: '/comunidad/corredores', label: 'Corredores', icon: 'person_search' },
-  { path: '/notificaciones', label: 'Notificaciones', icon: 'notifications', contador: 'notif' },
   { path: '/perfil', label: 'Perfil', icon: 'person' },
   { path: '/ajustes', label: 'Ajustes', icon: 'settings' },
 ]
@@ -129,8 +127,6 @@ function BotonBuscar() {
 function BarraLateral() {
   const sesion = useIdentidad((s) => s.sesion)
   const ajustes = useIdentidad((s) => s.ajustes)
-  const listaNotif = useAvisos((s) => s.notificaciones)
-  const sinLeer = notificacionesVisibles(ajustes, listaNotif).filter((n) => !n.leida).length
   const carreras = useActividad((s) => s.carreras)
   const nivel = nivelCorredor(carreras.reduce((t, c) => t + c.distanciaKm, 0))
   const items: ItemNav[] = NAV_ESCRITORIO.map((item) => ({
@@ -138,8 +134,8 @@ function BarraLateral() {
     etiqueta: traducir(ajustes.idioma, item.label),
     a: item.path,
     icono: item.icon,
-    // Solo el conteo real de notificaciones sin leer; el resto no lleva insignia.
-    insignia: item.contador === 'notif' ? sinLeer : undefined,
+    // Las notificaciones viven en el desplegable de la campana: el riel no lleva insignias.
+    insignia: undefined,
     activoEn: (p) => navActiva(p, item.path),
   }))
   return (
