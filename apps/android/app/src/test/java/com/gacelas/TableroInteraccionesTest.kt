@@ -158,7 +158,9 @@ class TableroInteraccionesTest {
             n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }?.let { it.startsWith("tarjeta-ruta-") && it != "tarjeta-ruta-1" } == true
         }, useUnmergedTree = true).fetchSemanticsNodes().first().config[androidx.compose.ui.semantics.SemanticsProperties.TestTag]
         compose.tocar(otra); assertTrue("El primer toque solo elige", !existe("mapa-detalle-ruta"))
-        compose.tocar(otra); assertTrue(existe("mapa-detalle-ruta"))
+        // El segundo toque abre la hoja de la ruta; desde ahi se llega al detalle completo.
+        compose.tocar(otra); assertTrue(existe("hoja-ruta"))
+        compose.tocar("hoja-ruta-detalle"); assertTrue(existe("mapa-detalle-ruta"))
     }
 
     @Test fun rutasFiltrosYChips() {

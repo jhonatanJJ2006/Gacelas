@@ -51,6 +51,7 @@ fun eventoDesdeFila(f: JsonObject, uid: String? = null): Evento {
         cupo = f.entero("max_participants"),
         tipo = f.texto("kind") ?: "grupal",
         clubId = f.texto("club_id"),
+        portada = f.texto("cover_url")?.ifBlank { null },
     )
 }
 

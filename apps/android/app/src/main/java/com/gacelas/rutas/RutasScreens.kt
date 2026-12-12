@@ -145,6 +145,19 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
         vm.alternarGuardada(id)
         context.aviso(if (guardada) "Ruta quitada de guardadas" else "Ruta guardada")
     }
+    // Detalle de ruta en una hoja modal (paridad con la web, #276): tocar una ruta abre la hoja y desde
+    // ahi se corre o se abre el detalle completo.
+    var hojaRuta by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val verHoja: (String) -> Unit = { hojaRuta = it }
+    lista.firstOrNull { it.id == hojaRuta }?.let { r ->
+        HojaRuta(
+            r, m, guardada = r.id in guardadas, seguridad = seguridad[r.id],
+            onCerrar = { hojaRuta = null },
+            onDetalle = { hojaRuta = null; onRuta(r.id) },
+            onCorrer = { hojaRuta = null; com.gacelas.rutas.infrastructure.RutaActiva.id = r.id; onCorrerRuta() },
+            onGuardar = { alternarGuardada(r.id, r.id in guardadas) },
+        )
+    }
     if (comoLista) {
         ListaRutasContenido(
             cargando = cargando,
@@ -152,7 +165,7 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
             consulta = q.texto, onConsulta = vm::buscar, filtros = q.filtros, onFiltros = vm::filtrar,
             cerca = q.cerca, onCerca = onCerca,
             m = m, puedeDibujar = repo != null && perfilSesion != null,
-            onBuscar = onBuscar, onRuta = onRuta, onDibujar = onDibujar,
+            onBuscar = onBuscar, onRuta = verHoja, onDibujar = onDibujar,
             onAlternarGuardada = alternarGuardada,
             mapaRutas = { MapaRutasAgrupadas(lista, onRuta, it) },
             onVerMapa = { comoLista = false },
@@ -167,7 +180,7 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
     RutasTablero(
         lista = lista, guardadas = guardadas, consulta = q.texto, onConsulta = vm::buscar, filtros = q.filtros, onFiltros = vm::filtrar,
         cerca = q.cerca, onCerca = onCerca, m = m, puedeDibujar = repo != null && perfilSesion != null,
-        onAtras = { comoLista = true }, onRuta = onRuta,
+        onAtras = { comoLista = true }, onRuta = verHoja,
         onCorrerRuta = { id -> com.gacelas.rutas.infrastructure.RutaActiva.id = id; onCorrerRuta() },
         onDibujar = onDibujar, onAlternarGuardada = alternarGuardada, onVerLista = { comoLista = true },
         seguridad = seguridad, espacioInferior = espacio, cargando = cargando,
@@ -533,6 +546,50 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
                 }, modifier = Modifier.size(52.dp).clip(CircleShape).background(GColors.Danger)) {
                     Icon(Icons.Filled.Close, "Terminar navegación", tint = GColors.TextPrimary)
                 }
+            }
+        }
+    }
+}
+
+/** Hoja modal con el resumen de la ruta: cifras, descripcion y acciones (correr, guardar, detalle completo). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun HojaRuta(
+    r: com.gacelas.rutas.domain.modelo.Ruta, m: Boolean, guardada: Boolean, seguridad: String?,
+    onCerrar: () -> Unit, onDetalle: () -> Unit, onCorrer: () -> Unit, onGuardar: () -> Unit,
+) {
+    val estado = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onCerrar, sheetState = estado,
+        containerColor = com.gacelas.ui.theme.GColors.C2Card,
+        modifier = Modifier.testTag("hoja-ruta"),
+    ) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            androidx.compose.material3.Text(r.dificultad.etiqueta.uppercase(), style = com.gacelas.ui.theme.GType.labelMd, color = com.gacelas.ui.theme.GColors.C2Violeta)
+            androidx.compose.material3.Text(r.nombre, style = com.gacelas.ui.theme.GType.headlineSm, color = com.gacelas.ui.theme.GColors.TextPrimary)
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    com.gacelas.tracking.Unidades.texto(r.distanciaKm, m) + " " + com.gacelas.tracking.Unidades.etiquetaDistancia(m) to "Distancia",
+                    "${r.elevacionM} m" to "Desnivel",
+                    (r.valoracion?.let { ((it * 10).toInt() / 10.0).toString() } ?: "-") to "Valoración",
+                ).forEach { (v, t) ->
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(com.gacelas.ui.theme.GColors.C2S2).padding(10.dp),
+                    ) {
+                        androidx.compose.material3.Text(v, style = com.gacelas.ui.theme.GType.titleMd, color = com.gacelas.ui.theme.GColors.TextPrimary, maxLines = 1)
+                        androidx.compose.material3.Text(t, style = com.gacelas.ui.theme.GType.labelMd, color = com.gacelas.ui.theme.GColors.C2Muted)
+                    }
+                }
+            }
+            seguridad?.let { androidx.compose.material3.Text("Seguridad: " + it, style = com.gacelas.ui.theme.GType.bodySm, color = com.gacelas.ui.theme.GColors.C2Muted) }
+            if (r.descripcion.isNotBlank()) androidx.compose.material3.Text(r.descripcion, style = com.gacelas.ui.theme.GType.bodyMd, color = com.gacelas.ui.theme.GColors.TextSecondary, maxLines = 4)
+            com.gacelas.ui.components.BotonPrimario("Correr esta ruta", onCorrer, Modifier.fillMaxWidth().testTag("hoja-ruta-correr"))
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                com.gacelas.ui.components.BotonSecundario(if (guardada) "Guardada" else "Guardar", onGuardar, Modifier.weight(1f))
+                com.gacelas.ui.components.BotonSecundario("Ver detalle completo", onDetalle, Modifier.weight(1f).testTag("hoja-ruta-detalle"))
             }
         }
     }

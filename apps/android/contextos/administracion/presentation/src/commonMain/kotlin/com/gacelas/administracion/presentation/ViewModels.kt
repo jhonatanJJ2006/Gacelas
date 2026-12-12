@@ -134,6 +134,9 @@ class UsuariosAdminViewModel(private val repo: AdminRepositorio) : SeccionViewMo
     fun buscar(texto: String) { _busqueda.value = texto }
     fun filtrar(todos: List<UsuarioAdmin>): List<UsuarioAdmin> = todos.buscar(_busqueda.value)
 
+    suspend fun perfil(id: String): com.gacelas.administracion.domain.PerfilEditable = repo.perfilEditable(id)
+    fun editarPerfil(u: UsuarioAdmin, p: com.gacelas.administracion.domain.PerfilEditable) = ejecutar("Perfil actualizado") { repo.editarPerfil(u.id, p) }
+
     fun suspender(u: UsuarioAdmin) = ejecutar(if (u.suspendido) "Cuenta reactivada" else "Cuenta suspendida") {
         repo.suspender(u.id, !u.suspendido)
     }
@@ -206,13 +209,20 @@ class EventosAdminViewModel(
     fun guardar(e: EventoAdmin) = ejecutar("Evento guardado") { guardarEvento(e) }
 }
 
-data class RutasYClubes(val rutas: List<RutaAdmin>, val clubes: List<ClubAdmin>)
-
-class RutasClubesAdminViewModel(private val repo: AdminRepositorio) : SeccionViewModel<RutasYClubes>() {
+class RutasAdminViewModel(private val repo: AdminRepositorio) : SeccionViewModel<List<RutaAdmin>>() {
     init { recargar() }
-    override suspend fun cargar() = RutasYClubes(repo.rutas(), repo.clubes())
-    fun borrarRuta(r: RutaAdmin) = ejecutar("Ruta eliminada") { repo.borrarRuta(r.id) }
-    fun borrarClub(c: ClubAdmin) = ejecutar("Club eliminado") { repo.borrarClub(c.id) }
+    override suspend fun cargar() = repo.rutas()
+    fun guardar(r: RutaAdmin) = ejecutar("Ruta guardada") { repo.guardarRuta(r) }
+    fun archivar(r: RutaAdmin) = ejecutar(if (r.publica) "Ruta archivada" else "Ruta restaurada") { repo.archivarRuta(r.id, r.publica) }
+    fun borrar(r: RutaAdmin) = ejecutar("Ruta eliminada") { repo.borrarRuta(r.id) }
+}
+
+class ClubesAdminViewModel(private val repo: AdminRepositorio) : SeccionViewModel<List<ClubAdmin>>() {
+    init { recargar() }
+    override suspend fun cargar() = repo.clubes()
+    fun guardar(c: ClubAdmin) = ejecutar("Club guardado") { repo.guardarClub(c) }
+    fun archivar(c: ClubAdmin) = ejecutar(if (c.archivado) "Club restaurado" else "Club archivado") { repo.archivarClub(c.id, !c.archivado) }
+    fun borrar(c: ClubAdmin) = ejecutar("Club eliminado") { repo.borrarClub(c.id) }
 }
 
 class AjustesAdminViewModel(

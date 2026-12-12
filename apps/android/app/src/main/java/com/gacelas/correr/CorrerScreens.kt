@@ -1,5 +1,6 @@
 package com.gacelas.correr
 
+import androidx.compose.animation.togetherWith
 import com.gacelas.ui.movimiento.DestelloEncima
 import com.gacelas.ui.movimiento.entradaEscalonada
 import androidx.compose.ui.graphics.graphicsLayer
@@ -631,11 +632,22 @@ internal object CuentaRegresivaTexto {
     const val ALTO_LINEA = 1.25f
     val MARGEN_CURSIVA = 12.dp
 
+    /** Cuanto se queda el "¡YA!" en pantalla antes de arrancar. */
+    const val MS_YA = 700L
+
     fun tamano(n: Int) = if (n > 0) TAMANO_NUMERO else TAMANO_YA
+
+    /** Numero visible a los [ms] desde el inicio: 3, 2, 1 y luego 0 ("¡YA!"). */
+    fun numeroEn(total: Int, ms: Long): Int = (total - (ms.coerceAtLeast(0L) / 1000L).toInt()).coerceAtLeast(0)
+
+    /** Fraccion del anillo que queda en el segundo actual (1 al empezar cada numero, 0 al acabar). */
+    fun anilloEn(total: Int, ms: Long): Float =
+        if (ms >= total * 1000L) 0f else 1f - (ms.coerceAtLeast(0L) % 1000L) / 1000f
 
     fun estilo(n: Int): androidx.compose.ui.text.TextStyle {
         val t = tamano(n)
         return GType.headlineLg.copy(
+            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
             fontSize = androidx.compose.ui.unit.TextUnit(t, androidx.compose.ui.unit.TextUnitType.Sp),
             lineHeight = androidx.compose.ui.unit.TextUnit(t * ALTO_LINEA, androidx.compose.ui.unit.TextUnitType.Sp),
         )
@@ -643,53 +655,82 @@ internal object CuentaRegresivaTexto {
 }
 
 /**
- * Cuenta regresiva 3, 2, 1, ¡YA!: cada numero entra grande y transparente y se asienta, sobre un
- * anillo que se vacia en un segundo; vibra en cada numero. Con animaciones desactivadas no anima.
+ * Cuenta regresiva 3, 2, 1, ¡YA! (paridad con apps/web/.../CuentaRegresiva.tsx): el tiempo se mide desde
+ * el inicio (no se acumulan retrasos de cada paso), el numero que sale se encoge y se funde mientras el
+ * nuevo entra grande y se asienta (los dos conviven durante la transicion: no hay cuadro vacio), y el
+ * anillo se vacia de forma continua cada segundo. Vibra en cada numero. Con animaciones reducidas los
+ * numeros cambian sin escala ni fundido.
  */
 @Composable
 private fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
-    var n by remember { mutableStateOf(total) }
     val escalaMov = com.gacelas.ui.movimiento.Mov.escala
     val haptico = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val entrada = remember(n) { androidx.compose.animation.core.Animatable(if (escalaMov <= 0f) 1f else 0f) }
-    val anillo = remember(n) { androidx.compose.animation.core.Animatable(1f) }
     val terminar by androidx.compose.runtime.rememberUpdatedState(onTerminar)
-    LaunchedEffect(n) {
-        haptico.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-        launch { entrada.animateTo(1f, com.gacelas.ui.movimiento.MovimientoC2.spec(com.gacelas.ui.movimiento.MovimientoC2.LARGO, escalaMov, com.gacelas.ui.movimiento.MovimientoC2.Entrar)) }
-        if (n > 0) launch { anillo.animateTo(0f, androidx.compose.animation.core.tween(if (escalaMov <= 0f) 0 else 1000, easing = androidx.compose.animation.core.LinearEasing)) }
-        delay(if (n > 0) 1000 else 600)
-        if (n > 0) n -= 1 else terminar()
+    var n by remember { mutableStateOf(total) }
+    var anillo by remember { mutableStateOf(1f) }
+    LaunchedEffect(total) {
+        var inicioNs = -1L
+        var ultimo = -1
+        while (true) {
+            val ahora = androidx.compose.runtime.withFrameNanos { it }
+            if (inicioNs < 0) inicioNs = ahora
+            val transcurridoMs = (ahora - inicioNs) / 1_000_000L
+            val paso = CuentaRegresivaTexto.numeroEn(total, transcurridoMs)
+            if (paso != ultimo) {
+                ultimo = paso
+                n = paso
+                haptico.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            }
+            anillo = CuentaRegresivaTexto.anilloEn(total, transcurridoMs)
+            if (transcurridoMs >= total * 1000L + CuentaRegresivaTexto.MS_YA) break
+        }
+        terminar()
     }
     Box(
-        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(if (GColors.claro) listOf(Color(0xFFEADCF8), Color(0xFFF3F3F7)) else listOf(Color(0xFF2A0A3D), Color(0xFF0B0716))))
+        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(if (GColors.claro) listOf(Color(0xFFEADCF8), Color(0xFFF3F3F7)) else listOf(Color(0xFF2A0A3D), Color(0xFF0B0813))))
             .statusBarsPadding().navigationBarsPadding().testTag("capa-cuenta-regresiva"),
         contentAlignment = Alignment.Center,
     ) {
         Text("Prepárate, arrancamos en", style = GType.bodyLg, color = GColors.TextSecondary, modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp))
         Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
+            val acento = if (n > 0) GColors.C2Violeta else GColors.C2Menta
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 val grosor = 10.dp.toPx()
                 drawCircle(GColors.TextPrimary.copy(alpha = 0.08f), style = androidx.compose.ui.graphics.drawscope.Stroke(grosor))
                 drawArc(
-                    GColors.C2Violeta, -90f, 360f * anillo.value, false,
+                    androidx.compose.ui.graphics.Brush.sweepGradient(listOf(acento, Color(0xFFEC4899), acento)), -90f, 360f * anillo, false,
                     topLeft = androidx.compose.ui.geometry.Offset(grosor / 2, grosor / 2),
                     size = androidx.compose.ui.geometry.Size(size.width - grosor, size.height - grosor),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(grosor, cap = androidx.compose.ui.graphics.StrokeCap.Round),
                 )
             }
-            // El numero ocupa todo el ancho del anillo y su alto de linea va con el tamano de letra: la cursiva
-            // sintetica de Anton sobresale del ancho medido del glifo y antes se recortaba por la derecha
-            // (y el alto de linea de 36 sp no alcanzaba para 120 sp). Ver CuentaRegresivaTexto.
-            Text(
-                if (n > 0) "$n" else "¡YA!",
-                style = CuentaRegresivaTexto.estilo(n),
-                color = if (n > 0) GColors.TextPrimary else GColors.C2Menta,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = CuentaRegresivaTexto.MARGEN_CURSIVA)
-                    .graphicsLayer { val p = entrada.value; alpha = p; scaleX = 1.6f - 0.6f * p; scaleY = scaleX }.testTag("cuenta-regresiva"),
-            )
+            androidx.compose.animation.AnimatedContent(
+                targetState = n,
+                transitionSpec = {
+                    if (escalaMov <= 0f) {
+                        androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    } else {
+                        val dur = (380 * escalaMov).toInt().coerceAtLeast(1)
+                        (androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(dur, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 1.6f) +
+                            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(dur))) togetherWith
+                            (androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(dur), targetScale = 0.6f) +
+                                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(dur)))
+                    }
+                },
+                contentAlignment = Alignment.Center,
+                label = "cuenta-regresiva",
+            ) { valor ->
+                // El numero ocupa todo el ancho del anillo y su alto de linea va con el tamano de letra: la cursiva
+                // de Anton sobresale del ancho medido del glifo. Ver CuentaRegresivaTexto.
+                Text(
+                    if (valor > 0) "$valor" else "¡YA!",
+                    style = CuentaRegresivaTexto.estilo(valor),
+                    color = if (valor > 0) GColors.TextPrimary else GColors.C2Menta,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = CuentaRegresivaTexto.MARGEN_CURSIVA).testTag("cuenta-regresiva"),
+                )
+            }
         }
         TextButton(onClick = onTerminar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) {
             Text("Empezar ya", style = GType.labelLg, color = GColors.TextPrimary)
@@ -1116,6 +1157,18 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
                 if (record != null) DestelloEncima(true)
             }
             Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Racha tras la carrera: celebracion si sube y boton que abre la vista de racha.
+                if (estado.segundos > 0) {
+                    var verRachaResumen by rememberSaveable { mutableStateOf(false) }
+                    com.gacelas.ui.components.CelebracionRacha(rachaAntes, rachaDespues)
+                    com.gacelas.ui.components.BotonRacha(rachaDespues) { verRachaResumen = true }
+                    if (verRachaResumen) {
+                        val conNueva = remember(carrerasPrevias) {
+                            carrerasPrevias + com.gacelas.actividad.domain.modelo.Carrera(id = "nueva", titulo = "", inicioMs = System.currentTimeMillis(), segundos = estado.segundos, distanciaKm = estado.distanciaKm)
+                        }
+                        com.gacelas.ui.components.HojaRachaC2(rachaDespues, conNueva, onCerrar = { verRachaResumen = false }) { verRachaResumen = false }
+                    }
+                }
                 // Distancia y tiempo en el mosaico grande en degradado.
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(com.gacelas.ui.components.GradienteC2).padding(16.dp).testTag("resumen-principal"),

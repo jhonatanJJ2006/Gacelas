@@ -42,6 +42,8 @@ import com.gacelas.ui.theme.GType
 fun DetalleCarreraContenido(
     c: Carrera?, fecha: String, m: Boolean, onAtras: () -> Unit, onEliminar: () -> Unit,
     onExportarTcx: ((Carrera) -> Unit)? = null,
+    /** Todas las carreras del usuario, para "Frente a tu promedio". */
+    todas: List<Carrera> = emptyList(),
     mapa: @Composable (Carrera) -> Unit,
 ) {
     var confirmar by remember { mutableStateOf(false) }
@@ -56,12 +58,43 @@ fun DetalleCarreraContenido(
             if (c.puntos.size >= 2) {
                 mapa(c)
             }
-            Tarjeta {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    Metrica(Unidades.texto(c.distanciaKm, m), Unidades.etiquetaDistancia(m), color = GColors.Primary500)
-                    Metrica(formatearMs(c.segundos), "Tiempo")
-                    Metrica(formatearRitmo(Unidades.ritmo(c.ritmoSegKm, m)), Unidades.etiquetaRitmo(m))
-                    Metrica("${c.desnivelM} m", "Desnivel")
+            // Cifras en 2x2 (paridad con la web, #276).
+            val cifras = listOf(
+                Triple(Unidades.texto(c.distanciaKm, m), Unidades.etiquetaDistancia(m), GColors.Primary500),
+                Triple(formatearMs(c.segundos), "Tiempo", GColors.TextPrimary),
+                Triple(formatearRitmo(Unidades.ritmo(c.ritmoSegKm, m)), Unidades.etiquetaRitmo(m), GColors.TextPrimary),
+                Triple("${c.desnivelM} m", "Desnivel", GColors.TextPrimary),
+            )
+            Column(Modifier.testTag("cifras-carrera"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                cifras.chunked(2).forEach { fila ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        fila.forEach { (v, e, color) ->
+                            Tarjeta(Modifier.weight(1f)) { Metrica(v, e, color = color) }
+                        }
+                    }
+                }
+            }
+            com.gacelas.actividad.domain.reglas.Comparativa.conPromedio(c, todas)?.let { filas ->
+                Tarjeta(Modifier.testTag("frente-promedio")) {
+                    Text("Frente a tu promedio", style = GType.titleMd, color = GColors.TextPrimary)
+                    Text("Comparada con tus últimas carreras", style = GType.bodySm, color = GColors.TextSecondary)
+                    filas.forEach { f ->
+                        val (nombre, valor, prom) = when (f.clave) {
+                            com.gacelas.actividad.domain.reglas.FilaComparativa.Clave.Distancia -> Triple("Distancia", Unidades.texto(f.valor, m), Unidades.texto(f.promedio, m))
+                            com.gacelas.actividad.domain.reglas.FilaComparativa.Clave.Ritmo -> Triple("Ritmo", formatearRitmo(Unidades.ritmo(f.valor.toInt(), m)), formatearRitmo(Unidades.ritmo(f.promedio.toInt(), m)))
+                            com.gacelas.actividad.domain.reglas.FilaComparativa.Clave.Desnivel -> Triple("Desnivel", "${f.valor.toInt()} m", "${f.promedio.toInt()} m")
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(nombre, style = GType.bodyMd, color = GColors.TextPrimary)
+                                Text("Hoy ${valor} · promedio ${prom}", style = GType.bodySm, color = GColors.TextSecondary)
+                            }
+                            Text(
+                                (if (f.mejora > 0) "+" else "") + f.mejora + "%", style = GType.labelLg,
+                                color = if (f.mejora > 0) GColors.C2Menta else if (f.mejora < 0) GColors.Rosa else GColors.TextSecondary,
+                            )
+                        }
+                    }
                 }
             }
             GraficoRitmo(c.parciales)

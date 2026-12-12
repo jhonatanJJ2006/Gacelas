@@ -23,6 +23,7 @@ import com.gacelas.administracion.domain.EventoAdmin
 import com.gacelas.administracion.domain.MetricasAdmin
 import com.gacelas.administracion.domain.ReporteAdmin
 import com.gacelas.administracion.domain.RolAdmin
+import com.gacelas.administracion.domain.PerfilEditable
 import com.gacelas.administracion.domain.RutaAdmin
 import com.gacelas.administracion.domain.UsuarioAdmin
 import kotlinx.serialization.json.JsonElement
@@ -167,6 +168,38 @@ open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminR
     override suspend fun borrarRuta(id: String) { soloAdmin(); rutas.removeAll { it.id == id } }
     override suspend fun clubes(): List<ClubAdmin> { soloAdmin(); return clubes.toList() }
     override suspend fun borrarClub(id: String) { soloAdmin(); clubes.removeAll { it.id == id } }
+    override suspend fun guardarRuta(r: RutaAdmin) {
+        soloAdmin()
+        val i = rutas.indexOfFirst { it.id == r.id }
+        if (r.id.isNotBlank() && i >= 0) rutas[i] = r else rutas += r.copy(id = "r" + (rutas.size + 1) + "-" + r.nombre.length)
+    }
+    override suspend fun archivarRuta(id: String, archivar: Boolean) {
+        soloAdmin()
+        val i = rutas.indexOfFirst { it.id == id }
+        if (i >= 0) rutas[i] = rutas[i].copy(publica = !archivar)
+    }
+    override suspend fun guardarClub(c: ClubAdmin) {
+        soloAdmin()
+        val i = clubes.indexOfFirst { it.id == c.id }
+        if (c.id.isNotBlank() && i >= 0) clubes[i] = c else clubes += c.copy(id = "c" + (clubes.size + 1) + "-" + c.nombre.length)
+    }
+    override suspend fun archivarClub(id: String, archivar: Boolean) {
+        soloAdmin()
+        val i = clubes.indexOfFirst { it.id == id }
+        if (i >= 0) clubes[i] = clubes[i].copy(archivadoEn = if (archivar) "2026-12-11T12:00:00Z" else null)
+    }
+    val perfiles = mutableMapOf<String, PerfilEditable>()
+    override suspend fun perfilEditable(id: String): PerfilEditable {
+        soloAdmin()
+        val u = usuarios.firstOrNull { it.id == id }
+        return perfiles[id] ?: PerfilEditable(u?.username.orEmpty(), u?.nombre.orEmpty())
+    }
+    override suspend fun editarPerfil(id: String, p: PerfilEditable) {
+        soloAdmin()
+        perfiles[id] = p
+        val i = usuarios.indexOfFirst { it.id == id }
+        if (i >= 0) usuarios[i] = usuarios[i].copy(username = p.username.trim(), nombre = p.nombre.trim().ifBlank { null })
+    }
     override suspend fun ajustes(): List<AjusteApp> { soloAdmin(); return ajustes.toList() }
 
     override suspend fun guardarAjuste(clave: String, valor: JsonElement) {

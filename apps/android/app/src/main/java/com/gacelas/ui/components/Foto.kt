@@ -69,3 +69,24 @@ fun FotoRemotaC2(url: String, modifier: Modifier = Modifier, descripcion: String
         }
     }
 }
+
+/** Ruta de un bucket publico ("event-covers/x.webp") a su URL de Supabase Storage; las URLs completas no cambian. */
+fun urlPublicaStorage(ruta: String, supabase: String = BuildConfig.SUPABASE_URL): String =
+    if (ruta.startsWith("http://") || ruta.startsWith("https://") || supabase.isBlank()) ruta
+    else supabase.trimEnd('/') + "/storage/v1/object/public/" + ruta.trimStart('/')
+
+/** Proveedor Coil de las portadas (PortadaC2): pide la version optimizada y, si falla, la original. */
+val ImagenCoil = com.gacelas.ui.components.ImagenRemota { url, modifier, onEstado ->
+    val original = remember(url) { urlPublicaStorage(url) }
+    var fuente by remember(original) { mutableStateOf(urlFotoOptimizada(original, 640)) }
+    AsyncImage(
+        fuente, null, modifier, contentScale = ContentScale.Crop,
+        onState = { s ->
+            when (s) {
+                is AsyncImagePainter.State.Success -> onEstado(com.gacelas.ui.components.EstadoImagen.Lista)
+                is AsyncImagePainter.State.Error -> if (fuente != original) fuente = original else onEstado(com.gacelas.ui.components.EstadoImagen.Error)
+                else -> Unit
+            }
+        },
+    )
+}

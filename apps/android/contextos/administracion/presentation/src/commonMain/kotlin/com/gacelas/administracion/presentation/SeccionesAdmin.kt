@@ -94,7 +94,7 @@ private fun Mosaicos(items: List<Triple<String, String, Color>>, porFila: Int = 
 
 /** Confirmacion C2 para acciones peligrosas o irreversibles. */
 @Composable
-private fun Confirmar(titulo: String, texto: String, confirmar: String, onConfirmar: () -> Unit, onCancelar: () -> Unit) {
+internal fun Confirmar(titulo: String, texto: String, confirmar: String, onConfirmar: () -> Unit, onCancelar: () -> Unit) {
     DialogoC2(
         onDismissRequest = onCancelar,
         confirmButton = { BotonModalC2(confirmar, { onConfirmar(); onCancelar() }, peligro = true) },
@@ -255,6 +255,7 @@ private fun visibles(vm: UsuariosAdminViewModel, todos: List<UsuarioAdmin>, f: F
 @Composable
 private fun DetalleUsuario(u: UsuarioAdmin, vm: UsuariosAdminViewModel, onCerrar: () -> Unit) {
     var confirmar by remember { mutableStateOf(false) }
+    var editar by remember { mutableStateOf(false) }
     DialogoC2(
         onDismissRequest = onCerrar,
         confirmButton = {
@@ -268,6 +269,7 @@ private fun DetalleUsuario(u: UsuarioAdmin, vm: UsuariosAdminViewModel, onCerrar
                 Text("${u.carreras} carreras · ${kmTexto(u.km)} km")
                 Text(textoAcceso(u, LocalAhoraAdmin.current()))
                 if (u.suspendido) Text("Suspendido desde ${fecha(u.suspendidoEn)}", color = Esc.Peligro)
+                BotonEsc("Editar perfil", { editar = true }, Modifier.fillMaxWidth().testTag("admin-editar-perfil"), TipoBoton.Secundario)
                 Text("Rol")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf<RolAdmin?>(null, RolAdmin.Moderador, RolAdmin.Admin).forEach { r ->
@@ -277,6 +279,7 @@ private fun DetalleUsuario(u: UsuarioAdmin, vm: UsuariosAdminViewModel, onCerrar
             }
         },
     )
+    if (editar) EditorPerfil(u, vm) { editar = false }
     if (confirmar) {
         Confirmar(
             if (u.suspendido) "Reactivar cuenta" else "Suspender cuenta",
@@ -416,112 +419,6 @@ fun EstadisticasAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
             ImportacionesEcu(d.importaciones)
         }
     }
-}
-
-// ---------- Rutas y eventos ----------
-
-enum class PestanaRutas(val etiqueta: String) { Rutas("Rutas"), Eventos("Eventos"), Clubes("Clubes") }
-
-@Composable
-fun RutasEventosAdmin(repo: AdminRepositorio, onSalir: () -> Unit, inicial: PestanaRutas = PestanaRutas.Rutas) {
-    val rutasVm = viewModel { RutasClubesAdminViewModel(repo) }
-    val eventosVm = viewModel { EventosAdminViewModel(repo) }
-    var pestana by rememberSaveable { mutableStateOf(inicial) }
-    var editando by remember { mutableStateOf<EventoAdmin?>(null) }
-    var borrar by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
-    val msgRutas by rutasVm.mensaje.collectAsState()
-    val msgEventos by eventosVm.mensaje.collectAsState()
-    val cargaRutas by rutasVm.estado.collectAsState()
-    val cargaEventos by eventosVm.estado.collectAsState()
-    MarcoAdmin(
-        "Rutas y eventos", onSalir, msgRutas ?: msgEventos, { rutasVm.limpiarMensaje(); eventosVm.limpiarMensaje() }, "Contenido",
-    ) {
-        PestanasEsc(PestanaRutas.entries, pestana, { it.etiqueta }, { pestana = it })
-        if (pestana == PestanaRutas.Eventos) {
-            BotonEsc("Nuevo evento", { editando = EventoAdmin(null, "") }, Modifier.fillMaxWidth())
-            SegunCarga(cargaEventos, eventosVm::recargar, { it.isEmpty() }, "Todavía no hay eventos") { lista ->
-                val ahora = LocalAhoraAdmin.current()
-                ordenarEventos(lista, ahora).forEach { e ->
-                    TarjetaEsc(Modifier.testTag("admin-evento-${e.id}")) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ChipEsc(if (e.publicado) "Publicado" else "Borrador", if (e.publicado) Tono.Menta else Tono.Neutro)
-                            if (eventoPasado(e, ahora)) ChipEsc("Finalizado", Tono.Neutro)
-                        }
-                        Text(e.titulo, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto)
-                        Text("${fechaHoraLocal(e.iniciaEn)} · ${e.lugar} · ${kmTexto(e.distanciaKm)} km", style = GType.bodySm, color = Esc.Texto2)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BotonEsc(if (e.publicado) "Despublicar" else "Publicar", { eventosVm.publicar(e) }, Modifier.weight(1f), TipoBoton.Secundario)
-                            BotonEsc("Editar", { editando = e }, Modifier.weight(1f), TipoBoton.Secundario)
-                        }
-                    }
-                }
-            }
-        } else {
-            SegunCarga(cargaRutas, rutasVm::recargar) { d ->
-                if (pestana == PestanaRutas.Rutas) {
-                    if (d.rutas.isEmpty()) Vacio("No hay rutas")
-                    d.rutas.forEach { r ->
-                        Fila(r.nombre, "${kmTexto(r.distanciaKm)} km", r.dificultad) { borrar = Triple("ruta", r.nombre) { rutasVm.borrarRuta(r) } }
-                    }
-                } else {
-                    if (d.clubes.isEmpty()) Vacio("No hay clubes")
-                    d.clubes.forEach { c ->
-                        Fila(c.nombre, c.descripcion, null) { borrar = Triple("club", c.nombre) { rutasVm.borrarClub(c) } }
-                    }
-                }
-            }
-        }
-    }
-    editando?.let { e -> FormularioEvento(e, { eventosVm.guardar(it); editando = null }, { editando = null }) }
-    borrar?.let { (tipo, nombre, accion) ->
-        Confirmar("Eliminar $tipo", "Se eliminará \"$nombre\" para todos. No se puede deshacer.", "Eliminar", accion) { borrar = null }
-    }
-}
-
-@Composable
-private fun Fila(titulo: String, detalle: String, chip: String?, onBorrar: () -> Unit) {
-    TarjetaEsc {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(titulo, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, modifier = Modifier.weight(1f))
-            if (!chip.isNullOrBlank()) ChipEsc(chip, Tono.Violeta)
-        }
-        if (detalle.isNotBlank()) Text(detalle, style = GType.bodySm, color = Esc.Texto2)
-        BotonEsc("Eliminar", onBorrar, Modifier.fillMaxWidth(), TipoBoton.Secundario)
-    }
-}
-
-@Composable
-private fun FormularioEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit, onCancelar: () -> Unit) {
-    var titulo by remember { mutableStateOf(inicial.titulo) }
-    var descripcion by remember { mutableStateOf(inicial.descripcion) }
-    var inicio by remember { mutableStateOf(entradaEvento(inicial.iniciaEn)) }
-    var lugar by remember { mutableStateOf(inicial.lugar) }
-    var distancia by remember { mutableStateOf(if (inicial.distanciaKm > 0) km(inicial.distanciaKm) else "") }
-    DialogoC2(
-        onDismissRequest = onCancelar,
-        confirmButton = {
-            BotonModalC2("Guardar", {
-                onGuardar(
-                    inicial.copy(
-                        titulo = titulo, descripcion = descripcion, lugar = lugar,
-                        iniciaEn = inicio.trim().ifBlank { null }?.let { if (it.length == 16) "$it:00-05:00" else it },
-                        distanciaKm = distancia.replace(',', '.').toDoubleOrNull() ?: 0.0,
-                    ),
-                )
-            }, enabled = titulo.isNotBlank())
-        },
-        dismissButton = { BotonModalC2("Cancelar", onCancelar, secundario = true) },
-        title = { Text(if (inicial.id == null) "Nuevo evento" else "Editar evento") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CampoTexto("Título", titulo, { titulo = it })
-                CampoTexto("Descripción", descripcion, { descripcion = it }, lineas = 3)
-                CampoTexto("Inicio", inicio, { inicio = it }, placeholder = "2026-11-15T07:00", ayuda = "Fecha y hora de Ecuador (AAAA-MM-DDTHH:MM)")
-                CampoTexto("Lugar", lugar, { lugar = it })
-                CampoTexto("Distancia (km)", distancia, { distancia = it }, tipo = KeyboardType.Decimal)
-            }
-        },
-    )
 }
 
 // ---------- Ajustes ----------

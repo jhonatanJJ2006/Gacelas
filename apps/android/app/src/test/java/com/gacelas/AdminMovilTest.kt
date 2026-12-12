@@ -103,10 +103,10 @@ class AdminMovilTest {
         captura("menu-moderador")
     }
 
-    @Test fun barraDeAdminTieneLosSeisDestinos() {
+    @Test fun barraDeAdminTieneLasNueveSecciones() {
         panel(AccesoAdmin(RolAdmin.Admin))
-        listOf("resumen", "moderacion", "usuarios", "rutas", "reportes", "ajustes").forEach {
-            compose.onNodeWithTag("admin-nav-$it").assertIsDisplayed()
+        listOf("resumen", "envivo", "moderacion", "usuarios", "rutas", "eventos", "clubes", "reportes", "ajustes").forEach {
+            compose.onNodeWithTag("admin-nav-$it").assertExists()
         }
         captura("menu-admin")
     }
@@ -251,7 +251,19 @@ class AdminMovilTest {
 
     @Test fun estadisticas() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Estadisticas); captura("estadisticas") }
     @Test fun eventos() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Eventos); captura("eventos") }
-    @Test fun rutasYClubes() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.RutasYClubes); captura("rutas-clubes") }
+    @Test fun rutas() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Rutas); captura("rutas") }
+    @Test fun clubes() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Clubes); captura("clubes") }
+    @Test fun enVivo() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.EnVivo); captura("en-vivo") }
+
+    @Test fun formularioDeRutaValidaAntesDeGuardar() {
+        val repo = AdminRepositorioMemoria()
+        panel(AccesoAdmin(RolAdmin.Admin), repo, inicial = SeccionAdmin.Rutas)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("admin-nueva-ruta").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("admin-nueva-ruta").performClick()
+        compose.onNodeWithTag("admin-form-guardar").performClick()
+        compose.onNodeWithTag("error-nombre", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("error-distancia", useUnmergedTree = true).assertExists()
+    }
     @Test fun usuariosTocaFiltros() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Usuarios); compose.onNodeWithText("Suspendidos").performClick(); compose.waitForIdle(); compose.onNodeWithTag("admin-usuario-u3").assertIsDisplayed(); compose.onNodeWithTag("admin-usuario-u0").assertDoesNotExist() }
     @Test fun ajustesAdmin() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Ajustes); captura("versiones-ajustes") }
 }

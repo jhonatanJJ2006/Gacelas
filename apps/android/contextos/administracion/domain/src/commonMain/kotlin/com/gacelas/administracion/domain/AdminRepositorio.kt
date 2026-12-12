@@ -22,6 +22,16 @@ interface AdminRepositorio {
     suspend fun borrarRuta(id: String)
     suspend fun clubes(): List<ClubAdmin>
     suspend fun borrarClub(id: String)
+    /** Crea (id vacio) o actualiza una ruta. */
+    suspend fun guardarRuta(r: RutaAdmin)
+    /** Archivar oculta la ruta en la app (is_public = false) sin borrarla. */
+    suspend fun archivarRuta(id: String, archivar: Boolean)
+    /** Crea (id vacio) o actualiza un club. */
+    suspend fun guardarClub(c: ClubAdmin)
+    suspend fun archivarClub(id: String, archivar: Boolean)
+    suspend fun perfilEditable(id: String): PerfilEditable
+    /** RPC admin_editar_perfil (migracion 057). */
+    suspend fun editarPerfil(id: String, p: PerfilEditable)
     suspend fun ajustes(): List<AjusteApp>
     suspend fun guardarAjuste(clave: String, valor: JsonElement)
 

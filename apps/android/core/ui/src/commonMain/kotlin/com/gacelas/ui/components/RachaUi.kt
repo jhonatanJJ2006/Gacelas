@@ -3,12 +3,14 @@ package com.gacelas.ui.components
 import com.gacelas.ui.movimiento.DestelloEncima
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -46,6 +48,19 @@ private val Aviso get() = GColors.C2Morado
 private val Fuego = Color(0xFFF97316)
 
 private fun plural(n: Int, uno: String, varios: String) = "$n ${if (n == 1) uno else varios}"
+
+/**
+ * Boton de racha (Inicio, Perfil y resumen de la carrera): llama con los dias y el aviso de riesgo; al
+ * tocarlo abre la vista de racha.
+ */
+@Composable
+fun BotonRacha(r: Racha, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    InsigniaRacha(
+        r,
+        modifier.clip(CircleShape)
+            .clickable(onClickLabel = "Ver tu racha", role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .testTag("boton-racha"),
+    )
 
 @Composable
 fun InsigniaRacha(r: Racha, modifier: Modifier = Modifier) {
@@ -135,7 +150,7 @@ fun CelebracionRacha(antes: Racha, despues: Racha) {
 }
 
 /** Hitos de racha diaria: el siguiente se muestra con su barra. */
-val HITOS_RACHA = listOf(3, 7, 14, 30, 60, 100, 365)
+val HITOS_RACHA = Rachas.HITOS
 
 /**
  * Hoja de racha al estilo de las rachas de TikTok: llama grande con el numero que late, la semana
@@ -149,6 +164,14 @@ fun HojaRachaC2(r: Racha, carreras: List<Carrera>, onCerrar: () -> Unit, onCorre
     val hoy = Rachas.inicioDia(ahora)
     val riesgo = Rachas.enRiesgo(r, ahora)
     val corrioHoy = semana.any { it.diaMs == hoy && it.km > 0 }
+    val vista = Rachas.vista(r, ahora)
+    // El numero sube de 0 a la racha al abrir (sin animaciones aparece directo).
+    val conteoActivo = com.gacelas.ui.movimiento.Mov.activo
+    var objetivoConteo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(if (conteoActivo) 0 else r.diaria) }
+    androidx.compose.runtime.LaunchedEffect(r.diaria) { objetivoConteo = r.diaria }
+    val conteo by androidx.compose.animation.core.animateIntAsState(
+        objetivoConteo, androidx.compose.animation.core.tween(if (conteoActivo) 900 else 0, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "conteo-racha",
+    )
     HojaC2(onCerrar, modifier = Modifier.testTag("hoja-racha")) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
@@ -165,18 +188,14 @@ fun HojaRachaC2(r: Racha, carreras: List<Carrera>, onCerrar: () -> Unit, onCorre
                 Box(Modifier.size(150.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(tono.copy(alpha = 0.35f), Color.Transparent))))
                 Icon(Icons.Filled.LocalFireDepartment, null, tint = if (r.diaria > 0) Fuego else GColors.C2Muted.copy(alpha = 0.5f), modifier = Modifier.size(120.dp))
                 Text(
-                    "${r.diaria}", style = GType.headlineLg.copy(fontSize = androidx.compose.ui.unit.TextUnit(40f, androidx.compose.ui.unit.TextUnitType.Sp)), color = GColors.TextPrimary,
+                    "${conteo}", style = GType.headlineLg.copy(fontSize = androidx.compose.ui.unit.TextUnit(40f, androidx.compose.ui.unit.TextUnitType.Sp)), color = GColors.TextPrimary,
                     modifier = Modifier.padding(top = 30.dp).testTag("racha-numero"),
                 )
             }
-            Text(if (r.diaria == 1) "día de racha" else "días de racha", style = GType.headlineSm, color = GColors.TextPrimary)
+            Text(vista.titulo, style = GType.headlineSm, color = GColors.TextPrimary, modifier = Modifier.testTag("racha-titulo"))
+            Text(if (r.diaria == 1) "día de racha" else "días de racha", style = GType.labelLg, color = GColors.C2Muted)
             Text(
-                when {
-                    r.diaria == 0 -> "Corre hoy para encender tu racha."
-                    corrioHoy -> "Hoy ya sumaste. Vuelve mañana para mantenerla."
-                    riesgo -> "Tu racha se apaga a medianoche. Corre hoy para no perderla."
-                    else -> "Vas en racha. Sigue así."
-                },
+                vista.mensaje,
                 style = GType.bodyMd, color = if (riesgo) Fuego else GColors.C2Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             // Semana con llamas: encendida si corriste, contorno el dia de hoy.
@@ -199,15 +218,18 @@ fun HojaRachaC2(r: Racha, carreras: List<Carrera>, onCerrar: () -> Unit, onCorre
                 }
             }
             if (!corrioHoy) BotonPrimario(if (r.diaria == 0) "Empezar mi racha" else "Correr hoy", onCorrer, Modifier.testTag("racha-correr"))
-            val siguiente = HITOS_RACHA.firstOrNull { it > r.diaria } ?: HITOS_RACHA.last()
+            val siguiente = vista.hito
             Tarjeta(modifier = Modifier.testTag("racha-hito")) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Próximo hito: $siguiente días", style = GType.labelLg, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-                    Text("${r.diaria}/$siguiente", style = GType.labelLg, color = Fuego)
+                    Text(if (vista.faltan == 1) "Falta 1 día" else "Faltan ${vista.faltan} días", style = GType.labelLg, color = Fuego)
                 }
-                com.gacelas.ui.movimiento.BarraLlenadoC2((r.diaria.toFloat() / siguiente).coerceIn(0f, 1f), Fuego, Modifier.fillMaxWidth().height(8.dp))
+                com.gacelas.ui.movimiento.BarraLlenadoC2(vista.avanceHito, Fuego, Modifier.fillMaxWidth().height(8.dp))
+                // Ventana de 5 hitos alrededor del proximo: los logrados encendidos.
+                val iSig = HITOS_RACHA.indexOf(siguiente).takeIf { it >= 0 } ?: (HITOS_RACHA.size - 1)
+                val desde = (iSig - 2).coerceIn(0, maxOf(0, HITOS_RACHA.size - 5))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HITOS_RACHA.take(5).forEach { h ->
+                    HITOS_RACHA.drop(desde).take(5).forEach { h ->
                         val logrado = r.mejorDiaria >= h
                         Text(
                             "$h", style = GType.labelMd, color = if (logrado) GColors.TextPrimary else GColors.C2Muted,

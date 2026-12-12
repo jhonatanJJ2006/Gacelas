@@ -8,6 +8,9 @@ import androidx.compose.ui.graphics.Color
 /**
  * Tokens de color equivalentes a apps/web/tailwind.config.js. Paleta morada Social Run Loja (docs/PALETA.md).
  *
+ * Oscuro con la paleta Pulso (negro ciruela, tarjetas rgb(24 18 36), lineas rgb(54 42 78)), igual que
+ * apps/web/src/app/pulso.css.
+ *
  * Dos modos: oscuro (por defecto) y claro. [claro] es un estado de Compose: la raiz de la app lo fija
  * segun Ajustes.tema (y el tema del sistema) y todo lo que lea un token se recompone al cambiarlo.
  * Los valores claros salen de la misma tabla que la web (apps/web/src/index.css, clase `tema-claro`);
@@ -48,18 +51,18 @@ object GColors {
     val Info = Color(0xFF3B82F6)
     val Danger = Color(0xFFDC2626)
 
-    val Surface: Color get() = modo(0xFF0C1322, 0xFFF3F3F7)
-    val SurfaceLowest: Color get() = modo(0xFF070E1D, 0xFFFFFFFF)
-    val SurfaceLow: Color get() = modo(0xFF141B2B, 0xFFF7F7FA)
-    val SurfaceContainer: Color get() = modo(0xFF191F2F, 0xFFFFFFFF)
-    val SurfaceHigh: Color get() = modo(0xFF232A3A, 0xFFEAEAF1)
-    val SurfaceHighest: Color get() = modo(0xFF2E3545, 0xFFDFDEE8)
+    val Surface: Color get() = modo(0xFF0B0813, 0xFFF3F3F7)
+    val SurfaceLowest: Color get() = modo(0xFF07050D, 0xFFFFFFFF)
+    val SurfaceLow: Color get() = modo(0xFF130E1E, 0xFFF7F7FA)
+    val SurfaceContainer: Color get() = modo(0xFF181224, 0xFFFFFFFF)
+    val SurfaceHigh: Color get() = modo(0xFF251C36, 0xFFEAEAF1)
+    val SurfaceHighest: Color get() = modo(0xFF2C2240, 0xFFDFDEE8)
 
-    val BgPrimary: Color get() = modo(0xFF0C1322, 0xFFF3F3F7)
-    val BgSecondary: Color get() = modo(0xFF191F2F, 0xFFFFFFFF)
+    val BgPrimary: Color get() = modo(0xFF0B0813, 0xFFF3F3F7)
+    val BgSecondary: Color get() = modo(0xFF181224, 0xFFFFFFFF)
     val TextPrimary: Color get() = modo(0xFFFFFFFF, 0xFF161226)
     val TextSecondary: Color get() = modo(0xFFA8B0C2, 0xFF4F4C61)
-    val BorderSubtle: Color get() = modo(0xFF2C3446, 0xFFD0CFDE)
+    val BorderSubtle: Color get() = modo(0xFF362A4E, 0xFFD0CFDE)
     val OnSurface: Color get() = modo(0xFFDCE2F7, 0xFF161226)
     val OnSurfaceVariant: Color get() = modo(0xFFC9CFDB, 0xFF4F4C61)
     val Outline: Color get() = modo(0xFF8C95A8, 0xFF6F6C85)
@@ -69,10 +72,10 @@ object GColors {
     val MapParks = Color(0xFF064E3B)
 
     /** Tokens C2 Deporte cinetico (rediseno-c2/tokens.css). */
-    val C2Bg: Color get() = modo(0xFF0C1322, 0xFFF3F3F7)
-    val C2Card: Color get() = modo(0xFF191F2F, 0xFFFFFFFF)
-    val C2S2: Color get() = modo(0xFF232A3A, 0xFFEAEAF1)
-    val C2Linea: Color get() = modo(0xFF2C3446, 0xFFD0CFDE)
+    val C2Bg: Color get() = modo(0xFF0B0813, 0xFFF3F3F7)
+    val C2Card: Color get() = modo(0xFF181224, 0xFFFFFFFF)
+    val C2S2: Color get() = modo(0xFF251C36, 0xFFEAEAF1)
+    val C2Linea: Color get() = modo(0xFF362A4E, 0xFFD0CFDE)
     val C2Muted: Color get() = modo(0xFFA8B0C2, 0xFF4F4C61)
     val C2Violeta: Color get() = modo(0xFFC084FC, 0xFF7A20B6)
     val C2Morado: Color get() = modo(0xFFA855F7, 0xFF7B21CA)
@@ -81,21 +84,21 @@ object GColors {
     val C2Peligro: Color get() = modo(0xFFBE185D, 0xFFA71B39)
 
     /** Texto sobre un relleno C2Violeta o C2Menta (pastilla activa): oscuro en el modo oscuro, blanco en el claro. */
-    val SobreVioleta: Color get() = modo(0xFF0C1322, 0xFFFFFFFF)
+    val SobreVioleta: Color get() = modo(0xFF0B0813, 0xFFFFFFFF)
     /** Texto de alerta (ambar) y de error sobre el fondo del tema. */
     val Alerta: Color get() = modo(0xFFFBBF24, 0xFF955104)
     val Rosa: Color get() = modo(0xFFF472B6, 0xFF9C1157)
     val PeligroTexto: Color get() = modo(0xFFFCA5A5, 0xFFA71B1B)
 
     // Superficies y textos que antes eran literales oscuros sueltos en las pantallas.
-    val Panel: Color get() = modo(0xFF131926, 0xFFFFFFFF)
-    val PanelAlto: Color get() = modo(0xFF0F1626, 0xFFF7F7FA)
-    val PanelOpcion: Color get() = modo(0xFF141C2E, 0xFFFFFFFF)
-    val BordeOpcion: Color get() = modo(0xFF1F2B45, 0xFFD0CFDE)
+    val Panel: Color get() = modo(0xFF161022, 0xFFFFFFFF)
+    val PanelAlto: Color get() = modo(0xFF120C1C, 0xFFF7F7FA)
+    val PanelOpcion: Color get() = modo(0xFF1A1328, 0xFFFFFFFF)
+    val BordeOpcion: Color get() = modo(0xFF2E2342, 0xFFD0CFDE)
     val PanelSuave: Color get() = modo(0xFF1C1433, 0xFFFFFFFF)
     /** Vidrio de los controles sobre el mapa. */
-    val Vidrio: Color get() = modo(0xE6121A2A, 0xE6FFFFFF)
-    val VidrioFuerte: Color get() = modo(0xF2121A2A, 0xF2FFFFFF)
+    val Vidrio: Color get() = modo(0xE6160F24, 0xE6FFFFFF)
+    val VidrioFuerte: Color get() = modo(0xF2160F24, 0xF2FFFFFF)
     /** Velo de las tarjetas flotantes sobre el mapa. */
     val Velo: Color get() = modo(0xCC1A0B2E, 0xE6FFFFFF)
     val BordeHoja: Color get() = modo(0x40C084FC, 0x407A20B6)

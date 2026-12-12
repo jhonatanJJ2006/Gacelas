@@ -77,23 +77,42 @@ import com.gacelas.ui.theme.SpaceGrotesk
  */
 
 /** Paleta del tablero: fondo morado nocturno con degradado (nunca negro plano). */
+/** Halo violeta del fondo Pulso: rgb(168 85 247 / 0.18) sobre ciruela rgb(11 8 19), ya mezclado. */
+private val HalosPulso: Brush = object : androidx.compose.ui.graphics.ShaderBrush() {
+    override fun createShader(size: androidx.compose.ui.geometry.Size): androidx.compose.ui.graphics.Shader =
+        androidx.compose.ui.graphics.RadialGradientShader(
+            Offset(size.width * 0.88f, -size.height * 0.12f), maxOf(size.width, size.height, 1f) * 0.9f,
+            listOf(Color(0xFF27163C), Color(0xFF140C24), Color(0xFF0B0813)), listOf(0f, 0.5f, 1f),
+        )
+}
+
+/** Tarjeta de vidrio Pulso: brillo violeta en la esquina superior derecha que se apaga hacia abajo. */
+private val BrilloTarjeta: Brush = object : androidx.compose.ui.graphics.ShaderBrush() {
+    override fun createShader(size: androidx.compose.ui.geometry.Size): androidx.compose.ui.graphics.Shader =
+        androidx.compose.ui.graphics.RadialGradientShader(
+            Offset(size.width, 0f), maxOf(size.width, size.height, 1f) * 1.1f,
+            listOf(Color(0xFF362250), Color(0xFF1F1733), Color(0xFF140F20)), listOf(0f, 0.55f, 1f),
+        )
+}
+
 object Tablero {
     // Oscuro: morado nocturno. Claro: lavanda muy clara con el mismo degradado vertical.
-    val Noche: Color get() = if (GColors.claro) Color(0xFFF6F2FC) else Color(0xFF1A0B2E)
-    val Noche2: Color get() = if (GColors.claro) Color(0xFFF3F1F9) else Color(0xFF140F2B)
-    val Noche3: Color get() = if (GColors.claro) Color(0xFFF3F3F7) else Color(0xFF0F1325)
-    val Hoja: Color get() = if (GColors.claro) Color(0xFFFFFFFF) else Color(0xFF261042)
-    val Vidrio: Color get() = if (GColors.claro) Color(0xE6FFFFFF) else Color(0xB8120E26)
+    val Noche: Color get() = if (GColors.claro) Color(0xFFF6F2FC) else Color(0xFF0B0813)
+    val Noche2: Color get() = if (GColors.claro) Color(0xFFF3F1F9) else Color(0xFF0B0813)
+    val Noche3: Color get() = if (GColors.claro) Color(0xFFF3F3F7) else Color(0xFF0B0813)
+    val Hoja: Color get() = if (GColors.claro) Color(0xFFFFFFFF) else Color(0xFF1C1430)
+    val Vidrio: Color get() = if (GColors.claro) Color(0xE6FFFFFF) else Color(0xB8140D22)
     val VidrioBorde: Color get() = if (GColors.claro) Color(0x4D7A20B6) else Color(0x38C084FC)
     val WidgetBorde: Color get() = if (GColors.claro) Color(0x337A20B6) else Color(0x2EC084FC)
     val Ambar: Color get() = if (GColors.claro) Color(0xFF955104) else Color(0xFFF59E0B)
     val AmbarFondo = Color(0xFFB45309)
     val Texto2: Color get() = GColors.TextPrimary.copy(alpha = if (GColors.claro) 0.72f else 0.62f)
-    val Fondo: Brush get() = Brush.verticalGradient(0f to Noche, 0.45f to Noche, 0.75f to Noche2, 1f to Noche3)
+    /** Fondo Pulso (paridad con apps/web/src/app/pulso.css): negro ciruela con un halo violeta arriba a la derecha. */
+    val Fondo: Brush get() = if (GColors.claro) Brush.verticalGradient(0f to Noche, 0.45f to Noche, 0.75f to Noche2, 1f to Noche3) else HalosPulso
     val FondoWidget: Brush get() = if (GColors.claro) Brush.linearGradient(listOf(Color(0xFFF1E8FB), Color(0xFFFFFFFF)), start = Offset(0f, 0f), end = Offset(400f, 700f))
-        else Brush.linearGradient(listOf(Color(0x614C1D95), Color(0xE6191F2F)), start = Offset(0f, 0f), end = Offset(400f, 700f))
+        else BrilloTarjeta
     val FondoHoja: Brush get() = if (GColors.claro) Brush.verticalGradient(listOf(Color(0xFAFFFFFF), Color(0xFFF6F2FC)))
-        else Brush.verticalGradient(listOf(Color(0xF5261042), Color(0xFC140F28)))
+        else Brush.verticalGradient(listOf(Color(0xF5211735), Color(0xFC120C1E)))
     val FormaWidget = RoundedCornerShape(20.dp)
     val FormaHoja = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 }
