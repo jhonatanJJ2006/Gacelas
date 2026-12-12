@@ -562,6 +562,14 @@ BEGIN
 END;
 $$;
 
+-- La prueba de 043 exige el bloqueo de cuentas suspendidas en toda tabla con RLS.
+DROP TRIGGER IF EXISTS aa_bloquear_suspendido ON eventos.club_images;
+CREATE TRIGGER aa_bloquear_suspendido BEFORE INSERT OR UPDATE OR DELETE ON eventos.club_images
+  FOR EACH ROW EXECUTE FUNCTION identidad.trg_bloquear_suspendido();
+DROP TRIGGER IF EXISTS aa_bloquear_suspendido ON eventos.event_payments;
+CREATE TRIGGER aa_bloquear_suspendido BEFORE INSERT OR UPDATE OR DELETE ON eventos.event_payments
+  FOR EACH ROW EXECUTE FUNCTION identidad.trg_bloquear_suspendido();
+
 -- Registro de las tablas nuevas en su contexto (ver migracion 033).
 INSERT INTO kernel.propiedad_tablas (tabla, contexto, esquema_actual) VALUES
   ('club_images', 'eventos', 'eventos'),
