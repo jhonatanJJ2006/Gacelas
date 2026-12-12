@@ -78,6 +78,8 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
   const [clubSel, setClubSel] = useState<string | null>(null)
   const [buscarUrl, setBuscarUrl] = useParamUrl('buscar')
   const q = buscarUrl ?? ''
+  const [, setVista] = useParamUrl('vista')
+  const pagos = useCarga(() => f.comprobantes('pendiente'), [f])
   const [borrar, setBorrar] = useState<EventoAdmin | null>(null)
   const [errorAccion, setErrorAccion] = useState<string | null>(null)
   const borrado = useDeshacer(eventos.recargar)
@@ -124,6 +126,9 @@ export function Eventos({ f }: { f: FuenteAdmin }) {
               placeholder="Buscar evento o lugar"
               className="adm-input adm-buscar"
             />
+            <Boton onClick={() => setVista('pagos')} testId="ir-pagos">
+              {'Pagos' + (pagos.datos?.length ? ' · ' + pagos.datos.length + ' por revisar' : '')}
+            </Boton>
             <Boton
               tipo="pri"
               onClick={() => setEditando({ title: '', published: false, distance_km: 0 })}

@@ -61,7 +61,7 @@ object GColors {
     val BgPrimary: Color get() = modo(0xFF0B0813, 0xFFF3F3F7)
     val BgSecondary: Color get() = modo(0xFF181224, 0xFFFFFFFF)
     val TextPrimary: Color get() = modo(0xFFFFFFFF, 0xFF161226)
-    val TextSecondary: Color get() = modo(0xFFA8B0C2, 0xFF4F4C61)
+    val TextSecondary: Color get() = modo(0xFFC6CBD8, 0xFF3D3A50)
     val BorderSubtle: Color get() = modo(0xFF362A4E, 0xFFD0CFDE)
     val OnSurface: Color get() = modo(0xFFDCE2F7, 0xFF161226)
     val OnSurfaceVariant: Color get() = modo(0xFFC9CFDB, 0xFF4F4C61)
@@ -73,10 +73,10 @@ object GColors {
 
     /** Tokens C2 Deporte cinetico (rediseno-c2/tokens.css). */
     val C2Bg: Color get() = modo(0xFF0B0813, 0xFFF3F3F7)
-    val C2Card: Color get() = modo(0xFF181224, 0xFFFFFFFF)
+    val C2Card: Color get() = modo(0xFF1B1429, 0xFFFFFFFF)
     val C2S2: Color get() = modo(0xFF251C36, 0xFFEAEAF1)
-    val C2Linea: Color get() = modo(0xFF362A4E, 0xFFD0CFDE)
-    val C2Muted: Color get() = modo(0xFFA8B0C2, 0xFF4F4C61)
+    val C2Linea: Color get() = modo(0xFF41335C, 0xFFC4C2D6)
+    val C2Muted: Color get() = modo(0xFFBCC2D0, 0xFF45425A)
     val C2Violeta: Color get() = modo(0xFFC084FC, 0xFF7A20B6)
     val C2Morado: Color get() = modo(0xFFA855F7, 0xFF7B21CA)
     val C2Menta: Color get() = modo(0xFF68DBA9, 0xFF09714F)

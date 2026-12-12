@@ -25,6 +25,9 @@ fun tipoDesde(t: String?): TipoNotificacion? = when (t) {
     "live" -> TipoNotificacion.EnVivo
     "streak" -> TipoNotificacion.Racha
     "reporte" -> TipoNotificacion.Reporte
+    "logro" -> TipoNotificacion.Logro
+    "pago" -> TipoNotificacion.Pago
+    "club" -> TipoNotificacion.Club
     else -> null
 }
 
@@ -33,10 +36,11 @@ fun notificacionDesdeFila(f: JsonObject, ahora: Long = ahoraMs()): Notificacion?
     return Notificacion(
         id = f.texto("id").orEmpty(),
         tipo = tipo,
-        usuario = f.texto("actor_name").orEmpty(),
+        usuario = f.texto("actor_name") ?: (f["data"] as? JsonObject)?.texto("username").orEmpty(),
         mensaje = f.texto("message").orEmpty(),
         tiempo = haceCuanto(f.texto("created_at")?.let(FechaIso::leer), ahora),
         leida = (f["read"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        link = f.texto("link")?.ifBlank { null },
     )
 }
 
@@ -54,6 +58,10 @@ class SupabaseNotificacionesRepository(private val backend: Backend, private val
     override suspend fun marcarLeidas(ids: Collection<String>) {
         if (ids.isEmpty()) return
         _lista.value = _lista.value.map { if (it.id in ids) it.copy(leida = true) else it }
-        ids.forEach { id -> runCatching { backend.update("notifications", JsonObject(mapOf("read" to JsonPrimitive(true))), mapOf("id" to id)) } }
+        // RPC de la 058 (una sola llamada); si falla, se marca una por una como antes.
+        val ok = runCatching {
+            backend.rpc("marcar_notificaciones_leidas", JsonObject(mapOf("p_ids" to kotlinx.serialization.json.JsonArray(ids.map { JsonPrimitive(it) }))))
+        }.isSuccess
+        if (!ok) ids.forEach { id -> runCatching { backend.update("notifications", JsonObject(mapOf("read" to JsonPrimitive(true))), mapOf("id" to id)) } }
     }
 }

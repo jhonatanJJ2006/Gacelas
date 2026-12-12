@@ -97,6 +97,28 @@ data class EventoAdmin(
     val publicado: Boolean = false,
     /** Portada del evento (cover_url); null sin foto. */
     val portadaUrl: String? = null,
+    /** Migracion 058: evento pagado con precio, moneda e instrucciones de pago. */
+    val esPagado: Boolean = false,
+    val precio: Double? = null,
+    val moneda: String = "USD",
+    val pagoInstrucciones: String = "",
+)
+
+/** Fila de admin_comprobantes (058): comprobante de pago de un corredor para un evento. */
+data class ComprobanteAdmin(
+    val id: String,
+    val eventId: String,
+    val evento: String,
+    val precio: Double?,
+    val moneda: String,
+    val usuario: String,
+    val nombre: String,
+    val path: String,
+    val monto: Double?,
+    val referencia: String?,
+    val estado: String,
+    val motivo: String?,
+    val creadoEn: String?,
 )
 
 data class RutaAdmin(
@@ -119,6 +141,9 @@ data class ClubAdmin(
     val puntoEncuentro: String = "",
     /** Fecha en que se archivo (oculto en la app); null si esta activo. */
     val archivadoEn: String? = null,
+    /** Frase y enlace externo del club (058). */
+    val frase: String = "",
+    val enlace: String = "",
 ) {
     val archivado: Boolean get() = archivadoEn != null
 }

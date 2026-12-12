@@ -200,6 +200,8 @@ dependencies {
     implementation(libs.supabase.storage)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.coil.compose)
+    implementation(libs.zxing.core)
+    implementation(libs.play.services.code.scanner)
     implementation(libs.coil.network.ktor3)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play)

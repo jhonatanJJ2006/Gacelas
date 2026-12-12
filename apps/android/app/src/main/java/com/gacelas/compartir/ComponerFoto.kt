@@ -157,6 +157,9 @@ fun ComponerFotoDialogo(datos: DatosCompartir, onCerrar: () -> Unit) {
     var foto by remember { mutableStateOf<Bitmap?>(null) }
     var elegida by remember { mutableStateOf<Opcion>(Opcion.Sobre(Plantilla.Estadisticas)) }
     var editando by remember { mutableStateOf(false) }
+    // El editor de historias (stickers, filtros, fondo) es la vista principal; las plantillas quedan como opcion.
+    var modoHistoria by remember { mutableStateOf(true) }
+    val estadoHistoria = remember(datos) { EstadoHistoria(datos) }
     var handle by remember { mutableStateOf(datos.handle) }
     var ajuste by remember { mutableStateOf(AjusteFoto()) }
     var cols by remember { mutableStateOf(Plantilla.entries.associateWith { Plantillas.inicial(it) }) }
@@ -182,7 +185,7 @@ fun ComponerFotoDialogo(datos: DatosCompartir, onCerrar: () -> Unit) {
     }
     fun elegirFoto() = galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     fun tomarFoto() = runCatching { camara.launch(null) }.onFailure { context.aviso("No hay cámara disponible") }
-    fun exportar(): Bitmap = when (val op = elegida) {
+    fun exportar(): Bitmap = if (modoHistoria) estadoHistoria.exportar(foto) else when (val op = elegida) {
         is Opcion.Sobre -> {
             val capa = Plantillas.generar(datos, op.plantilla, h)
             Plantillas.componer(foto, capa, op.plantilla, cols.getValue(op.plantilla), FormatoFoto.Historia, ajuste)
@@ -201,7 +204,13 @@ fun ComponerFotoDialogo(datos: DatosCompartir, onCerrar: () -> Unit) {
     }
     fun historia() {
         if (BuildConfig.FACEBOOK_APP_ID.isBlank()) {
-            context.aviso("Instagram Stories requiere configurar FACEBOOK_APP_ID")
+            // Sin id de Facebook: se comparte la imagen directo a Instagram (elige Historia o Publicacion alli).
+            val uri = uriDe("ig-historia")
+            lanzar(
+                Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+                    .setPackage(Intenciones.INSTAGRAM).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                "Instagram no está instalado",
+            )
             return
         }
         val fondo = uriDe("ig-fondo")
@@ -212,9 +221,21 @@ fun ComponerFotoDialogo(datos: DatosCompartir, onCerrar: () -> Unit) {
     // Capa dentro de la ventana de la actividad (como las hojas C2) y no un Dialog: la ventana propia del
     // Dialog se colocaba bajo la barra de estado y media la pantalla completa, asi que la barra de acciones
     // quedaba con su mitad fuera de pantalla (etiquetas cortadas, Guardar bajo la barra de gestos).
-    CapaHojaC2(onDismissRequest = { if (editando) editando = false else onCerrar() }, velo = false) {
+    CapaHojaC2(onDismissRequest = { if (editando) editando = false else if (!modoHistoria) modoHistoria = true else onCerrar() }, velo = false) {
         Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding()) {
-            if (editando) {
+            if (modoHistoria) {
+                EditorHistoria(
+                    estadoHistoria, datos, foto,
+                    onFoto = { elegirFoto() },
+                    onCamara = { tomarFoto() },
+                    onQuitarFoto = { foto = null },
+                    onPlantillas = { modoHistoria = false },
+                    onCerrar = onCerrar,
+                    onInstagram = { historia() },
+                    onGuardar = { guardar() },
+                    onMas = { lanzar(Intenciones.selector(uriDe("gacelas-historia"), texto), "No hay apps para compartir") },
+                )
+            } else if (editando) {
                 Editor(
                     datos, elegida, foto, handle, ajuste, cols,
                     onAjuste = { ajuste = it },
@@ -230,7 +251,7 @@ fun ComponerFotoDialogo(datos: DatosCompartir, onCerrar: () -> Unit) {
                     onElegir = { elegida = it; editando = true },
                     onFoto = { elegirFoto() },
                     onCamara = { tomarFoto() },
-                    onCerrar = onCerrar,
+                    onCerrar = { modoHistoria = true },
                 )
                 Barra(
                     onHistoria = { historia() },

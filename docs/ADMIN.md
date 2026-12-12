@@ -156,3 +156,51 @@ En el Resumen, solo en móvil, el lanzador (`LanzadorSecciones`) muestra las 9 s
 Los formularios validan con las mismas reglas que la base (`crud.tsx`). Muestran el error del servidor sin cerrar el diálogo y deshabilitan Guardar mientras envían. Eliminar pide confirmación; el elemento desaparece al instante y el borrado se envía a los 6 segundos, salvo que se pulse Deshacer. El modo demo implementa todas las operaciones en memoria.
 
 Editar perfil usa la RPC `admin_editar_perfil` de la migración 057 (`supabase/migrations/057_admin_editar_perfil.sql`, rollback en `supabase/rollback/057_admin_editar_perfil.down.sql`). Mientras no esté aplicada, el panel muestra "Falta aplicar la migración 057 en el servidor".
+
+## Notificaciones, pagos de eventos y frases (GAC-37)
+
+### Campana de notificaciones
+
+Las notificaciones del panel ya no son una sección ni una pestaña. Una barra superior fina en
+todas las vistas lleva la fecha, la sección actual y una campana con el número de avisos sin leer.
+
+- El desplegable muestra los 6 avisos más recientes: SOS activos, reportes pendientes, comprobantes
+  de pago por revisar y corredores nuevos de los últimos 7 días.
+- "Marcar como leídas" guarda el estado en este navegador (clave `runcity.admin.avisos.leidos`).
+- "Ver todas" abre un panel lateral con el filtro Todas o Sin leer.
+- Tocar un aviso lleva a su vista (por ejemplo, el comprobante en Pagos) y lo marca como leído.
+- Se refresca cada 60 segundos. Se cierra con Escape o al tocar fuera.
+- Se quitó la sección "Notificaciones push" de Ajustes y el alias `/admin/push`.
+
+Código: `ui/CampanaAdmin.tsx` y `ui/avisosAdmin.ts` (lógica pura, con pruebas).
+
+### Eventos gratis y pagados
+
+El formulario de evento tiene el selector Gratis o Pagado. Un evento pagado pide precio en USD
+(mayor que 0, hasta dos decimales) y, opcionalmente, las instrucciones de pago que verá el corredor.
+Columnas `es_pagado`, `precio`, `moneda` y `pago_instrucciones` de la migración 058.
+
+### Pagos (comprobantes)
+
+Vista `/admin/eventos?vista=pagos`, con acceso desde el botón Pagos de Eventos y desde la campana.
+
+- Cifras: por revisar, aprobados, rechazados y recaudado.
+- Filtro por estado y lista de comprobantes.
+- El visor muestra la imagen o el PDF con una URL firmada de 10 minutos (bucket privado
+  `comprobantes-pago`).
+- Aprobar o Rechazar. Rechazar exige un motivo de al menos 5 caracteres.
+- `admin_revisar_comprobante` (058) cambia la inscripción a inscrito o lista de espera, o la elimina
+  si se rechaza, y crea la notificación del corredor con el resultado y el motivo.
+
+### Clubes y corredores
+
+- Club: frase (hasta 120 caracteres) y enlace principal (web o Instagram, http o https).
+- Galería del club en su formulario: subir imágenes al bucket `club-images` (`<club_id>/archivo`),
+  enlace por imagen y quitar. Las imágenes que la 058 copió desde la portada se leen de
+  `route-photos`.
+- Corredor: frase en Editar perfil. Se guarda en `profiles.frase` después de `admin_editar_perfil`.
+
+### Estilo
+
+`ui/limpio.css` se aplica después de `tablero.css`: negro más puro, tarjetas planas con brillo
+violeta en una esquina, tarjeta principal con degradado vivo y títulos de tarjeta en sans limpia.

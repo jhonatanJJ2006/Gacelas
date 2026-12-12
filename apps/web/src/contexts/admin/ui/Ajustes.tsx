@@ -58,7 +58,7 @@ function Seccion({
   )
 }
 
-/** Ajustes: interruptores de la app, version minima, terminos, equipo y notificaciones. */
+/** Ajustes: interruptores de la app, version minima, terminos y equipo. Las notificaciones van en la campana. */
 export function Ajustes({ f }: { f: FuenteAdmin }) {
   const aj = useCarga<AjusteApp[]>(() => f.ajustes(), [f])
   const ter = useCarga<string | null>(() => f.versionTerminos(), [f])
@@ -135,19 +135,6 @@ export function Ajustes({ f }: { f: FuenteAdmin }) {
             <Boton tipo="pri" onClick={() => nueva.trim() && setConfirmar(true)}>
               Publicar
             </Boton>
-          </div>
-        </Seccion>
-
-        <Seccion titulo="Notificaciones push">
-          <div data-testid="push-no-disponible">
-            <Chip>No disponible</Chip>
-            <p style={{ fontWeight: 700, margin: '10px 0 4px' }}>Envío de notificaciones push</p>
-            <p className="adm-t2" style={{ fontSize: 13 }}>
-              Runcity todavía no tiene un servicio de envío push (FCM o APNs) conectado al servidor.
-              Cuando exista, desde aquí se podrán redactar avisos y elegir el público. Mientras
-              tanto las notificaciones de la app son locales: recordatorios de eventos y estado de
-              la carrera.
-            </p>
           </div>
         </Seccion>
 

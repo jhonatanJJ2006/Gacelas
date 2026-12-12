@@ -21,6 +21,12 @@ interface EventosRepository {
     val inscritos: Flow<Set<String>>
     suspend fun crear(evento: Evento)
     suspend fun alternarInscripcion(id: String)
+    /** Ultimo comprobante del usuario para un evento pagado; null si no envio ninguno. */
+    suspend fun miPago(eventId: String): com.gacelas.comunidad.domain.modelo.PagoEvento? = null
+    /** Sube el comprobante (imagen o PDF, hasta 5 MB) y llama a enviar_comprobante. */
+    suspend fun enviarComprobante(eventId: String, bytes: ByteArray, tipo: String, extension: String, monto: Double?, referencia: String?) {
+        throw UnsupportedOperationException("Necesitas conexión para enviar el comprobante")
+    }
 }
 
 /** Notificaciones de la cuenta (servidor). La implementa data.SupabaseNotificacionesRepository. */
@@ -51,6 +57,8 @@ interface ClubesRepository {
     suspend fun evento(id: String): Evento? = null
     suspend fun estadoEvento(id: String): EstadoEvento? = null
     suspend fun corredores(id: String): List<CorredorEvento> = emptyList()
+    /** Galeria del club (club_images), en orden. */
+    suspend fun imagenes(id: String): List<com.gacelas.comunidad.domain.modelo.ImagenClub> = emptyList()
 }
 
 /** Carreras en vivo: compartir posicion y ver sesiones de otros. */

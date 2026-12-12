@@ -94,6 +94,8 @@ class TableroInteraccionesTest {
     @Test fun inicioWidgetSemanaAbreProgreso() {
         abrir(Destinos.INICIO)
         // "Esta semana" tiene su propia pantalla con los 7 dias.
+        // Debajo del resumen de alto contraste: se desplaza antes de tocar.
+        compose.onNodeWithTag("widget-semana", useUnmergedTree = true).performScrollToSiPuede()
         compose.tocar("widget-semana"); assertTrue(existe("semana-selector")); assertTrue(existe("dia-0"))
     }
 

@@ -1,0 +1,568 @@
+/*
+ * Capa "limpia" del panel (GAC-37). Referencia: tableros oscuros de alto contraste con negro
+ * puro, tarjetas planas con un brillo de acento en una esquina, un solo acento vivo (aqui el
+ * violeta de Runcity) y titulos de tarjeta en sans limpia. Va despues de tablero.css y
+ * secciones.css. Incluye la barra superior y la campana de notificaciones.
+ */
+
+/* 1. Negro mas puro y tarjetas planas con brillo de esquina (tema oscuro). */
+html:not(.tema-claro) .adm-app:not([data-tema='claro']) {
+  background: #040306;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
+  --superficie: 270 12% 6.5%;
+  --superficie-elevada: 270 10% 10%;
+  --borde: 270 8% 13%;
+  --linea: hsl(0 0% 100% / 0.065);
+  background:
+    radial-gradient(800px 420px at 100% -8%, hsl(271 91% 55% / 0.09), transparent 62%), #040306;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-card,
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-kpi {
+  background:
+    radial-gradient(260px 160px at 100% 0%, hsl(271 91% 60% / 0.1), transparent 70%), #0b0a0e;
+  border-color: hsl(0 0% 100% / 0.065);
+  box-shadow: 0 20px 44px -30px rgb(0 0 0 / 0.9);
+}
+.adm-main .adm-card,
+.adm-main .adm-kpi {
+  border-radius: 20px;
+}
+
+/* Tarjeta principal: degradado vivo violeta a negro, como la tarjeta de saldo de la referencia. */
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-tb-hero {
+  background:
+    radial-gradient(520px 360px at 92% -10%, hsl(288 95% 62% / 0.5), transparent 62%),
+    radial-gradient(420px 300px at 70% 60%, hsl(271 91% 55% / 0.32), transparent 66%),
+    linear-gradient(145deg, #2b1052 0%, #150a24 48%, #09070c 100%);
+  border-color: hsl(271 91% 70% / 0.28);
+}
+
+/* Titulos de tarjeta en sans limpia; el h1 de cada seccion conserva Anton. */
+.adm-main .adm-h2 {
+  font-family: Archivo, system-ui, sans-serif;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.adm-main .adm-tb-pild {
+  border-radius: 999px;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-tb-pild {
+  background: hsl(0 0% 100% / 0.04);
+}
+
+/* Tema claro: gris muy claro de fondo y tarjetas blancas con filo nitido. */
+.tema-claro .adm .adm-main,
+.adm[data-tema='claro'] .adm-main {
+  background: #f6f5f8;
+}
+.tema-claro .adm .adm-main .adm-card,
+.tema-claro .adm .adm-main .adm-kpi,
+.adm[data-tema='claro'] .adm-main .adm-card,
+.adm[data-tema='claro'] .adm-main .adm-kpi {
+  background: #ffffff;
+  border-color: #ebe8f0;
+  box-shadow: 0 1px 2px rgb(20 10 40 / 0.04);
+}
+
+/* 2. Barra superior: fecha, seccion, campana y cuenta. */
+.adm-main .adm-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -20px -16px 14px;
+  padding: 10px 16px;
+  /* Sin backdrop-filter: crearia un bloque contenedor y el menu fijo del movil quedaria atrapado. */
+  background: hsl(var(--fondo) / 0.94);
+  border-bottom: 1px solid var(--linea);
+}
+@media (min-width: 1024px) {
+  .adm-main .adm-topbar {
+    margin: -16px -20px 14px;
+    padding: 10px 20px;
+  }
+}
+.adm-topbar-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.adm-topbar-k {
+  font-size: 11px;
+  font-weight: 600;
+  color: hsl(var(--texto-3));
+}
+.adm-topbar-k::first-letter {
+  text-transform: uppercase;
+}
+.adm-topbar-t {
+  font-size: 15px;
+  font-weight: 800;
+  color: hsl(var(--texto));
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-topbar-acc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.adm-topbar-yo {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, hsl(271 91% 62%), hsl(318 85% 55%));
+}
+
+/* 3. Campana y desplegable. */
+.adm-campana {
+  position: relative;
+}
+.adm-campana-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: hsl(var(--texto));
+  background: hsl(var(--superficie));
+  border: 1px solid var(--linea);
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.adm-campana-btn:hover,
+.adm-campana-btn[aria-expanded='true'] {
+  border-color: hsl(var(--primario) / 0.55);
+  background: hsl(var(--realce-primario));
+}
+.adm-campana-btn:focus-visible {
+  outline: 2px solid hsl(var(--primario));
+  outline-offset: 2px;
+}
+.adm-campana-ins {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 18px;
+  color: #fff;
+  background: hsl(var(--peligro));
+  box-shadow: 0 0 0 2px hsl(var(--fondo));
+}
+.adm-campana-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -48px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(520px, calc(100vh - 90px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: hsl(var(--superficie));
+  border: 1px solid hsl(var(--borde-fuerte));
+  box-shadow: 0 28px 60px -20px rgb(0 0 0 / 0.55);
+  overflow: hidden;
+  transform-origin: top right;
+  animation: adm-campana-in 0.18s ease-out;
+}
+html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-campana-menu {
+  background:
+    radial-gradient(300px 160px at 100% 0%, hsl(271 91% 60% / 0.12), transparent 70%), #0d0c11;
+}
+@media (max-width: 640px) {
+  .adm-campana-menu {
+    position: fixed;
+    top: 62px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}
+@keyframes adm-campana-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-campana-menu {
+    animation: none;
+  }
+}
+.adm-campana-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--linea);
+}
+.adm-campana-cab > div {
+  display: flex;
+  flex-direction: column;
+}
+.adm-campana-cab b {
+  font-size: 15px;
+}
+.adm-campana .adm-link:disabled,
+.adm-campana-filtros .adm-link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.adm-campana-vacio {
+  padding: 22px 16px;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+}
+.adm-notifs {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+}
+.adm-notif {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 26px 10px 10px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.adm-notif:hover,
+.adm-notif:focus-visible {
+  background: hsl(var(--superficie-elevada));
+}
+.adm-notif-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: hsl(var(--superficie-elevada));
+}
+.adm-notif.t-bad .adm-notif-ico {
+  color: hsl(var(--peligro-texto));
+  background: hsl(var(--peligro) / 0.14);
+}
+.adm-notif.t-warn .adm-notif-ico {
+  color: hsl(38 95% 60%);
+  background: hsl(38 95% 55% / 0.14);
+}
+.adm-notif.t-info .adm-notif-ico {
+  color: hsl(var(--info-texto));
+  background: hsl(var(--info) / 0.14);
+}
+.adm-notif.t-ok .adm-notif-ico {
+  color: hsl(var(--exito-texto));
+  background: hsl(var(--exito) / 0.14);
+}
+.adm-notif-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.adm-notif-txt b {
+  font-size: 13px;
+}
+.adm-notif-txt span {
+  color: hsl(var(--texto-2));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-notif-t {
+  font-size: 11px;
+  color: hsl(var(--texto-3));
+  white-space: nowrap;
+}
+.adm-notif-punto {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 999px;
+  background: hsl(var(--primario));
+}
+.adm-notif:not(.es-nuevo) .adm-notif-txt b {
+  font-weight: 600;
+  color: hsl(var(--texto-2));
+}
+.adm-campana-pie {
+  border-top: 1px solid var(--linea);
+}
+.adm-campana-pie button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: hsl(var(--primario-texto));
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.adm-campana-pie button:hover {
+  background: hsl(var(--superficie-elevada));
+}
+.adm-campana-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.adm-campana-filtros button[aria-pressed] {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: hsl(var(--texto-2));
+  background: hsl(var(--superficie-elevada));
+  border: 1px solid var(--linea);
+  cursor: pointer;
+}
+.adm-campana-filtros button[aria-pressed='true'] {
+  color: #fff;
+  background: hsl(var(--primario));
+  border-color: transparent;
+}
+.adm-campana-filtros .adm-link {
+  margin-left: auto;
+}
+
+/* 4. Formularios: inscripcion gratis o pagada y galeria del club. */
+.adm-precio,
+.adm-galeria {
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  padding: 12px 14px 14px;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.adm-precio legend,
+.adm-galeria legend {
+  padding: 0 6px;
+}
+.adm-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 999px;
+  background: hsl(var(--superficie-elevada));
+  border: 1px solid var(--linea);
+  justify-self: start;
+}
+.adm-seg button {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 0;
+  background: none;
+  color: hsl(var(--texto-2));
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.adm-seg button[aria-checked='true'] {
+  color: #fff;
+  background: hsl(var(--primario));
+}
+.adm-galeria-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.adm-galeria-item {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 36px;
+  gap: 10px;
+  align-items: center;
+}
+.adm-galeria-item img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: hsl(var(--superficie-elevada));
+}
+.adm-galeria-campos {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.adm-galeria-quitar {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: hsl(var(--peligro-texto));
+  background: hsl(var(--peligro) / 0.1);
+  border: 0;
+  cursor: pointer;
+}
+
+/* 5. Pagos: lista de comprobantes y visor. */
+.adm-pagos-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.adm-pago {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  text-align: left;
+  color: inherit;
+  border-radius: 16px;
+  border: 1px solid var(--linea);
+  background: hsl(var(--superficie));
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.adm-pago:hover,
+.adm-pago:focus-visible {
+  border-color: hsl(var(--primario) / 0.5);
+}
+.adm-pago-ini {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, hsl(271 91% 62%), hsl(318 85% 55%));
+}
+.adm-pago-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+.adm-pago-txt span {
+  color: hsl(var(--texto-2));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-pago-monto {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+  .adm-pago {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+  .adm-pago .adm-chip {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+}
+.adm-pagos-aviso {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: hsl(var(--exito-texto));
+  background: hsl(var(--exito) / 0.12);
+  border: 1px solid hsl(var(--exito) / 0.3);
+}
+.adm-visor {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 760px) {
+  .adm-visor {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .adm-visor-motivo,
+  .adm-visor-error {
+    grid-column: 1 / -1;
+  }
+}
+.adm-visor-doc {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: center;
+}
+.adm-visor-doc img,
+.adm-visor-doc iframe {
+  width: 100%;
+  max-height: 60vh;
+  border-radius: 12px;
+  border: 1px solid var(--linea);
+  background: #fff;
+}
+.adm-visor-doc img {
+  object-fit: contain;
+}
+.adm-visor-doc iframe {
+  height: 60vh;
+}
+.adm-visor-datos {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.adm-visor-datos dt {
+  font-size: 11.5px;
+  color: hsl(var(--texto-3));
+}
+.adm-visor-datos dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.adm-visor-motivo {
+  display: grid;
+  gap: 6px;
+}
+.adm-visor-error {
+  margin: 0;
+  color: hsl(var(--peligro-texto));
+  font-size: 13px;
+}

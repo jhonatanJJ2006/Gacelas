@@ -1,5 +1,10 @@
 package com.gacelas.comunidad.presentation.ui
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.gacelas.ui.movimiento.entradaLista
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Flag
@@ -203,19 +208,23 @@ fun FeedContenido(
             var menu by remember { mutableStateOf(false) }
             val texto = "${p.titulo}: ${Unidades.texto(p.distanciaKm, m)} ${Unidades.etiquetaDistancia(m)} en ${formatearMs(p.segundos)} con Runcity"
             val hilo = p.ultimoComentario != null
-            Row(Modifier.entradaLista(indice).fillMaxWidth().height(IntrinsicSize.Min).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp).testTag("post-c2")) {
-                Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    AvatarLetra(p.autor, 36.dp)
-                    if (hilo) Box(Modifier.padding(top = 6.dp).width(2.dp).weight(1f).background(GColors.C2Linea))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.autor, style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                        Spacer(Modifier.width(6.dp))
-                        InsigniaNivel(nivelCorredor(p.autorKm ?: kms[if (p.propia) "yo" else p.autorId ?: p.autor] ?: 0.0))
-                        Spacer(Modifier.width(6.dp))
-                        Text("${p.usuario?.let { "@$it" } ?: handle(p.autor)} · ${p.cuando}", style = GType.bodySm, color = GColors.C2Muted, maxLines = 1, modifier = Modifier.weight(1f))
+            // Publicacion estilo Instagram: cabecera con avatar, media a todo el ancho (doble toque = me gusta),
+            // acciones debajo, me gusta en negrita y el pie con el autor y el titulo.
+            var corazon by remember { mutableStateOf(0) }
+            Column(Modifier.entradaLista(indice).fillMaxWidth().padding(bottom = 14.dp).testTag("post-c2")) {
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFA855F7), androidx.compose.ui.graphics.Color(0xFFEC4899)))).padding(2.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.clip(CircleShape).background(GColors.C2Bg).padding(2.dp)) { AvatarLetra(p.autor, 32.dp) }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(p.autor, style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                            Spacer(Modifier.width(6.dp))
+                            InsigniaNivel(nivelCorredor(p.autorKm ?: kms[if (p.propia) "yo" else p.autorId ?: p.autor] ?: 0.0))
+                        }
+                        Text((p.usuario?.let { "@" + it } ?: handle(p.autor)) + " · " + p.cuando, style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
+                    }
                         Box {
                             Icon(Icons.Filled.MoreHoriz, "Más opciones", tint = GColors.C2Muted, modifier = Modifier.size(18.dp).clickable { menu = true })
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -241,44 +250,63 @@ fun FeedContenido(
                                 }
                             }
                         }
-                    }
-                    Text(p.titulo, style = GType.bodyMd, color = GColors.TextPrimary)
-                    // 4 metricas en celdas (rediseno movil).
-                    if (p.distanciaKm > 0) com.gacelas.ui.components.TiraCifrasC2(listOf(
-                        com.gacelas.ui.components.DatoCifra(Unidades.texto(p.distanciaKm, m, 1), Unidades.etiquetaDistancia(m), "Dist.", GColors.C2Violeta),
-                        com.gacelas.ui.components.DatoCifra(formatearRitmo(Unidades.ritmo(p.ritmoSegKm, m)), "", "Ritmo", GColors.C2Menta),
-                        com.gacelas.ui.components.DatoCifra(formatearMs(p.segundos), "", "Tiempo"),
-                        com.gacelas.ui.components.DatoCifra("+${p.desnivelM}", "m", "Subida", GColors.C2Cielo),
-                    ), tag = "metricas-post", tamano = 16)
+                }
+                Box(
+                    Modifier.fillMaxWidth().pointerInput(p.id, gusta) {
+                        detectTapGestures(onDoubleTap = {
+                            corazon++
+                            if (!gusta) vm.alternarLike(p.id, onAviso)
+                        })
+                    }.testTag("media-doble-toque"),
+                ) {
                     if (p.distanciaKm > 0 || p.imagenes.isNotEmpty()) MediaPost(p, imagen)
-                    locales.takeLast(2).forEach { Text("Tú: $it", style = GType.bodySm, color = GColors.TextSecondary) }
-                    Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        @Composable
-                        fun Accion(icono: androidx.compose.ui.graphics.vector.ImageVector, desc: String, valor: Int, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit) {
-                            Row(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick).padding(vertical = 6.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(icono, desc, tint = color, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("$valor", style = GType.labelLg, color = color)
-                            }
-                        }
-                        Accion(Icons.AutoMirrored.Outlined.Chat, "Comentar", p.comentariosBase + locales.size, GColors.C2Muted, "accion-comentar") { comentando = p }
-                        Accion(Icons.Filled.Repeat, if (p.compartida) "Dejar de compartir" else "Compartir en mi perfil", p.compartidos, if (p.compartida) GColors.C2Menta else GColors.C2Muted, "accion-repost") { vm.alternarCompartida(p.id, onAviso) }
-                        Accion(if (gusta) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (gusta) "Quitar me gusta" else "Me gusta", likes, if (gusta) GColors.C2Violeta else GColors.C2Muted, "accion-like") { vm.alternarLike(p.id, onAviso) }
-                        Icon(Icons.Filled.IosShare, "Compartir", tint = GColors.C2Muted, modifier = Modifier.size(18.dp).clickable { onCompartir(texto) })
+                    else Box(Modifier.fillMaxWidth().aspectRatio(1.25f).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF2A0F45), androidx.compose.ui.graphics.Color(0xFF7B1FA2)))).padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text(p.titulo, style = GType.headlineSm.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = GColors.TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
+                    CorazonDobleToque(corazon, Modifier.align(Alignment.Center))
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    @Composable
+                    fun Accion(icono: androidx.compose.ui.graphics.vector.ImageVector, desc: String, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit) {
+                        Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick).testTag(tag), contentAlignment = Alignment.Center) {
+                            Icon(icono, desc, tint = color, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                    Accion(if (gusta) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (gusta) "Quitar me gusta" else "Me gusta", if (gusta) androidx.compose.ui.graphics.Color(0xFFEC4899) else GColors.TextPrimary, "accion-like") { vm.alternarLike(p.id, onAviso) }
+                    Accion(Icons.AutoMirrored.Outlined.Chat, "Comentar", GColors.TextPrimary, "accion-comentar") { comentando = p }
+                    Accion(Icons.Filled.Repeat, if (p.compartida) "Dejar de compartir" else "Compartir en mi perfil", if (p.compartida) GColors.C2Menta else GColors.TextPrimary, "accion-repost") { vm.alternarCompartida(p.id, onAviso) }
+                    Spacer(Modifier.weight(1f))
+                    Accion(Icons.Filled.IosShare, "Compartir", GColors.TextPrimary, "accion-compartir") { onCompartir(texto) }
+                }
+                Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (likes > 0) Text(if (likes == 1) "1 me gusta" else likes.toString() + " me gusta", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, modifier = Modifier.testTag("post-likes"))
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(p.usuario ?: handle(p.autor).removePrefix("@")) }
+                            append("  " + p.titulo)
+                        },
+                        style = GType.bodyMd, color = GColors.TextPrimary,
+                    )
+                    if (p.distanciaKm > 0) Text(
+                        listOf(
+                            Unidades.texto(p.distanciaKm, m, 1) + " " + Unidades.etiquetaDistancia(m),
+                            formatearRitmo(Unidades.ritmo(p.ritmoSegKm, m)), formatearMs(p.segundos), "+" + p.desnivelM + " m",
+                        ).joinToString("  ·  "),
+                        style = GType.labelLg, color = GColors.C2Violeta, modifier = Modifier.testTag("metricas-post"),
+                    )
+                    val totalComentarios = p.comentariosBase + locales.size
+                    if (totalComentarios > 1) Text("Ver los " + totalComentarios + " comentarios", style = GType.bodyMd, color = GColors.C2Muted, modifier = Modifier.clickable { comentando = p }.testTag("ver-comentarios"))
                     p.ultimoComentario?.let { (autor, cuerpo) ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(GColors.C2Card).clickable { comentando = p }.padding(10.dp),
-                        ) {
-                            AvatarLetra(autor, 26.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(autor, style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, maxLines = 1)
-                                Text(cuerpo, style = GType.bodySm, color = GColors.TextPrimary, maxLines = 2)
-                            }
-                        }
-                        if (p.comentariosBase > 1) Text("Ver los ${p.comentariosBase} comentarios", style = GType.labelLg, color = GColors.C2Violeta, modifier = Modifier.clickable { comentando = p })
+                        Text(
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(autor) }
+                                append("  " + cuerpo)
+                            },
+                            style = GType.bodyMd, color = GColors.TextPrimary, maxLines = 2, modifier = Modifier.clickable { comentando = p },
+                        )
                     }
+                    locales.takeLast(2).forEach { Text("Tú  " + it, style = GType.bodyMd, color = GColors.TextSecondary) }
+                    if (totalComentarios == 0) Text("Añade un comentario...", style = GType.bodyMd, color = GColors.C2Muted, modifier = Modifier.clickable { comentando = p })
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(GColors.C2Linea))
@@ -413,6 +441,7 @@ fun EventosContenido(
             if (i == 1) Text("Más eventos locales", style = GType.titleMd, color = GColors.TextPrimary)
             val inscribir = {
                 if (e.id in inscritos) { vm.alternarInscripcion(e.id); onAviso("Inscripción cancelada") }
+                else if (e.esPagado) onEvento(e.id) // pagado: el detalle tiene el pago y el comprobante
                 else uniendo = e
             }
             Box(Modifier.entradaLista(i)) {
@@ -488,7 +517,9 @@ private fun EventoPrincipal(e: Evento, inscrito: Boolean, onClick: () -> Unit, o
     val total = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
     val lleno = e.cupo != null && total >= e.cupo!!
     Tarjeta(padding = 0.dp, onClick = onClick, fondo = GColors.C2Card) {
-        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 168.dp, forma = RoundedCornerShape(0.dp))
+        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 200.dp, forma = RoundedCornerShape(0.dp)) {
+            CapasEvento(e)
+        }
         Column(Modifier.padding(16.dp).testTag("evento-principal"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Evento principal", style = GType.labelMd, color = GColors.Primary500, modifier = Modifier.weight(1f))
@@ -534,7 +565,9 @@ private fun TarjetaEvento(e: Evento, inscrito: Boolean, onClick: () -> Unit, onI
     // C2: bloque de fecha, titular Anton en cursiva, datos en una linea y boton inclinado.
     val total = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
     Tarjeta(onClick = onClick, fondo = GColors.C2Card, padding = 14.dp) {
-        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 112.dp, forma = RoundedCornerShape(14.dp))
+        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 132.dp, forma = RoundedCornerShape(14.dp)) {
+            CapasEvento(e)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             val dm = e.inicioMs?.let { com.gacelas.actividad.domain.reglas.EstadisticasPerfil.diaYMes(it) }
             com.gacelas.ui.components.FechaC2("${dm?.first ?: "--"}", dm?.second ?: "")
@@ -565,6 +598,8 @@ private fun TarjetaEvento(e: Evento, inscrito: Boolean, onClick: () -> Unit, onI
 fun DetalleEventoContenido(
     vm: DetalleEventoViewModel, onAtras: () -> Unit, onEnVivo: () -> Unit, onCompartir: (String) -> Unit, onAviso: (String) -> Unit,
     onReportar: ((String) -> Unit)? = null,
+    /** Bloque de pago de los eventos pagados (precio, instrucciones y comprobante); lo da la app. */
+    pago: (@Composable (Evento) -> Unit)? = null,
 ) {
     val (_, inscritos) = vm.datos.collectAsState().value
     val e by vm.evento.collectAsState()
@@ -615,6 +650,7 @@ fun DetalleEventoContenido(
                         }
                     }
                 }
+                if (e.esPagado && pago != null) pago(e)
                 Text("Descripción", style = GType.titleMd, color = GColors.TextPrimary)
                 Text(e.descripcion, style = GType.bodyMd, color = GColors.TextSecondary)
                 androidx.compose.material3.TextButton(onClick = onEnVivo) { Icon(Icons.Filled.Sensors, null, tint = GColors.Danger); Text(if (e.yaPaso()) " Repetición del evento" else " Ver evento en vivo", color = GColors.Danger) }
@@ -635,6 +671,10 @@ fun DetalleEventoContenido(
         Box(Modifier.background(GColors.BgSecondary).navigationBarsPadding().padding(16.dp)) {
             if (e.yaPaso()) {
                 BotonPrimario("Evento finalizado", {}, icono = null, enabled = false)
+            } else if (e.esPagado && !inscrito) {
+                BotonPrimario("Evento pagado · " + e.precioTexto() + " · envía tu comprobante arriba", {}, icono = null, enabled = false)
+            } else if (e.esPagado && estado?.miEstado == "pending") {
+                BotonPrimario("Inscripción pendiente de pago (toca para cancelar)", { vm.alternarInscripcion(onAviso) }, icono = null, color = GColors.Secondary)
             } else {
                 val lleno = estado?.let { it.cupo.let { c -> c != null && it.inscritos >= c } } == true
                 BotonPrimario(if (inscrito) (if (enEspera) "En lista de espera (toca para salir)" else "Inscrito (toca para cancelar)") else if (lleno) "Unirme a la lista de espera" else "Inscribirme al evento", {
@@ -679,11 +719,13 @@ internal fun handle(nombre: String): String {
 /** Media del post (max 200 dp): ruta a la izquierda y hasta dos fotos apiladas a la derecha, como el frame C2. */
 @Composable
 private fun MediaPost(p: Publicacion, imagen: @Composable (String, Modifier) -> Unit) {
-    val forma = RoundedCornerShape(18.dp)
+    val forma = androidx.compose.ui.graphics.RectangleShape
     val conRuta = p.puntos.size >= 2 || p.imagenes.isEmpty()
     val paginas = (if (conRuta) 1 else 0) + p.imagenes.size
-    Box(Modifier.fillMaxWidth().clip(forma).border(1.dp, GColors.C2Linea, forma).testTag("media-post")) {
-        com.gacelas.ui.components.GaleriaC2(paginas, alto = if (p.imagenes.isEmpty()) 190.dp else 260.dp, forma = forma, tag = "galeria-post") { i ->
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().testTag("media-post")) {
+        // Foto grande como Instagram: 4:5 con fotos, 1:1 si solo hay ruta.
+        val alto = if (p.imagenes.isEmpty()) maxWidth else maxWidth * 1.25f
+        com.gacelas.ui.components.GaleriaC2(paginas, alto = alto, forma = forma, tag = "galeria-post") { i ->
             if (conRuta && i == 0) Box(Modifier.fillMaxSize().background(GColors.C2Card)) {
                 if (p.puntos.size >= 2) com.gacelas.ui.components.MapaEsquemaC2(p.puntos.map { it.lat to it.lng }, Modifier.fillMaxSize(), marcadores = listOf(p.puntos.first().let { it.lat to it.lng }), grosor = 3.dp)
                 else Icon(Icons.Filled.Route, null, tint = GColors.C2Violeta, modifier = Modifier.align(Alignment.Center).size(48.dp))
@@ -719,5 +761,51 @@ private fun TarjetaClub(e: Evento, inscrito: Boolean, onAsistir: () -> Unit, onA
             Icon(if (inscrito) Icons.Filled.CheckCircle else Icons.Filled.EventAvailable, null, tint = GColors.OnPrimary, modifier = Modifier.size(18.dp))
             Text(" ${if (inscrito) "Asistiré" else "Asistir"} (${e.participantes + if (inscrito) 1 else 0} confirmados)", style = GType.labelLg, color = GColors.OnPrimary)
         }
+    }
+}
+
+
+/** Corazon que aparece y se desvanece al dar doble toque en la foto. */
+@Composable
+private fun CorazonDobleToque(disparo: Int, modifier: Modifier = Modifier) {
+    val escala = remember { androidx.compose.animation.core.Animatable(0f) }
+    val alfa = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(disparo) {
+        if (disparo == 0) return@LaunchedEffect
+        alfa.snapTo(1f)
+        escala.snapTo(0.3f)
+        escala.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 380f))
+        kotlinx.coroutines.delay(380)
+        alfa.animateTo(0f, androidx.compose.animation.core.tween(260))
+    }
+    if (alfa.value > 0f) Icon(
+        Icons.Filled.Favorite, null, tint = androidx.compose.ui.graphics.Color.White,
+        modifier = modifier.size(110.dp).graphicsLayer { scaleX = escala.value; scaleY = escala.value; this.alpha = alfa.value; shadowElevation = 12f }.testTag("corazon-doble-toque"),
+    )
+}
+
+
+/**
+ * Capas sobre la portada del evento (como en el panel admin): tipo, precio o "Gratis" arriba y el
+ * titulo con un velo oscuro abajo para que se lea sobre cualquier foto.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CapasEvento(e: Evento) {
+    Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        com.gacelas.ui.components.ChipParalelogramo(tipoTexto(e.tipo), color = androidx.compose.ui.graphics.Color.White, fondo = androidx.compose.ui.graphics.Color(0xCC0B0813))
+        com.gacelas.ui.components.ChipParalelogramo(
+            e.precioTexto(), color = if (e.esPagado) androidx.compose.ui.graphics.Color(0xFF0B0813) else androidx.compose.ui.graphics.Color.White,
+            fondo = if (e.esPagado) androidx.compose.ui.graphics.Color(0xFFFFD166) else androidx.compose.ui.graphics.Color(0xCC09714F), tag = "chip-precio",
+        )
+    }
+    Box(
+        Modifier.align(Alignment.BottomStart).fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xD90B0813))))
+            .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 10.dp),
+    ) {
+        Text(
+            e.titulo.uppercase(), style = GType.titleMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+            color = androidx.compose.ui.graphics.Color.White, maxLines = 2,
+        )
     }
 }

@@ -40,6 +40,8 @@ fun clubDesdeFila(f: JsonObject) = Club(
     ritmoSegKm = f.numero("pace_s_km")?.toInt(),
     cupo = f.numero("max_members")?.toInt(),
     propietarioId = f.texto("owner_id"),
+    frase = f.texto("frase").orEmpty(),
+    enlace = f.texto("link_url")?.ifBlank { null },
 )
 
 private fun n(v: Any?): JsonPrimitive? = when (v) { null -> null; is String -> v.trim().ifBlank { null }?.let(::JsonPrimitive); is Number -> JsonPrimitive(v); is Boolean -> JsonPrimitive(v); else -> null }
@@ -50,6 +52,8 @@ fun filaDesdeBorrador(b: BorradorClub): Map<String, kotlinx.serialization.json.J
     val m = mutableMapOf<String, kotlinx.serialization.json.JsonElement>(
         "name" to s(b.nombre.trim().replace(Regex("\\s+"), " ")), "description" to s(b.descripcion.trim()),
         "city" to s(b.ciudad.trim()), "location" to s(b.ciudad.trim()), "contact" to (n(b.contacto) ?: JsonNull),
+        "frase" to (n(b.frase.take(120)) ?: JsonNull),
+        "link_url" to (n(b.enlace.trim().let { if (it.isNotEmpty() && !it.startsWith("http")) "https://" + it else it }) ?: JsonNull),
         "requires_approval" to JsonPrimitive(b.conAprobacion),
         "community_id" to ((if (g) n(b.comunidadId) else null) ?: JsonNull),
         "meeting_place" to ((if (g) n(b.lugarEncuentro) else null) ?: JsonNull),
@@ -134,6 +138,19 @@ class SupabaseClubesRepository(private val backend: Backend, val uid: suspend ()
         val yo = uid() ?: return
         backend.insert("club_posts", listOf(JsonObject(mapOf("club_id" to s(id), "user_id" to s(yo), "body" to s(texto.trim())))))
     }
+
+    override suspend fun imagenes(id: String): List<ImagenClub> = runCatching {
+        val portada = backend.select("clubs", mapOf("id" to id)).firstOrNull()?.texto("cover_path")
+        backend.select("club_images", mapOf("club_id" to id), "position").map { f ->
+            val p = f.texto("path").orEmpty()
+            val url = when {
+                p.startsWith("http") -> p
+                p == portada -> p
+                else -> backend.urlPublica("club-images", p)
+            }
+            ImagenClub(f.texto("id").orEmpty(), url, f.texto("link_url")?.ifBlank { null }, f.texto("caption").orEmpty())
+        }
+    }.getOrDefault(emptyList())
 
     override suspend fun eventos(id: String): List<Evento> = runCatching { backend.select("events", mapOf("club_id" to id), "starts_at").filter { eventoVisible(it) }.map(::eventoDesdeFila) }.getOrDefault(emptyList())
     override suspend fun evento(id: String): Evento? = runCatching { backend.select("events", mapOf("id" to id)).firstOrNull()?.let(::eventoDesdeFila) }.getOrNull()
