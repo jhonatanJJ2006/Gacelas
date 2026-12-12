@@ -67,6 +67,9 @@ fun validarEvento(e: EventoAdmin): ErroresAdmin = buildMap {
     val inicio = e.iniciaEn?.trim().orEmpty()
     if (inicio.isNotEmpty() && !Regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}.*").matches(inicio)) put("inicio", "La fecha no es válida.")
     if (e.distanciaKm < 0 || e.distanciaKm > 500) put("distancia", "La distancia debe estar entre 0 y 500 km.")
+    if (e.esPagado && (e.precio == null || e.precio <= 0.0)) put("precio", "Indica un precio mayor a 0.")
+    if (e.esPagado && !Regex("^[A-Z]{3}$").matches(e.moneda)) put("moneda", "Usa un código de 3 letras, por ejemplo USD.")
+    if (largo(e.pagoInstrucciones) > 1000) put("instrucciones", "Las instrucciones admiten hasta 1000 caracteres.")
 }
 
 fun validarPerfil(p: PerfilEditable): ErroresAdmin = buildMap {

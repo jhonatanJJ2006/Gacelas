@@ -264,6 +264,7 @@ internal fun TarjetaClub(
                 color = if (esGrupo) GColors.C2Violeta else GColors.Secondary500,
             )
             Text(c.nombre, style = GType.titleMd, color = GColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (c.frase.isNotBlank()) Text("“" + c.frase + "”", style = GType.bodySm, color = GColors.C2Violeta, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("frase-club"))
         }
         if (mio) EtiquetaC2("Miembro", color = GColors.Secondary500)
     }
@@ -313,6 +314,8 @@ fun FormularioClubContenido(
             CampoTexto("Descripción", b.descripcion, { b = b.copy(descripcion = it.take(500)) }, "¿Quiénes son y cómo entrenan?", lineas = 3)
             CampoTexto("Ciudad o zona", b.ciudad, { b = b.copy(ciudad = it.take(80)) }, "Loja")
             CampoTexto("Contacto (opcional)", b.contacto, { b = b.copy(contacto = it.take(200)) }, "@usuario, WhatsApp o web")
+            CampoTexto("Frase (opcional)", b.frase, { b = b.copy(frase = it.take(120)) }, "Corremos juntos cada amanecer")
+            CampoTexto("Enlace (opcional)", b.enlace, { b = b.copy(enlace = it.take(300)) }, "https://instagram.com/tuclub")
             if (b.tipo == TipoClub.grupo) {
                 if (comunidades.isNotEmpty()) {
                     Text("Comunidad (opcional)", style = GType.labelMd, color = GColors.TextSecondary)

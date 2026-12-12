@@ -108,7 +108,7 @@ fun DetalleClubContenido(
         val yo = datos.yo
         val gestiono = datos.gestiono
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            com.gacelas.ui.components.PortadaC2(c.portada, c.nombre, alto = 170.dp)
+            GaleriaClub(c, datos.imagenes)
             Tarjeta {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LogoClub(c, 56)
@@ -118,7 +118,15 @@ fun DetalleClubContenido(
                     }
                     if (gestiono) TextButton(onClick = { editando = true }) { Text("Editar", color = GColors.Primary400) }
                 }
+                if (c.frase.isNotBlank()) Text("“" + c.frase + "”", style = GType.titleMd.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = GColors.C2Violeta, modifier = Modifier.testTag("frase-club"))
                 Text(c.descripcion.ifBlank { "Sin descripción." }, style = GType.bodyMd, color = GColors.TextSecondary)
+                c.enlace?.let { url ->
+                    val abrir = androidx.compose.ui.platform.LocalUriHandler.current
+                    com.gacelas.ui.components.BotonSecundario(
+                        if (url.contains("instagram.com")) "Ver en Instagram" else "Visitar sitio del club",
+                        { runCatching { abrir.openUri(url) } }, Modifier.fillMaxWidth().testTag("enlace-club"),
+                    )
+                }
                 val miembrosTxt = if (c.cupo != null) "${c.miembros}/${c.cupo} miembros" else "${c.miembros} ${if (c.miembros == 1) "miembro" else "miembros"}"
                 Text("$miembrosTxt · ${c.ciudad} · ${if (c.conAprobacion) "Con solicitud" else "Público"}", style = GType.bodySm, color = GColors.TextSecondary)
                 if (c.tipo == TipoClub.grupo) {
@@ -310,5 +318,38 @@ private fun EsqueletoDetalleClub() {
         com.gacelas.ui.components.EsqueletoTarjetas(1, etiqueta = "Cargando grupo")
         com.gacelas.ui.components.EsqueletoMetricas(2)
         com.gacelas.ui.components.EsqueletoTarjetas(2, etiqueta = "Cargando publicaciones")
+    }
+}
+
+
+/**
+ * Galeria del club (club_images): imagenes grandes que se deslizan; tocar una abre su enlace (pagina,
+ * Instagram) si lo tiene. Sin imagenes queda la portada de siempre.
+ */
+@Composable
+private fun GaleriaClub(c: Club, imagenes: List<com.gacelas.comunidad.domain.modelo.ImagenClub>) {
+    if (imagenes.isEmpty()) {
+        com.gacelas.ui.components.PortadaC2(c.portada, c.nombre, alto = 200.dp)
+        return
+    }
+    val abrir = androidx.compose.ui.platform.LocalUriHandler.current
+    com.gacelas.ui.components.GaleriaC2(imagenes.size, alto = 220.dp, forma = RoundedCornerShape(20.dp), tag = "galeria-club") { i ->
+        val img = imagenes[i]
+        val enlace = img.enlace ?: c.enlace
+        Box(Modifier.fillMaxSize().then(if (enlace != null) Modifier.clickable { runCatching { abrir.openUri(enlace) } } else Modifier).testTag("imagen-club-" + i)) {
+            com.gacelas.ui.components.PortadaC2(img.url, img.leyenda.ifBlank { c.nombre }, alto = 220.dp, forma = RoundedCornerShape(0.dp)) {
+                Column(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC0B0813))))
+                        .padding(12.dp),
+                ) {
+                    if (img.leyenda.isNotBlank()) Text(img.leyenda, style = GType.labelLg, color = Color.White, maxLines = 2)
+                    if (enlace != null) Text(
+                        if (enlace.contains("instagram.com")) "Toca para abrir Instagram" else "Toca para abrir el enlace",
+                        style = GType.labelMd, color = Color(0xFFC084FC),
+                    )
+                }
+            }
+        }
     }
 }

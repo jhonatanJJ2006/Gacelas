@@ -1,5 +1,10 @@
 package com.gacelas.administracion.presentation
 
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -126,7 +131,7 @@ private fun Formulario(
         dismissButton = { BotonModalC2("Cancelar", onCancelar, secundario = true) },
         title = { Text(titulo) },
         text = {
-            Column(Modifier.testTag("admin-formulario"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).testTag("admin-formulario"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 contenido(visibles)
                 if (visibles.isNotEmpty()) Text("Revisa los campos marcados.", style = GType.bodySm, color = Esc.Peligro)
             }
@@ -249,8 +254,13 @@ fun EventosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
     var busqueda by rememberSaveable { mutableStateOf("") }
     var pagina by rememberSaveable { mutableIntStateOf(0) }
     var editando by remember { mutableStateOf<EventoAdmin?>(null) }
+    var viendoComprobantes by rememberSaveable { mutableStateOf(false) }
+    if (viendoComprobantes) return ComprobantesAdmin(repo) { viendoComprobantes = false }
     MarcoAdmin("Eventos", onSalir, mensaje, vm::limpiarMensaje, "Comunidad") {
-        BotonEsc("Nuevo evento", { editando = EventoAdmin(null, "") }, Modifier.fillMaxWidth().testTag("admin-nuevo-evento"))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BotonEsc("Nuevo evento", { editando = EventoAdmin(null, "") }, Modifier.weight(1f).testTag("admin-nuevo-evento"))
+            BotonEsc("Comprobantes", { viendoComprobantes = true }, Modifier.weight(1f).testTag("admin-comprobantes"), TipoBoton.Secundario)
+        }
         SegunCarga(carga, vm::recargar) { todos ->
             val ahora = LocalAhoraAdmin.current()
             val lista = ordenarEventos(todos, ahora).filter { coincideBusqueda(busqueda, it.titulo, it.lugar) }
@@ -260,6 +270,7 @@ fun EventosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
                     PortadaC2(e.portadaUrl, e.titulo, alto = 120.dp) {
                         Row(Modifier.align(Alignment.BottomStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ChipEsc(if (e.publicado) "Publicado" else "Borrador", if (e.publicado) Tono.Menta else Tono.Neutro)
+                            ChipEsc(if (e.esPagado) precioAdmin(e.precio, e.moneda) else "Gratis", if (e.esPagado) Tono.Ambar else Tono.Cielo)
                             if (eventoPasado(e, ahora)) ChipEsc("Finalizado", Tono.Neutro)
                         }
                     }
@@ -283,8 +294,14 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
     var inicio by remember { mutableStateOf(entradaEvento(inicial.iniciaEn)) }
     var lugar by remember { mutableStateOf(inicial.lugar) }
     var distancia by remember { mutableStateOf(if (inicial.distanciaKm > 0) kmTexto(inicial.distanciaKm) else "") }
+    var pagado by remember { mutableStateOf(inicial.esPagado) }
+    var precio by remember { mutableStateOf(inicial.precio?.let { kmTexto(it) } ?: "") }
+    var moneda by remember { mutableStateOf(inicial.moneda) }
+    var instrucciones by remember { mutableStateOf(inicial.pagoInstrucciones) }
     var intentado by remember { mutableStateOf(false) }
     val evento = inicial.copy(
+        esPagado = pagado, precio = if (pagado) numero(precio) else null, moneda = moneda.trim().uppercase().ifBlank { "USD" },
+        pagoInstrucciones = if (pagado) instrucciones else "",
         titulo = titulo, descripcion = descripcion, lugar = lugar,
         iniciaEn = inicio.trim().ifBlank { null }?.let { if (it.length == 16) "${it}:00-05:00" else it },
         distanciaKm = numero(distancia) ?: if (distancia.isBlank()) 0.0 else -1.0,
@@ -304,6 +321,20 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
         ErrorCampo(e, "lugar")
         CampoTexto("Distancia (km)", distancia, { distancia = it }, tipo = KeyboardType.Decimal)
         ErrorCampo(e, "distancia")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Evento pagado", style = GType.bodyMd, color = Esc.Texto, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(pagado, { pagado = it }, Modifier.testTag("admin-evento-pagado"))
+        }
+        if (pagado) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(2f)) { CampoTexto("Precio", precio, { precio = it }, tipo = KeyboardType.Decimal) }
+                Box(Modifier.weight(1f)) { CampoTexto("Moneda", moneda, { moneda = it.take(3).uppercase() }) }
+            }
+            ErrorCampo(e, "precio")
+            ErrorCampo(e, "moneda")
+            CampoTexto("Instrucciones de pago", instrucciones, { instrucciones = it.take(1000) }, lineas = 3, placeholder = "Banco, número de cuenta y a nombre de quién")
+            ErrorCampo(e, "instrucciones")
+        }
     }
 }
 
@@ -358,8 +389,10 @@ private fun EditorClub(inicial: ClubAdmin, onGuardar: (ClubAdmin) -> Unit, onCan
     var ciudad by remember { mutableStateOf(inicial.ciudad) }
     var zona by remember { mutableStateOf(inicial.ubicacion) }
     var encuentro by remember { mutableStateOf(inicial.puntoEncuentro) }
+    var frase by remember { mutableStateOf(inicial.frase) }
+    var enlace by remember { mutableStateOf(inicial.enlace) }
     var intentado by remember { mutableStateOf(false) }
-    val club = inicial.copy(nombre = nombre, descripcion = descripcion, ciudad = ciudad, ubicacion = zona, puntoEncuentro = encuentro)
+    val club = inicial.copy(nombre = nombre, descripcion = descripcion, ciudad = ciudad, ubicacion = zona, puntoEncuentro = encuentro, frase = frase, enlace = enlace)
     val errores = validarClub(club)
     Formulario(if (inicial.id.isBlank()) "Nuevo club" else "Editar club", errores, intentado, {
         intentado = true
@@ -375,6 +408,8 @@ private fun EditorClub(inicial: ClubAdmin, onGuardar: (ClubAdmin) -> Unit, onCan
         ErrorCampo(e, "ubicacion")
         CampoTexto("Punto de encuentro", encuentro, { encuentro = it })
         ErrorCampo(e, "encuentro")
+        CampoTexto("Frase del club", frase, { frase = it.take(120) }, placeholder = "Corremos juntos cada amanecer")
+        CampoTexto("Enlace (web o Instagram)", enlace, { enlace = it.take(300) }, placeholder = "https://instagram.com/club")
     }
 }
 
@@ -421,3 +456,86 @@ internal fun EditorPerfil(u: UsuarioAdmin, vm: UsuariosAdminViewModel, onCerrar:
 
 /** Color del punto de la barra de secciones cuando hay pendientes. */
 internal val RojoInsignia = Color(0xFFEF4444)
+
+
+internal fun precioAdmin(precio: Double?, moneda: String): String {
+    val c = kotlin.math.round((precio ?: 0.0) * 100).toLong()
+    return (if (moneda == "USD") "$" else moneda + " ") + (c / 100) + "." + (c % 100).toString().padStart(2, '0')
+}
+
+/**
+ * Revision de comprobantes de pago (admin_comprobantes y admin_revisar_comprobante, 058): filtro por
+ * estado, ver el archivo con URL firmada, aprobar o rechazar con motivo.
+ */
+@Composable
+internal fun ComprobantesAdmin(repo: AdminRepositorio, onVolver: () -> Unit) {
+    var estado by rememberSaveable { mutableStateOf<String?>("pendiente") }
+    var lista by remember { mutableStateOf<List<com.gacelas.administracion.domain.ComprobanteAdmin>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var mensaje by remember { mutableStateOf<String?>(null) }
+    var recarga by remember { mutableIntStateOf(0) }
+    var rechazando by remember { mutableStateOf<com.gacelas.administracion.domain.ComprobanteAdmin?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val abrir = androidx.compose.ui.platform.LocalUriHandler.current
+    androidx.compose.runtime.LaunchedEffect(estado, recarga) {
+        lista = null
+        error = null
+        try { lista = repo.comprobantes(estado) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "No se pudo cargar" }
+    }
+    fun revisar(c: com.gacelas.administracion.domain.ComprobanteAdmin, aprobar: Boolean, motivo: String?) {
+        scope.launch {
+            try {
+                val r = repo.revisarComprobante(c.id, aprobar, motivo)
+                mensaje = when (r) { "going" -> "Pago aprobado: inscrito"; "waitlist" -> "Pago aprobado: en lista de espera"; else -> if (aprobar) "Pago aprobado" else "Comprobante rechazado" }
+                recarga++
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { mensaje = e.message ?: "No se pudo revisar" }
+        }
+    }
+    MarcoAdmin("Comprobantes de pago", onVolver, mensaje, { mensaje = null }, "Eventos") {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("pendiente" to "Pendientes", "aprobado" to "Aprobados", "rechazado" to "Rechazados", null to "Todos").forEach { (k, t) ->
+                BotonEsc(t, { estado = k }, Modifier.testTag("comprobantes-" + (k ?: "todos")), if (estado == k) TipoBoton.Primario else TipoBoton.Secundario)
+            }
+        }
+        val l = lista
+        when {
+            error != null -> Text(error.orEmpty(), style = GType.bodyMd, color = Esc.Texto2)
+            l == null -> Text("Cargando comprobantes...", style = GType.bodyMd, color = Esc.Texto2)
+            l.isEmpty() -> Text("No hay comprobantes en este estado.", style = GType.bodyMd, color = Esc.Texto2, modifier = Modifier.testTag("comprobantes-vacio"))
+            else -> l.forEach { c ->
+                TarjetaEsc(Modifier.testTag("comprobante-" + c.id)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(c.evento, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, modifier = Modifier.weight(1f))
+                        ChipEsc(
+                            when (c.estado) { "aprobado" -> "Aprobado"; "rechazado" -> "Rechazado"; else -> "Pendiente" },
+                            when (c.estado) { "aprobado" -> Tono.Menta; "rechazado" -> Tono.Peligro; else -> Tono.Ambar },
+                        )
+                    }
+                    Text((c.nombre.ifBlank { c.usuario }) + (if (c.usuario.isNotBlank()) " · @" + c.usuario else ""), style = GType.bodySm, color = Esc.Texto2)
+                    Text(
+                        "Precio " + precioAdmin(c.precio, c.moneda) + " · declarado " + (c.monto?.let { precioAdmin(it, c.moneda) } ?: "sin monto") +
+                            (c.referencia?.takeIf { it.isNotBlank() }?.let { " · ref. " + it } ?: ""),
+                        style = GType.bodySm, color = Esc.Texto2,
+                    )
+                    c.motivo?.takeIf { it.isNotBlank() }?.let { Text("Motivo: " + it, style = GType.bodySm, color = Esc.Texto3) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BotonEsc("Ver archivo", {
+                            scope.launch { repo.urlComprobante(c.path)?.let { runCatching { abrir.openUri(it) } } ?: run { mensaje = "No se pudo abrir el comprobante" } }
+                        }, Modifier.weight(1f), TipoBoton.Secundario)
+                        if (c.estado == "pendiente") {
+                            BotonEsc("Aprobar", { revisar(c, true, null) }, Modifier.weight(1f).testTag("aprobar-" + c.id), TipoBoton.Ok)
+                            BotonEsc("Rechazar", { rechazando = c }, Modifier.weight(1f).testTag("rechazar-" + c.id), TipoBoton.Peligro)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    rechazando?.let { c ->
+        var motivo by remember(c.id) { mutableStateOf("") }
+        Formulario("Rechazar comprobante", emptyMap(), false, { rechazando = null; revisar(c, false, motivo) }, { rechazando = null }) {
+            Text("El corredor recibirá una notificación con el motivo y podrá enviar otro comprobante.", style = GType.bodySm, color = Esc.Texto2)
+            CampoTexto("Motivo", motivo, { motivo = it.take(300) }, lineas = 3, placeholder = "El monto no coincide con el precio")
+        }
+    }
+}

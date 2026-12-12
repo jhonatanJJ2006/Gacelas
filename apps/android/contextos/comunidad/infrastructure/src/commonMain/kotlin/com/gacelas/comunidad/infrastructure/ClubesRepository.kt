@@ -52,6 +52,8 @@ fun filaDesdeBorrador(b: BorradorClub): Map<String, kotlinx.serialization.json.J
     val m = mutableMapOf<String, kotlinx.serialization.json.JsonElement>(
         "name" to s(b.nombre.trim().replace(Regex("\\s+"), " ")), "description" to s(b.descripcion.trim()),
         "city" to s(b.ciudad.trim()), "location" to s(b.ciudad.trim()), "contact" to (n(b.contacto) ?: JsonNull),
+        "frase" to (n(b.frase.take(120)) ?: JsonNull),
+        "link_url" to (n(b.enlace.trim().let { if (it.isNotEmpty() && !it.startsWith("http")) "https://" + it else it }) ?: JsonNull),
         "requires_approval" to JsonPrimitive(b.conAprobacion),
         "community_id" to ((if (g) n(b.comunidadId) else null) ?: JsonNull),
         "meeting_place" to ((if (g) n(b.lugarEncuentro) else null) ?: JsonNull),

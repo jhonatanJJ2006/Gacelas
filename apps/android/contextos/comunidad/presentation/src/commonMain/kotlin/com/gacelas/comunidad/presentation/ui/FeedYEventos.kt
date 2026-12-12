@@ -441,6 +441,7 @@ fun EventosContenido(
             if (i == 1) Text("Más eventos locales", style = GType.titleMd, color = GColors.TextPrimary)
             val inscribir = {
                 if (e.id in inscritos) { vm.alternarInscripcion(e.id); onAviso("Inscripción cancelada") }
+                else if (e.esPagado) onEvento(e.id) // pagado: el detalle tiene el pago y el comprobante
                 else uniendo = e
             }
             Box(Modifier.entradaLista(i)) {
@@ -516,7 +517,9 @@ private fun EventoPrincipal(e: Evento, inscrito: Boolean, onClick: () -> Unit, o
     val total = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
     val lleno = e.cupo != null && total >= e.cupo!!
     Tarjeta(padding = 0.dp, onClick = onClick, fondo = GColors.C2Card) {
-        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 168.dp, forma = RoundedCornerShape(0.dp))
+        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 200.dp, forma = RoundedCornerShape(0.dp)) {
+            CapasEvento(e)
+        }
         Column(Modifier.padding(16.dp).testTag("evento-principal"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Evento principal", style = GType.labelMd, color = GColors.Primary500, modifier = Modifier.weight(1f))
@@ -562,7 +565,9 @@ private fun TarjetaEvento(e: Evento, inscrito: Boolean, onClick: () -> Unit, onI
     // C2: bloque de fecha, titular Anton en cursiva, datos en una linea y boton inclinado.
     val total = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
     Tarjeta(onClick = onClick, fondo = GColors.C2Card, padding = 14.dp) {
-        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 112.dp, forma = RoundedCornerShape(14.dp))
+        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 132.dp, forma = RoundedCornerShape(14.dp)) {
+            CapasEvento(e)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             val dm = e.inicioMs?.let { com.gacelas.actividad.domain.reglas.EstadisticasPerfil.diaYMes(it) }
             com.gacelas.ui.components.FechaC2("${dm?.first ?: "--"}", dm?.second ?: "")
@@ -593,6 +598,8 @@ private fun TarjetaEvento(e: Evento, inscrito: Boolean, onClick: () -> Unit, onI
 fun DetalleEventoContenido(
     vm: DetalleEventoViewModel, onAtras: () -> Unit, onEnVivo: () -> Unit, onCompartir: (String) -> Unit, onAviso: (String) -> Unit,
     onReportar: ((String) -> Unit)? = null,
+    /** Bloque de pago de los eventos pagados (precio, instrucciones y comprobante); lo da la app. */
+    pago: (@Composable (Evento) -> Unit)? = null,
 ) {
     val (_, inscritos) = vm.datos.collectAsState().value
     val e by vm.evento.collectAsState()
@@ -643,6 +650,7 @@ fun DetalleEventoContenido(
                         }
                     }
                 }
+                if (e.esPagado && pago != null) pago(e)
                 Text("Descripción", style = GType.titleMd, color = GColors.TextPrimary)
                 Text(e.descripcion, style = GType.bodyMd, color = GColors.TextSecondary)
                 androidx.compose.material3.TextButton(onClick = onEnVivo) { Icon(Icons.Filled.Sensors, null, tint = GColors.Danger); Text(if (e.yaPaso()) " Repetición del evento" else " Ver evento en vivo", color = GColors.Danger) }
@@ -663,6 +671,10 @@ fun DetalleEventoContenido(
         Box(Modifier.background(GColors.BgSecondary).navigationBarsPadding().padding(16.dp)) {
             if (e.yaPaso()) {
                 BotonPrimario("Evento finalizado", {}, icono = null, enabled = false)
+            } else if (e.esPagado && !inscrito) {
+                BotonPrimario("Evento pagado · " + e.precioTexto() + " · envía tu comprobante arriba", {}, icono = null, enabled = false)
+            } else if (e.esPagado && estado?.miEstado == "pending") {
+                BotonPrimario("Inscripción pendiente de pago (toca para cancelar)", { vm.alternarInscripcion(onAviso) }, icono = null, color = GColors.Secondary)
             } else {
                 val lleno = estado?.let { it.cupo.let { c -> c != null && it.inscritos >= c } } == true
                 BotonPrimario(if (inscrito) (if (enEspera) "En lista de espera (toca para salir)" else "Inscrito (toca para cancelar)") else if (lleno) "Unirme a la lista de espera" else "Inscribirme al evento", {
@@ -770,4 +782,30 @@ private fun CorazonDobleToque(disparo: Int, modifier: Modifier = Modifier) {
         Icons.Filled.Favorite, null, tint = androidx.compose.ui.graphics.Color.White,
         modifier = modifier.size(110.dp).graphicsLayer { scaleX = escala.value; scaleY = escala.value; this.alpha = alfa.value; shadowElevation = 12f }.testTag("corazon-doble-toque"),
     )
+}
+
+
+/**
+ * Capas sobre la portada del evento (como en el panel admin): tipo, precio o "Gratis" arriba y el
+ * titulo con un velo oscuro abajo para que se lea sobre cualquier foto.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CapasEvento(e: Evento) {
+    Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        com.gacelas.ui.components.ChipParalelogramo(tipoTexto(e.tipo), color = androidx.compose.ui.graphics.Color.White, fondo = androidx.compose.ui.graphics.Color(0xCC0B0813))
+        com.gacelas.ui.components.ChipParalelogramo(
+            e.precioTexto(), color = if (e.esPagado) androidx.compose.ui.graphics.Color(0xFF0B0813) else androidx.compose.ui.graphics.Color.White,
+            fondo = if (e.esPagado) androidx.compose.ui.graphics.Color(0xFFFFD166) else androidx.compose.ui.graphics.Color(0xCC09714F), tag = "chip-precio",
+        )
+    }
+    Box(
+        Modifier.align(Alignment.BottomStart).fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xD90B0813))))
+            .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 10.dp),
+    ) {
+        Text(
+            e.titulo.uppercase(), style = GType.titleMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+            color = androidx.compose.ui.graphics.Color.White, maxLines = 2,
+        )
+    }
 }

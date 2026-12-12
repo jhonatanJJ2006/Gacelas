@@ -96,6 +96,9 @@ data class BorradorClub(
     val nivel: NivelGrupo = NivelGrupo.todos,
     val ritmo: String = "",
     val cupo: String = "",
+    /** Frase del club y enlace externo (058). */
+    val frase: String = "",
+    val enlace: String = "",
 )
 
 data class MiembroClub(val usuarioId: String, val nombre: String, val rol: RolClub, val activo: Boolean)

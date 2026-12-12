@@ -92,6 +92,7 @@ fun filtrarClubes(c: List<Club>, tipo: TipoClub, q: String, nivel: NivelGrupo? =
 fun borradorDesdeClub(c: Club) = BorradorClub(
     c.tipo, c.nombre, c.descripcion, c.ciudad, c.contacto, c.conAprobacion, c.comunidadId, c.lugarEncuentro, c.lat, c.lng,
     c.dias, c.hora?.take(5).orEmpty(), c.nivel, c.ritmoSegKm?.let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" }.orEmpty(), c.cupo?.toString().orEmpty(),
+    frase = c.frase, enlace = c.enlace.orEmpty(),
 )
 
 /** Traduce los errores de la base (trigger club_proteger e indice unico) a texto para el usuario. */

@@ -238,6 +238,8 @@ class DetalleEventoViewModel(
 data class DetalleClub(
     /** true hasta la primera respuesta del servidor (muestra el esqueleto). */
     val cargando: Boolean = true,
+    /** Galeria del club (club_images, 058); cada imagen puede abrir un enlace. */
+    val imagenes: List<com.gacelas.comunidad.domain.modelo.ImagenClub> = emptyList(),
     val club: Club? = null,
     /** Comunidad a la que pertenece el grupo, si tiene. */
     val comunidad: Club? = null,
@@ -279,6 +281,7 @@ class DetalleClubViewModel(private val id: String, private val fuente: ClubesRep
                 posts = f.posts(id),
                 eventos = f.eventos(id),
                 yoId = f.miId(),
+                imagenes = runCatching { f.imagenes(id) }.getOrDefault(emptyList()),
             )
         }
     }
