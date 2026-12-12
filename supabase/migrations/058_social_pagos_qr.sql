@@ -374,14 +374,6 @@ CREATE OR REPLACE VIEW public.notifications WITH (security_invoker = true) AS
   SELECT id, user_id, type, actor_name, message, read, created_at, actor_id, link, data
   FROM avisos.notifications;
 
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime'
-                 AND schemaname = 'avisos' AND tablename = 'notifications') THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE avisos.notifications;
-  END IF;
-END $$;
-
 CREATE OR REPLACE FUNCTION public.marcar_notificaciones_leidas(p_ids UUID[] DEFAULT NULL)
 RETURNS INTEGER
 LANGUAGE plpgsql
@@ -569,6 +561,12 @@ BEGIN
   END IF;
 END;
 $$;
+
+-- Registro de las tablas nuevas en su contexto (ver migracion 033).
+INSERT INTO kernel.propiedad_tablas (tabla, contexto, esquema_actual) VALUES
+  ('club_images', 'eventos', 'eventos'),
+  ('event_payments', 'eventos', 'eventos')
+ON CONFLICT DO NOTHING;
 
 -- Permisos de las funciones nuevas.
 REVOKE ALL ON FUNCTION public.perfil_por_qr(TEXT) FROM PUBLIC;

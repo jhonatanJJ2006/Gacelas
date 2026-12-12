@@ -15,6 +15,8 @@ DROP FUNCTION IF EXISTS public.enviar_comprobante(TEXT, TEXT, NUMERIC, TEXT);
 DROP FUNCTION IF EXISTS public.admin_comprobantes(TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.admin_revisar_comprobante(UUID, BOOLEAN, TEXT);
 
+DELETE FROM kernel.propiedad_tablas WHERE tabla IN ('club_images', 'event_payments');
+
 -- Notificaciones
 DROP VIEW IF EXISTS public.notifications;
 CREATE VIEW public.notifications WITH (security_invoker = true) AS
