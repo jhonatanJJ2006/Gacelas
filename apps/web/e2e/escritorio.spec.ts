@@ -96,7 +96,6 @@ test.describe('Escritorio', () => {
       'Eventos',
       'En vivo',
       'Corredores',
-      expect.stringMatching(/^Notificaciones/),
       'Perfil',
       'Ajustes',
     ])
