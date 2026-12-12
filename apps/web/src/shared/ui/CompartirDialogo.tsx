@@ -10,6 +10,7 @@ import {
   type FormatoCompartir,
 } from '../lib/compartir'
 import { ComponerFoto } from './ComponerFoto'
+import { EditorHistoria } from './EditorHistoria'
 
 const FORMATOS: { id: FormatoCompartir; etiqueta: string }[] = [
   { id: 'historia', etiqueta: 'Historia' },
@@ -31,7 +32,7 @@ export function CompartirDialogo({
   /** Se llama con la imagen de post (p. ej. para usarla como vista previa del enlace). */
   alGenerarPost?: (b: Blob) => void
 }) {
-  const [modo, setModo] = useState<'foto' | 'marca'>('foto')
+  const [modo, setModo] = useState<'historia' | 'foto' | 'marca'>('historia')
   const [formato, setFormato] = useState<FormatoCompartir>('historia')
   const [imagen, setImagen] = useState<Blob | null>(null)
   const [url, setUrl] = useState<string | null>(null)
@@ -113,10 +114,11 @@ export function CompartirDialogo({
         </div>
         <div
           role="tablist"
-          className="grid grid-cols-2 gap-1 p-1 rounded-full bg-surface-container"
+          className="grid grid-cols-3 gap-1 p-1 rounded-full bg-surface-container"
         >
           {(
             [
+              ['historia', 'Historia'],
               ['foto', 'Sobre tu foto'],
               ['marca', 'Imagen Runcity'],
             ] as const
@@ -132,7 +134,9 @@ export function CompartirDialogo({
             </button>
           ))}
         </div>
-        {modo === 'foto' ? (
+        {modo === 'historia' ? (
+          <EditorHistoria datos={datos} />
+        ) : modo === 'foto' ? (
           <ComponerFoto datos={datos} />
         ) : (
           <>
