@@ -667,7 +667,7 @@ internal object CuentaRegresivaTexto {
  * numeros cambian sin escala ni fundido.
  */
 @Composable
-private fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
+internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
     val escalaMov = com.gacelas.ui.movimiento.Mov.escala
     val haptico = androidx.compose.ui.platform.LocalHapticFeedback.current
     val terminar by androidx.compose.runtime.rememberUpdatedState(onTerminar)

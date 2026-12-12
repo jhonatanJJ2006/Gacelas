@@ -217,6 +217,12 @@ fun InicioTablero(
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Entrada escalonada de los widgets, igual que las listas del resto de la app (MovimientoC2).
             avisoPendientes()
+            Box(Modifier.entradaEscalonada(4)) {
+                ResumenPulsoC2(
+                    decimalEs(Unidades.distancia(semana.km, m)), Unidades.etiquetaDistancia(m), metaKm, semana.carreras, racha.diaria,
+                    onCorrer = onCorrer, onRutas = onRutas, onEventos = onEventos, onClubes = onClubes, onSemana = onSemana,
+                )
+            }
             Box(Modifier.entradaEscalonada(4)) { WidgetSemana(semana, hoy, m, metaKm, kmPorDia, onSemana) }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).entradaEscalonada(5), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WidgetC2("Racha", Modifier.weight(1f).fillMaxHeight(), onClick = onRacha, tag = "widget-racha", descripcion = "Ver tu racha") {
@@ -495,4 +501,67 @@ private fun mesTexto(aaaaMm: String): String {
     val meses = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
     val mes = aaaaMm.substringAfter('-').toIntOrNull() ?: return aaaaMm
     return meses.getOrNull(mes - 1) ?: aaaaMm
+}
+
+
+/**
+ * Tarjeta resumen de alto contraste (referencia: tablero Pulso y la app bancaria del pin): fondo negro con
+ * un resplandor violeta, el total de la semana en grande, dos datos y accesos circulares debajo.
+ */
+@Composable
+private fun ResumenPulsoC2(
+    km: String, unidad: String, metaKm: Number?, carreras: Int, racha: Int,
+    onCorrer: () -> Unit, onRutas: () -> Unit, onEventos: (() -> Unit)?, onClubes: () -> Unit, onSemana: () -> Unit,
+) {
+    val forma = RoundedCornerShape(26.dp)
+    Column(Modifier.fillMaxWidth().testTag("inicio-resumen-pulso"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier.fillMaxWidth().clip(forma)
+                .background(Brush.linearGradient(listOf(Color(0xFF14091F), Color(0xFF2A0F45), Color(0xFF7B1FA2)), start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(900f, 700f)))
+                .border(1.dp, Color(0x55C084FC), forma)
+                .clickable(role = Role.Button, onClickLabel = "Ver tu semana", onClick = onSemana)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("TOTAL ESTA SEMANA", style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = Color.White.copy(alpha = 0.72f))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(km, style = GType.headlineLg.copy(fontWeight = FontWeight.Black), color = Color.White, modifier = Modifier.testTag("resumen-km"))
+                Text(" " + unidad, style = GType.titleMd, color = Color(0xFFE9D5FF), modifier = Modifier.padding(bottom = 4.dp))
+            }
+            Text(
+                if (metaKm != null && metaKm.toDouble() > 0) "Meta de la semana: " + decimalEs(metaKm.toDouble()) + " " + unidad else "Sigue sumando kilómetros",
+                style = GType.bodySm, color = Color.White.copy(alpha = 0.7f),
+            )
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(carreras.toString() to (if (carreras == 1) "Carrera" else "Carreras"), racha.toString() to (if (racha == 1) "Día de racha" else "Días de racha")).forEach { (v, e) ->
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0x400B0813)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp)).padding(12.dp),
+                    ) {
+                        Text(v, style = GType.titleMd.copy(fontWeight = FontWeight.Black), color = Color.White)
+                        Text(e, style = GType.labelMd, color = Color.White.copy(alpha = 0.72f))
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            AccesoCircular(Icons.Filled.Map, "Rutas", onRutas, "acceso-rutas")
+            if (onEventos != null) AccesoCircular(Icons.Filled.Event, "Eventos", onEventos, "acceso-eventos")
+            AccesoCircular(Icons.Filled.Groups, "Clubes", onClubes, "acceso-clubes")
+            AccesoCircular(Icons.Filled.LocalFireDepartment, "Correr", onCorrer, "acceso-correr", destacado = true)
+        }
+    }
+}
+
+@Composable
+private fun AccesoCircular(icono: androidx.compose.ui.graphics.vector.ImageVector, texto: String, onClick: () -> Unit, tag: String, destacado: Boolean = false) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.size(56.dp).clip(CircleShape)
+                .background(if (destacado) Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF7B1FA2))) else Brush.linearGradient(listOf(Color(0xFF1B1429), Color(0xFF1B1429))))
+                .border(1.dp, if (destacado) Color.Transparent else Color(0x55C084FC), CircleShape)
+                .clickable(role = Role.Button, onClickLabel = texto, onClick = onClick).testTag(tag),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icono, null, tint = if (destacado) Color.White else Color(0xFFC084FC), modifier = Modifier.size(24.dp)) }
+        Text(texto, style = GType.labelMd, color = GColors.TextPrimary)
+    }
 }

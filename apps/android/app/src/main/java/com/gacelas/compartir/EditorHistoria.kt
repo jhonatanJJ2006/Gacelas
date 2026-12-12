@@ -200,7 +200,7 @@ object StickersHistoria {
         c.drawRoundRect(RectF(6f, 6f, 894f, 414f), 56f, 56f, borde)
         c.drawText(d.titulo.uppercase().take(28), 60f, 92f, pintura(40f, 700, 0xFFC084FC.toInt(), Paint.Align.LEFT))
         c.drawText(km(d.distanciaKm) + " km", 56f, 232f, pintura(140f, 900, alinear = Paint.Align.LEFT, italica = true))
-        val col = listOf(Compartir.tiempo(d.segundos) to "TIEMPO", Compartir.ritmo(d.ritmoSegKm) to "RITMO", d.desnivelM.toString() + " m" to "DESNIVEL")
+        val col = listOf(Compartir.tiempo(d.segundos) to "TIEMPO", Compartir.ritmo(d.ritmoSegKm) to "RITMO", (d.desnivelM ?: 0).toString() + " m" to "DESNIVEL")
         col.forEachIndexed { i, (v, e) ->
             val x = 60f + i * 280f
             c.drawText(v, x, 330f, pintura(58f, 800, alinear = Paint.Align.LEFT))
