@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ModalC2 } from '../../../shared/ui/modales'
+import { LluviaConfeti } from '../../../shared/ui/LluviaConfeti'
+import { calcularRacha } from '../../../shared/kernel/rachas'
 import { Progreso } from '../../../shared/ui/Visual'
 import { useActividad } from '../../actividad/api'
 import {
@@ -106,17 +108,53 @@ export function AnfitrionLogros() {
     const nuevos = desbloquearNuevos(carreras)
     if (nuevos.length && !silencioso) setCola((c) => [...c, ...nuevos])
   }, [carreras])
+  // Racha: si sube durante la sesion (nueva carrera) se celebra con confeti y un aviso.
+  const rachaPrevia = useRef<number | null>(null)
+  const [rachaNueva, setRachaNueva] = useState<number | null>(null)
+  useEffect(() => {
+    if (carreras.length === 0) return
+    const diaria = calcularRacha(carreras, Date.now()).diaria
+    if (rachaPrevia.current !== null && diaria > rachaPrevia.current && diaria >= 2)
+      setRachaNueva(diaria)
+    rachaPrevia.current = diaria
+  }, [carreras])
+  useEffect(() => {
+    if (rachaNueva == null) return
+    const id = setTimeout(() => setRachaNueva(null), 4200)
+    return () => clearTimeout(id)
+  }, [rachaNueva])
   const actual = cola[0]
   return (
-    <ModalC2
-      abierto={actual != null}
-      icono={actual?.icono ?? 'military_tech'}
-      titulo={`Logro desbloqueado: ${actual?.titulo ?? ''}`}
-      texto={actual?.descripcion ?? ''}
-      primario="Genial"
-      onPrimario={() => setCola((c) => c.slice(1))}
-      onCerrar={() => setCola((c) => c.slice(1))}
-    />
+    <>
+      {actual && <LluviaConfeti clave={actual.codigo} />}
+      {rachaNueva != null && !actual && (
+        <>
+          <LluviaConfeti clave={`racha-${rachaNueva}`} />
+          <div
+            role="status"
+            data-testid="aviso-racha"
+            className="mov-pop fixed left-1/2 -translate-x-1/2 top-[max(16px,env(safe-area-inset-top))] z-[91] flex items-center gap-2 px-4 h-12 rounded-full bg-[linear-gradient(90deg,#7B1FA2,#A855F7)] text-white font-bold shadow-[0_12px_30px_-8px_rgba(168,85,247,0.8)]"
+          >
+            <span
+              className="material-symbols-outlined"
+              style={{ fontVariationSettings: "'FILL' 1" }}
+            >
+              local_fire_department
+            </span>
+            Racha de {rachaNueva} días
+          </div>
+        </>
+      )}
+      <ModalC2
+        abierto={actual != null}
+        icono={actual?.icono ?? 'military_tech'}
+        titulo={`Logro desbloqueado: ${actual?.titulo ?? ''}`}
+        texto={actual?.descripcion ?? ''}
+        primario="Genial"
+        onPrimario={() => setCola((c) => c.slice(1))}
+        onCerrar={() => setCola((c) => c.slice(1))}
+      />
+    </>
   )
 }
 

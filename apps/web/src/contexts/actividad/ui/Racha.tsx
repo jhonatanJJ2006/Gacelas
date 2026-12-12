@@ -1,4 +1,5 @@
 import { Confeti } from '../../../shared/ui/Animaciones'
+import { LluviaConfeti } from '../../../shared/ui/LluviaConfeti'
 import { mapaCalor, rachaEnRiesgo, type Racha } from '../../../shared/kernel/rachas'
 import { useActividad } from '../application/estado'
 import { useRacha } from './useRacha'
@@ -145,6 +146,7 @@ export function CelebracionRacha({ antes, despues }: { antes: Racha; despues: Ra
       className="mov-pop relative overflow-hidden mb-6 rounded-3xl border border-primary/40 bg-gradient-to-br from-primary/25 to-secondary/15 p-5 flex items-center gap-4"
     >
       <Confeti />
+      <LluviaConfeti clave={`racha-${despues.diaria}-${despues.semanal}`} />
       <span
         className="mov-llama material-symbols-outlined text-[48px] text-primary"
         style={{ fontVariationSettings: "'FILL' 1" }}
