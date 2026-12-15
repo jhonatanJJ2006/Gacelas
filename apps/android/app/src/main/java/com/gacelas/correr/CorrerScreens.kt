@@ -89,7 +89,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -105,6 +104,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -626,10 +629,10 @@ private fun ListoParaCorrer(
     }
 }
 
-/** Tipografia de la cuenta regresiva: numeros a 120 sp y "¡YA!" a 72 sp, con alto de linea holgado. */
+/** Tipografia y tiempos de la cuenta regresiva: numeros a 200 sp y "¡YA!" a 120 sp, alto de linea holgado. */
 internal object CuentaRegresivaTexto {
-    const val TAMANO_NUMERO = 120f
-    const val TAMANO_YA = 72f
+    const val TAMANO_NUMERO = 200f
+    const val TAMANO_YA = 120f
     /** Alto de linea relativo al tamano: Anton es alta y con menos de ~1,2 el glifo sale de su caja. */
     const val ALTO_LINEA = 1.25f
     val MARGEN_CURSIVA = 12.dp
@@ -637,14 +640,32 @@ internal object CuentaRegresivaTexto {
     /** Cuanto se queda el "¡YA!" en pantalla antes de arrancar. */
     const val MS_YA = 700L
 
+    /** Duracion de la entrada del numero y de la salida del anterior. */
+    const val MS_ENTRADA = 420
+
     fun tamano(n: Int) = if (n > 0) TAMANO_NUMERO else TAMANO_YA
 
     /** Numero visible a los [ms] desde el inicio: 3, 2, 1 y luego 0 ("¡YA!"). */
     fun numeroEn(total: Int, ms: Long): Int = (total - (ms.coerceAtLeast(0L) / 1000L).toInt()).coerceAtLeast(0)
 
-    /** Fraccion del anillo que queda en el segundo actual (1 al empezar cada numero, 0 al acabar). */
-    fun anilloEn(total: Int, ms: Long): Float =
-        if (ms >= total * 1000L) 0f else 1f - (ms.coerceAtLeast(0L) % 1000L) / 1000f
+    /**
+     * Altura de la banda diagonal como fraccion de la pantalla: sube con cada numero (0,58 en el primero,
+     * 0,42 en el ultimo) para que la cuenta se sienta como avance. Igual que alturaBanda() en la web.
+     */
+    fun bandaEn(total: Int, n: Int): Float {
+        if (total <= 1) return 0.5f
+        val avance = ((total - n).toFloat() / (total - 1)).coerceIn(0f, 1f)
+        return kotlin.math.round(58f - avance * 16f) / 100f
+    }
+
+    /** Barras llenas debajo del numero: una por cada segundo que ya paso. */
+    fun barrasLlenas(total: Int, n: Int): Int = (total - n).coerceIn(0, total)
+
+    /** Lineas de velocidad detras del numero: y y x en fraccion de la escena, largo y grosor en dp, retraso en ms. */
+    val LINEAS: List<FloatArray> = List(9) { i ->
+        fun r(k: Int): Float { val v = kotlin.math.sin((i + 1) * 78.233 * k) * 43758.5453; return ((v % 1.0 + 1.0) % 1.0).toFloat() }
+        floatArrayOf(0.32f + r(1) * 0.36f, 0.02f + r(2) * 0.30f, 50f + r(3) * 110f, 1f + kotlin.math.round(r(4) * 2f), r(5) * 160f)
+    }
 
     fun estilo(n: Int): androidx.compose.ui.text.TextStyle {
         val t = tamano(n)
@@ -655,97 +676,239 @@ internal object CuentaRegresivaTexto {
             ),
             fontSize = androidx.compose.ui.unit.TextUnit(t, androidx.compose.ui.unit.TextUnitType.Sp),
             lineHeight = androidx.compose.ui.unit.TextUnit(t * ALTO_LINEA, androidx.compose.ui.unit.TextUnitType.Sp),
+            letterSpacing = 0.sp,
         )
     }
 }
 
+private val CuentaOscuro = Color(0xFF0B0813)
+private val CuentaVioleta = Color(0xFFC084FC)
+private val CuentaGris = Color(0xFFA8A0BE)
+private val CuentaMenta = Color(0xFF68DBA9)
+
+/** Esquinas cortadas de la marca: arriba a la izquierda y abajo a la derecha. */
+private val FormaCorteCuenta = androidx.compose.foundation.shape.CutCornerShape(topStart = 14.dp, bottomEnd = 14.dp)
+
+/** Barra inclinada (paralelogramo) de la fila de segundos. */
+private val FormaBarraCuenta = androidx.compose.foundation.shape.GenericShape { tam, _ ->
+    val k = tam.height * 0.6f
+    moveTo(k, 0f); lineTo(tam.width, 0f); lineTo(tam.width - k, tam.height); lineTo(0f, tam.height); close()
+}
+
 /**
- * Cuenta regresiva 3, 2, 1, ¡YA! (paridad con apps/web/.../CuentaRegresiva.tsx): el tiempo se mide desde
- * el inicio (no se acumulan retrasos de cada paso), el numero que sale se encoge y se funde mientras el
- * nuevo entra grande y se asienta (los dos conviven durante la transicion: no hay cuadro vacio), y el
- * anillo se vacia de forma continua cada segundo. Vibra en cada numero. Con animaciones reducidas los
- * numeros cambian sin escala ni fundido.
+ * Cuenta regresiva 3, 2, 1, ¡YA! (paridad con apps/web/.../CuentaRegresiva.tsx). Pantalla completa oscura
+ * con las rayas de Gacelas; el numero gigante en cursiva entra desde la derecha mientras el anterior sale
+ * desenfocado por la izquierda, con lineas de velocidad y una banda morada que sube cada segundo. En el
+ * "¡YA!" toda la pantalla se vuelve morada con el texto oscuro. Tic y vibracion corta por numero; silbato
+ * y vibracion larga al arrancar (sonidos sintetizados, ver SonidoCuenta). El tiempo se mide desde el
+ * inicio (no se acumulan retrasos). Con animaciones reducidas los numeros cambian sin moverse.
  */
 @Composable
 internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
     val escalaMov = com.gacelas.ui.movimiento.Mov.escala
-    val haptico = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val context = LocalContext.current
+    val sonido = remember { SonidoCuenta(context) }
+    DisposableEffect(Unit) { onDispose { sonido.liberar() } }
     val terminar by androidx.compose.runtime.rememberUpdatedState(onTerminar)
+    val terminado = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val cerrar = remember { { if (terminado.compareAndSet(false, true)) terminar() } }
     var n by remember { mutableStateOf(total) }
-    var anillo by remember { mutableStateOf(1f) }
+    var previo by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(total) {
         var inicioNs = -1L
         var ultimo = -1
-        while (true) {
+        while (!terminado.get()) {
             val ahora = androidx.compose.runtime.withFrameNanos { it }
             if (inicioNs < 0) inicioNs = ahora
             val transcurridoMs = (ahora - inicioNs) / 1_000_000L
             val paso = CuentaRegresivaTexto.numeroEn(total, transcurridoMs)
             if (paso != ultimo) {
+                if (ultimo > 0) previo = ultimo
                 ultimo = paso
                 n = paso
-                haptico.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                if (paso > 0) sonido.numero() else sonido.ya()
             }
-            anillo = CuentaRegresivaTexto.anilloEn(total, transcurridoMs)
             if (transcurridoMs >= total * 1000L + CuentaRegresivaTexto.MS_YA) break
         }
-        terminar()
+        cerrar()
     }
+
+    val ya = n <= 0
+    // Avance de la entrada del numero actual (0 a 1); el anterior sale con el mismo avance.
+    val avance = remember(n) { androidx.compose.animation.core.Animatable(if (escalaMov <= 0f) 1f else 0f) }
+    LaunchedEffect(n) {
+        avance.animateTo(1f, androidx.compose.animation.core.tween((CuentaRegresivaTexto.MS_ENTRADA * escalaMov).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    val lineas = remember(n) { androidx.compose.animation.core.Animatable(if (escalaMov <= 0f) 1f else 0f) }
+    LaunchedEffect(n) {
+        lineas.animateTo(1f, androidx.compose.animation.core.tween((860 * escalaMov).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing))
+    }
+    val banda by androidx.compose.animation.core.animateFloatAsState(
+        if (ya) 0.44f else CuentaRegresivaTexto.bandaEn(total, n),
+        androidx.compose.animation.core.tween((700 * escalaMov).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "banda-cuenta",
+    )
+    val fondo = if (ya) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFC478FF), Color(0xFFA855F7), Color(0xFF7B1FA2)))
+    else androidx.compose.ui.graphics.SolidColor(CuentaOscuro)
+    val tinta = if (ya) CuentaOscuro else Color.White
+
     Box(
-        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(if (GColors.claro) listOf(Color(0xFFEADCF8), Color(0xFFF3F3F7)) else listOf(Color(0xFF2A0A3D), Color(0xFF0B0813))))
-            .statusBarsPadding().navigationBarsPadding().testTag("capa-cuenta-regresiva"),
-        contentAlignment = Alignment.Center,
+        Modifier.fillMaxSize().background(fondo).testTag("capa-cuenta-regresiva")
+            .semantics { stateDescription = if (ya) "ya" else "cuenta" },
     ) {
-        BurbujasCuenta(Modifier.fillMaxSize())
-        Text("Prepárate, arrancamos en", style = GType.bodyLg, color = GColors.TextSecondary, modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp))
-        Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
-            val acento = if (n > 0) GColors.C2Violeta else GColors.C2Menta
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val grosor = 10.dp.toPx()
-                drawCircle(GColors.TextPrimary.copy(alpha = 0.08f), style = androidx.compose.ui.graphics.drawscope.Stroke(grosor))
-                drawArc(
-                    androidx.compose.ui.graphics.Brush.sweepGradient(listOf(acento, Color(0xFFEC4899), acento)), -90f, 360f * anillo, false,
-                    topLeft = androidx.compose.ui.geometry.Offset(grosor / 2, grosor / 2),
-                    size = androidx.compose.ui.geometry.Size(size.width - grosor, size.height - grosor),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(grosor, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+        // Rayas finas, resplandor y banda diagonal de velocidad.
+        Canvas(Modifier.fillMaxSize()) {
+            if (!ya) drawRect(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(Color(0x52A855F7), Color.Transparent),
+                    center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.46f), radius = size.width * 0.85f,
+                ),
+            )
+            val raya = if (ya) Color(0x170B0813) else Color(0x09FFFFFF)
+            val paso = 34.dp.toPx()
+            val desvio = size.height * 0.40f
+            var x = 0f
+            while (x < size.width + desvio) {
+                drawLine(raya, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x - desvio, size.height), strokeWidth = 2.dp.toPx())
+                x += paso
+            }
+            val y = size.height * banda
+            rotate(-18f) {
+                drawRect(
+                    if (ya) Color.White.copy(alpha = 0.25f) else CuentaVioleta.copy(alpha = 0.45f),
+                    topLeft = androidx.compose.ui.geometry.Offset(-size.width * 0.4f, y - 59.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(size.width * 1.8f, 3.dp.toPx()),
+                )
+                drawRect(
+                    if (ya) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.10f), Color(0x38EC4899)))
+                    else androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xCC7B1FA2), Color(0xCCEC4899))),
+                    topLeft = androidx.compose.ui.geometry.Offset(-size.width * 0.4f, y),
+                    size = androidx.compose.ui.geometry.Size(size.width * 1.8f, 150.dp.toPx()),
                 )
             }
-            androidx.compose.animation.AnimatedContent(
-                targetState = n,
-                transitionSpec = {
-                    if (escalaMov <= 0f) {
-                        androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                    } else {
-                        val dur = (380 * escalaMov).toInt().coerceAtLeast(1)
-                        (androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(dur, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 1.6f) +
-                            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(dur))) togetherWith
-                            (androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(dur), targetScale = 0.6f) +
-                                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(dur)))
+        }
+
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp).padding(top = 40.dp, bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                if (ya) "EN MARCHA" else "PREPÁRATE",
+                style = GType.labelMd.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.32f, androidx.compose.ui.unit.TextUnitType.Em)),
+                color = tinta,
+            )
+            if (!ya) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(CuentaMenta))
+                Spacer(Modifier.width(8.dp))
+                Text("GPS listo", style = GType.bodySm, color = CuentaGris)
+            }
+
+            // Escena del numero.
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                if (!ya && escalaMov > 0f) Canvas(Modifier.fillMaxSize()) {
+                    val t = lineas.value * 860f
+                    CuentaRegresivaTexto.LINEAS.forEach { (fy, fx, largo, grosor, retraso) ->
+                        val p = ((t - retraso) / 700f).coerceIn(0f, 1f)
+                        if (p <= 0f || p >= 1f) return@forEach
+                        val alfa = if (p < 0.3f) p / 0.3f else (1f - p) / 0.7f
+                        val dx = (70f - 160f * p).dp.toPx()
+                        val inicio = androidx.compose.ui.geometry.Offset(size.width * fx + dx, size.height * fy)
+                        rotate(-18f, pivot = inicio) {
+                            drawLine(
+                                Color.White.copy(alpha = 0.6f * alfa), inicio,
+                                androidx.compose.ui.geometry.Offset(inicio.x + largo.dp.toPx(), inicio.y),
+                                strokeWidth = grosor.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            )
+                        }
                     }
-                },
-                contentAlignment = Alignment.Center,
-                label = "cuenta-regresiva",
-            ) { valor ->
-                // El numero ocupa todo el ancho del anillo y su alto de linea va con el tamano de letra: la cursiva
-                // de Anton sobresale del ancho medido del glifo. Ver CuentaRegresivaTexto.
-                // Centrado optico: la caja ocupa todo el anillo y centra el texto en los dos ejes; el alto de
-                // linea recorta el interlineado arriba y abajo (LineHeightStyle Center/Both) para que el glifo
-                // quede en el centro real y no desplazado hacia abajo.
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        if (valor > 0) "$valor" else "¡YA!",
-                        style = CuentaRegresivaTexto.estilo(valor),
-                        color = if (valor > 0) Color.White else GColors.C2Menta,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
-                        modifier = Modifier.wrapContentSize(unbounded = true).testTag("cuenta-regresiva"),
+                }
+                val a = avance.value
+                // El numero anterior sale desenfocado por la izquierda.
+                val anterior = previo
+                if (anterior != null && escalaMov > 0f && a < 1f) NumeroCuenta(
+                    anterior, CuentaVioleta,
+                    Modifier.graphicsLayer {
+                        translationX = -size.width * 0.85f * a
+                        scaleX = 1f - 0.38f * a; scaleY = scaleX
+                        alpha = 0.6f * (1f - a)
+                    }.blur((12f * a).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded),
+                )
+                if (!ya) {
+                    // Eco en contorno: estela del numero.
+                    listOf(0.16f to 0.22f, 0.08f to 0.45f).forEach { (desfase, alfa) ->
+                        NumeroCuenta(
+                            n, CuentaVioleta.copy(alpha = alfa),
+                            Modifier.graphicsLayer {
+                                translationX = -size.width * desfase + size.width * 0.22f * (1f - a)
+                                alpha = a
+                            },
+                            contorno = true,
+                        )
+                    }
+                    NumeroCuenta(
+                        n, Color.White,
+                        Modifier.graphicsLayer {
+                            translationX = size.width * 0.22f * (1f - a)
+                            scaleX = 1.18f - 0.18f * a; scaleY = scaleX
+                            alpha = a
+                        }.blur((8f * (1f - a)).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded),
+                    )
+                } else {
+                    NumeroCuenta(
+                        0, CuentaOscuro,
+                        Modifier.graphicsLayer {
+                            val s = if (a < 0.6f) 1.6f - 0.64f * (a / 0.6f) else 0.96f + 0.04f * ((a - 0.6f) / 0.4f)
+                            scaleX = s; scaleY = s
+                            alpha = (a / 0.6f).coerceAtMost(1f)
+                        },
                     )
                 }
             }
+
+            Text(
+                if (ya) "Cronómetro en marcha" else "Respira y arranca suave",
+                style = GType.bodyLg, color = if (ya) CuentaOscuro else CuentaGris,
+            )
+            Row(
+                Modifier.padding(top = 32.dp).widthIn(max = 380.dp).fillMaxWidth().testTag("barras-cuenta"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            ) {
+                val llenas = CuentaRegresivaTexto.barrasLlenas(total, n)
+                repeat(total) { i ->
+                    Box(
+                        Modifier.weight(1f).widthIn(max = 120.dp).height(10.dp).clip(FormaBarraCuenta)
+                            .background(if (ya) CuentaOscuro else if (i < llenas) CuentaVioleta else Color.White.copy(alpha = 0.15f)),
+                    )
+                }
+            }
+            val etiqueta = if (ya) "Ver carrera" else "Empezar ya"
+            Box(
+                Modifier.padding(top = 32.dp).size(224.dp, 56.dp).clip(FormaCorteCuenta).background(CuentaOscuro)
+                    .then(if (ya) Modifier else Modifier.border(2.dp, Color.White.copy(alpha = 0.45f), FormaCorteCuenta))
+                    .clickable(onClickLabel = etiqueta) { cerrar() }.testTag(if (ya) "ver-carrera" else "empezar-ya"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(etiqueta, style = GType.labelLg, color = Color.White)
+            }
         }
-        TextButton(onClick = onTerminar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) {
-            Text("Empezar ya", style = GType.labelLg, color = GColors.TextPrimary)
-        }
+    }
+}
+
+/** Numero (o "¡YA!") gigante de la cuenta. [contorno] lo dibuja solo con el borde, para el eco. */
+@Composable
+private fun NumeroCuenta(valor: Int, color: Color, modifier: Modifier = Modifier, contorno: Boolean = false) {
+    // La caja ocupa toda la escena y centra el texto; el alto de linea recorta el interlineado
+    // (LineHeightStyle Center/Both) para que el glifo quede en el centro real. Ver CuentaRegresivaTexto.
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val estilo = CuentaRegresivaTexto.estilo(valor)
+        Text(
+            if (valor > 0) "$valor" else "¡YA!",
+            style = if (contorno) estilo.copy(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f)) else estilo,
+            color = color,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+            modifier = Modifier.wrapContentSize(unbounded = true).then(if (contorno) Modifier else Modifier.testTag("cuenta-regresiva")),
+        )
     }
 }
 
@@ -1420,43 +1583,4 @@ private fun Modifier.vidrioResumen(): Modifier = with(com.gacelas.ui.components.
 internal fun tituloSugerido(inicioMs: Long): String {
     val h = java.util.Calendar.getInstance().apply { timeInMillis = inicioMs }.get(java.util.Calendar.HOUR_OF_DAY)
     return when (h) { in 5..11 -> "Mañana en Loja"; in 12..18 -> "Tarde en Loja"; else -> "Noche en Loja" }
-}
-
-
-/**
- * Burbujas de la cuenta regresiva: esferas de vidrio violeta y magenta que suben despacio con brillo
- * especular. Con animaciones desactivadas quedan quietas.
- */
-@Composable
-private fun BurbujasCuenta(modifier: Modifier = Modifier) {
-    val activo = com.gacelas.ui.movimiento.Mov.activo
-    val tiempo = androidx.compose.animation.core.rememberInfiniteTransition(label = "burbujas")
-    val t by tiempo.animateFloat(
-        0f, if (activo) 1f else 0f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "t",
-    )
-    val burbujas = remember {
-        val r = kotlin.random.Random(7)
-        List(16) { floatArrayOf(r.nextFloat(), r.nextFloat(), 14f + r.nextFloat() * 46f, 0.6f + r.nextFloat() * 0.8f, r.nextFloat()) }
-    }
-    androidx.compose.foundation.Canvas(modifier.testTag("burbujas-cuenta")) {
-        burbujas.forEach { (x0, y0, radio, vel, tono) ->
-            val ciclo = ((y0 + t * vel) % 1f)
-            val y = size.height * (1.1f - ciclo * 1.25f)
-            val x = size.width * x0 + kotlin.math.sin((ciclo * 2f + x0) * kotlin.math.PI.toFloat() * 2f) * 18f
-            val r = radio * density / 2.6f
-            val base = if (tono > 0.5f) Color(0xFFA855F7) else Color(0xFFEC4899)
-            val alfa = 0.55f * kotlin.math.sin(ciclo * kotlin.math.PI.toFloat()).coerceAtLeast(0f)
-            val centro = androidx.compose.ui.geometry.Offset(x, y)
-            drawCircle(
-                androidx.compose.ui.graphics.Brush.radialGradient(
-                    listOf(base.copy(alpha = 0.05f * alfa / 0.55f), base.copy(alpha = alfa * 0.5f)), center = centro, radius = r,
-                ),
-                radius = r, center = centro,
-            )
-            drawCircle(base.copy(alpha = alfa), radius = r, center = centro, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f * density / 2.6f))
-            drawCircle(Color.White.copy(alpha = alfa * 0.8f), radius = r * 0.18f, center = androidx.compose.ui.geometry.Offset(x - r * 0.38f, y - r * 0.38f))
-        }
-    }
 }
