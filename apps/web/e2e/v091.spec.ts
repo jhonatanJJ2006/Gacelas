@@ -10,16 +10,15 @@ test.describe('v0.9.1', () => {
     await registrarse(page)
   })
 
-  test('Inicio usa el hero morado del rediseno web', async ({ page }) => {
-    const esc = page.getByTestId('inicio-escenario')
+  test('Inicio usa la escena de la app Android', async ({ page }) => {
+    const esc = page.getByTestId('inicio-escena')
     await expect(esc).toBeVisible()
-    const fondo = await esc.evaluate((el) => getComputedStyle(el).backgroundImage)
-    expect(fondo).toContain('linear-gradient')
+    await expect(esc.getByTestId('ruta-del-dia')).toBeVisible()
     await page.screenshot({ path: `${dir}/web-inicio-393x873.png` })
   })
 
   test('el mapa no tiene boton de compartir y el modal sale una sola vez', async ({ page }) => {
-    await page.getByRole('link', { name: /empezar a correr/i }).click()
+    await page.getByTestId('acceso-correr').click()
     await page.getByRole('button', { name: 'Comenzar carrera' }).click()
     await page.getByRole('button', { name: 'Aceptar y empezar' }).click()
     await expect(page).toHaveURL(/\/correr\/en-curso/)

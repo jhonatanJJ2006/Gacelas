@@ -11,9 +11,9 @@ import { formatearRitmo, Unidades } from '../../shared/lib/geo'
 import { AvisoNavegacion } from '../../shared/ui/AvisoNavegacion'
 import { EsqueletoEscena3D } from '../../shared/ui/Esqueletos'
 import { Cifra, Progreso } from '../../shared/ui/Visual'
-import { BotonNotificaciones, ChipClima, fechaCorta, useAbrirClima } from '../BarraSuperior'
 import { useEventosVisibles, useSondeoEnVivo } from '../datosApp'
-import { useBusqueda, useMetaSemanal } from '../ShellEscritorio'
+import { useMetaSemanal } from '../ShellEscritorio'
+import { InicioMovil } from './InicioMovil'
 import {
   PanelActividad,
   PanelClima,
@@ -34,7 +34,7 @@ const Runner3D = lazy(() =>
 /**
  * Inicio del rediseno web (docs/REDISENO-WEB.md). Una sola meta semanal en km
  * (ajustes.metaKmSemana); la meta de carreras se muestra como dato secundario.
- * Escritorio: rejilla de 12 columnas. Movil: orden de inicio-movil.
+ * Escritorio: rejilla de 12 columnas. Movil: InicioMovil, igual al Inicio de la app Android.
  */
 export function Inicio() {
   const sesion = useIdentidad((s) => s.sesion)
@@ -48,8 +48,8 @@ export function Inicio() {
   return (
     <div className="w-full px-4 pb-space-3xl lg:px-8 lg:pb-8 lg:max-w-[1440px] lg:mx-auto">
       <AvisoNavegacion />
-      <CabeceraMovil />
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-5">
+      <InicioMovil className="lg:hidden" />
+      <div className="hidden lg:grid lg:grid-cols-12 lg:gap-5">
         <Hero className="order-1 lg:order-none lg:col-span-12 xl:col-span-8" />
         <PanelClima className="mov-escalon order-4 lg:order-none lg:col-span-6 xl:col-span-4 xl:self-start" />
         <PanelRutaSegura className="mov-escalon order-2 lg:order-none lg:col-span-6 xl:col-span-5" />
@@ -65,48 +65,6 @@ export function Inicio() {
         <PanelSeguridad className="mov-escalon order-7 lg:order-none lg:col-span-12 xl:col-span-5" />
       </div>
     </div>
-  )
-}
-
-/** Cabecera movil de Inicio (inicio-movil): fecha, saludo, buscar, clima y campana. */
-function CabeceraMovil() {
-  const sesion = useIdentidad((s) => s.sesion)
-  const abrir = useBusqueda((s) => s.abrir)
-  const abrirClima = useAbrirClima()
-  const nombre = sesion?.nombre.split(' ')[0] ?? 'Corredor'
-  return (
-    <header className="lg:hidden flex items-center gap-2 pt-[max(env(safe-area-inset-top),12px)] pb-3">
-      <Link
-        to="/perfil"
-        aria-label="Ir a mi perfil"
-        className="w-10 h-10 shrink-0 rounded-md bg-[linear-gradient(135deg,#7B1FA2,#A855F7)] grid place-items-center"
-      >
-        <span
-          aria-hidden="true"
-          className="material-symbols-outlined text-text-primary text-[20px]"
-        >
-          directions_run
-        </span>
-      </Link>
-      <div className="min-w-0 flex-1">
-        <span className="rotulo-c2 !text-[9.5px] truncate">{fechaCorta()} · Loja</span>
-        <h1 className="titular-c2 text-[22px] leading-none mt-0.5 text-text-primary truncate">
-          Hola, {nombre}
-        </h1>
-      </div>
-      <button
-        type="button"
-        onClick={abrir}
-        aria-label="Buscar"
-        className="w-10 h-10 shrink-0 rounded-md bg-c2-card border border-c2-linea grid place-items-center text-text-primary"
-      >
-        <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-          search
-        </span>
-      </button>
-      <ChipClima compacto onAbrir={abrirClima} testId="chip-clima-movil" />
-      <BotonNotificaciones />
-    </header>
   )
 }
 
@@ -143,13 +101,10 @@ function Hero({ className = '' }: { className?: string }) {
     ? ` La mejor hora para salir hoy es entre ${ventana.rango.replace(' - ', ' y ')}.`
     : ''
 
-  const chips = (movil: boolean) => (
+  const chips = () => (
     <>
-      <BotonRacha conTexto testId={movil ? 'insignia-racha' : 'abrir-racha-hero'} />
-      <span
-        data-testid={movil ? 'insignia-nivel' : undefined}
-        className="text-[11px] font-semibold px-2 py-1 rounded-full bg-c2-morado/20 text-c2-violeta"
-      >
+      <BotonRacha conTexto testId="abrir-racha-hero" />
+      <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-c2-morado/20 text-c2-violeta">
         {nivel}
       </span>
       <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-c2-s2 text-c2-muted">
@@ -160,7 +115,6 @@ function Hero({ className = '' }: { className?: string }) {
 
   return (
     <>
-      <div className="flex flex-wrap gap-1.5 lg:hidden order-1">{chips(true)}</div>
       <section
         data-testid="inicio-escenario"
         aria-labelledby="titulo-hero"
@@ -182,7 +136,7 @@ function Hero({ className = '' }: { className?: string }) {
           </Suspense>
         </div>
         <div className="relative pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto p-5 lg:p-7 max-w-[100%] lg:max-w-[68%] ancho:max-w-[70%]">
-          <div className="hidden lg:flex flex-wrap gap-1.5 mb-4">{chips(false)}</div>
+          <div className="hidden lg:flex flex-wrap gap-1.5 mb-4">{chips()}</div>
           <span className="rotulo-c2 !text-c2-violeta lg:hidden">Meta semanal</span>
           <h2
             id="titulo-hero"
@@ -272,21 +226,6 @@ function Hero({ className = '' }: { className?: string }) {
           </div>
         </div>
       </section>
-      <div className="grid grid-cols-3 gap-2 lg:hidden order-1">
-        <CajaCifra rotulo="Mes" valor={Unidades.texto(mes.km, m, 1)} unidad={u} />
-        <CajaCifra
-          rotulo="Ritmo"
-          valor={formatearRitmo(Unidades.ritmo(s.ritmoSegKm, m))}
-          unidad={Unidades.etiquetaRitmo(m)}
-          color="text-c2-menta"
-        />
-        <CajaCifra
-          rotulo="Desnivel"
-          valor={`+${Math.round(desnivelSemana)}`}
-          unidad="m"
-          color="text-c2-cielo"
-        />
-      </div>
     </>
   )
 }

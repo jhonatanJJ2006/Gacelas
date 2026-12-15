@@ -29,7 +29,7 @@ test.describe('Pantallas de mapa en 390x844', () => {
   })
 
   test('carrera: reportar al lado y flecha atras sin perder la carrera', async ({ page }) => {
-    await page.getByRole('link', { name: /empezar a correr/i }).click()
+    await page.getByTestId('acceso-correr').click()
     await page.getByRole('button', { name: 'Comenzar carrera' }).click()
     await page.getByRole('button', { name: 'Aceptar y empezar' }).click()
     await expect(page).toHaveURL(/\/correr\/en-curso/)
