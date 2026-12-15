@@ -145,6 +145,10 @@ fun InicioTablero(
     onEventos: (() -> Unit)? = null,
     /** Eventos proximos conocidos (con servidor o creados); null si no se sabe. */
     eventosProximos: Int? = null,
+    /** Pasos del dia (sensor del telefono); null oculta el widget (sin sensor o en pruebas). */
+    pasos: PasosInicio? = null,
+    /** Pide el permiso de actividad fisica cuando el widget de pasos lo necesita. */
+    onActivarPasos: () -> Unit = {},
 ) {
     val scroll = rememberScrollState()
     val alcance = rememberCoroutineScope()
@@ -224,6 +228,7 @@ fun InicioTablero(
                 )
             }
             Box(Modifier.entradaEscalonada(4)) { WidgetSemana(semana, hoy, m, metaKm, kmPorDia, onSemana) }
+            if (pasos != null) Box(Modifier.entradaEscalonada(5)) { WidgetPasos(pasos, onActivarPasos) }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).entradaEscalonada(5), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WidgetC2("Racha", Modifier.weight(1f).fillMaxHeight(), onClick = onRacha, tag = "widget-racha", descripcion = "Ver tu racha") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
