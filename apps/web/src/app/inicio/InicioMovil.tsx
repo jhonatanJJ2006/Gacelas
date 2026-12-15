@@ -347,7 +347,7 @@ function TarjetaSemana() {
   const dias = useMemo(() => kmPorDiaSemana(carreras, ahora), [carreras]) // eslint-disable-line react-hooks/exhaustive-deps
   const hoy = (new Date(ahora).getDay() + 6) % 7
   const max = Math.max(...dias, 0.1)
-  const pct = Math.round(meta.pct)
+  const pct = Math.floor(Math.min(100, meta.pct))
   return (
     <Link
       to="/inicio/semana"
