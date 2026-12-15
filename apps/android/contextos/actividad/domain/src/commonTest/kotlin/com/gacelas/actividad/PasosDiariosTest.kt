@@ -2,6 +2,7 @@ package com.gacelas.actividad
 
 import com.gacelas.actividad.domain.reglas.PasosDiarios
 import com.gacelas.actividad.domain.reglas.RegistroPasos
+import com.gacelas.shared.Fechas
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -49,6 +50,21 @@ class PasosDiariosTest {
         val r = PasosDiarios.registrar(r0, 100, hoy, ayer)
         assertEquals(PasosDiarios.DIAS_HISTORIAL, r.historial.size)
         assertEquals("2026-11-13", r.historial.keys.max())
+    }
+
+    @Test fun resumenDeLaSemana() {
+        // Miercoles: lunes 12.000, martes 4.000, hoy 2.000.
+        val miercoles = Fechas.sumarDias(Fechas.inicioDia(1_765_000_000_000L), 2 - Fechas.diaSemana(1_765_000_000_000L)) + 10 * 3_600_000L
+        val lunes = PasosDiarios.claveDia(Fechas.sumarDias(miercoles, -2))
+        val martes = PasosDiarios.claveDia(Fechas.sumarDias(miercoles, -1))
+        val r = RegistroPasos(dia = PasosDiarios.claveDia(miercoles), pasosHoy = 2_000, historial = mapOf(lunes to 12_000, martes to 4_000, "2000-01-01" to 50_000))
+        val res = PasosDiarios.resumenSemana(r, miercoles)
+        assertEquals(18_000, res.total)
+        assertEquals(6_000, res.promedio)
+        assertEquals(lunes, res.mejor?.clave)
+        assertEquals(1, res.diasMeta)
+        val ultimos = PasosDiarios.ultimosDias(r, miercoles, 3)
+        assertEquals(listOf(2_000, 4_000, 12_000), ultimos.map { it.pasos })
     }
 
     @Test fun textoConMiles() {

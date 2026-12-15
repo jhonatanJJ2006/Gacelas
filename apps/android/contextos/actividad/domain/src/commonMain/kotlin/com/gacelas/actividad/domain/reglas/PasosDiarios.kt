@@ -20,6 +20,10 @@ data class RegistroPasos(
     val historial: Map<String, Int> = emptyMap(),
 )
 
+data class DiaPasos(val clave: String, val inicioMs: Long, val pasos: Int)
+
+data class ResumenPasos(val total: Int, val promedio: Int, val mejor: DiaPasos?, val diasMeta: Int)
+
 object PasosDiarios {
     /** Meta diaria por defecto. */
     const val META = 10_000
@@ -58,6 +62,29 @@ object PasosDiarios {
             val clave = claveDia(Fechas.sumarDias(lunes, i))
             if (clave == r.dia) r.pasosHoy else r.historial[clave] ?: 0
         }
+    }
+
+    /** Ultimos [n] dias con su fecha, de hoy hacia atras; 0 en los dias sin datos. */
+    fun ultimosDias(r: RegistroPasos, ahoraMs: Long, n: Int = DIAS_HISTORIAL): List<DiaPasos> {
+        val hoy = Fechas.inicioDia(ahoraMs)
+        return (0 until n).map { i ->
+            val inicio = Fechas.sumarDias(hoy, -i)
+            val clave = claveDia(inicio)
+            DiaPasos(clave, inicio, if (clave == r.dia) r.pasosHoy else r.historial[clave] ?: 0)
+        }
+    }
+
+    /** Resumen de lunes a hoy: total, promedio por dia transcurrido, mejor dia y dias con la meta cumplida. */
+    fun resumenSemana(r: RegistroPasos, ahoraMs: Long, meta: Int = META): ResumenPasos {
+        val transcurridos = Fechas.diaSemana(ahoraMs) + 1
+        val dias = ultimosDias(r, ahoraMs, transcurridos)
+        val total = dias.sumOf { it.pasos }
+        return ResumenPasos(
+            total = total,
+            promedio = total / transcurridos,
+            mejor = dias.filter { it.pasos > 0 }.maxByOrNull { it.pasos },
+            diasMeta = dias.count { meta > 0 && it.pasos >= meta },
+        )
     }
 
     private fun Map<String, Int>.recortar(): Map<String, Int> =

@@ -111,11 +111,14 @@ private fun Context.actividad(): Activity? = when (this) {
 }
 
 /**
- * Estado del widget de pasos de Inicio y la accion para activarlo. Lee el sensor mientras Inicio esta
- * visible. Devuelve null en el widget si el telefono no tiene contador de pasos (o en previsualizaciones).
+ * Estado de los pasos para la interfaz: [registro] es null mientras falta el permiso; [activar] lo pide.
+ * pasosState() devuelve null cuando el telefono no tiene sensor de pasos (o en la vista previa).
  */
+class EstadoPasos(val registro: RegistroPasos?, val activar: () -> Unit)
+
+/** Lee el sensor mientras la pantalla que lo usa esta visible. */
 @Composable
-fun pasosInicioState(): Pair<PasosInicio?, () -> Unit> {
+fun pasosState(): EstadoPasos? {
     val ctx = LocalContext.current
     val vista = LocalInspectionMode.current
     val contador = remember(ctx) { if (vista) null else ContadorPasos.de(ctx).takeIf { it.disponible } }
@@ -143,10 +146,16 @@ fun pasosInicioState(): Pair<PasosInicio?, () -> Unit> {
     val activar: () -> Unit = remember(pedir) {
         { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) pedir.launch(Manifest.permission.ACTIVITY_RECOGNITION) }
     }
-    if (contador == null) return null to {}
+    if (contador == null) return null
     val registro by contador.registro.collectAsState()
+    return EstadoPasos(if (permiso.value) registro else null, activar)
+}
+
+/** Pasos para la fila de resumen de Inicio, y la accion que pide el permiso. */
+@Composable
+fun pasosInicioState(): Pair<PasosInicio?, () -> Unit> {
+    val estado = pasosState() ?: return null to {}
+    val r = estado.registro ?: return PasosInicio(hoy = null) to estado.activar
     val ahora = System.currentTimeMillis()
-    val pasos = if (!permiso.value) PasosInicio(hoy = null)
-    else PasosInicio(PasosDiarios.hoy(registro, ahora), PasosDiarios.semana(registro, ahora), Fechas.diaSemana(ahora))
-    return pasos to activar
+    return PasosInicio(PasosDiarios.hoy(r, ahora), PasosDiarios.semana(r, ahora), Fechas.diaSemana(ahora)) to estado.activar
 }

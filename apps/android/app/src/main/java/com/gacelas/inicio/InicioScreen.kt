@@ -73,6 +73,7 @@ fun InicioScreen(
     onProgreso: () -> Unit = {},
     onMapaVivo: () -> Unit = {},
     onSemana: () -> Unit = onProgreso,
+    onPasos: () -> Unit = {},
     onClima: (() -> Unit)? = null,
     onSeguridad: () -> Unit = onMapaVivo,
     onClubes: () -> Unit = onComunidad,
@@ -152,7 +153,7 @@ fun InicioScreen(
         nombre = perfil?.nombre?.substringBefore(' ')?.takeIf { it.isNotBlank() },
         onEventos = onEventos,
         eventosProximos = todos.count { !it.yaPaso() },
-        pasos = pasos, onActivarPasos = activarPasos,
+        pasos = pasos, onActivarPasos = activarPasos, onPasos = onPasos,
     )
 }
 
