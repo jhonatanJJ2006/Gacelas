@@ -388,7 +388,11 @@ export function CarreraEnCurso() {
               }
               color="text-c2-cielo"
             />
-            <DatoHoja etiqueta="Desnivel" valor={`+${Math.round(e.desnivelM)} m`} color="text-c2-menta" />
+            <DatoHoja
+              etiqueta="Desnivel"
+              valor={`+${Math.round(e.desnivelM)} m`}
+              color="text-c2-menta"
+            />
             <DatoHoja etiqueta="Calorías" valor={caloriasEstimadas(e.distanciaKm)} />
           </div>
           <div className="mt-3 flex items-end gap-1 h-6" data-testid="barras-parciales">

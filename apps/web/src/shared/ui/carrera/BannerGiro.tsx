@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react'
 
-/** Distancia corta para indicaciones: "250 m" o "1,2 km". */
-export function metrosTexto(m: number): string {
-  if (m < 1000) return `${Math.max(0, Math.round(m / 10) * 10)} m`
-  return `${(m / 1000).toLocaleString('es-EC', { maximumFractionDigits: 1 })} km`
-}
-
 /**
  * Indicacion de la ruta arriba del mapa: el proximo giro con su distancia en grande. Una sola
  * franja, para no tapar la calle que viene.
@@ -63,7 +57,9 @@ export function BannerGiro({
             {metros}
           </span>
           {detalle && (
-            <span className="ml-auto text-[11px] font-semibold text-c2-muted shrink-0">{detalle}</span>
+            <span className="ml-auto text-[11px] font-semibold text-c2-muted shrink-0">
+              {detalle}
+            </span>
           )}
         </div>
         <div className="mt-0.5 text-[14px] font-bold text-text-primary/90 truncate">{texto}</div>

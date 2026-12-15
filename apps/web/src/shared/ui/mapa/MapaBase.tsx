@@ -415,7 +415,13 @@ export function LineaPunteada({
       strokeOpacity: 0,
       icons: [
         {
-          icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: color, strokeWeight: 4, scale: 3 },
+          icon: {
+            path: 'M 0,-1 0,1',
+            strokeOpacity: 1,
+            strokeColor: color,
+            strokeWeight: 4,
+            scale: 3,
+          },
           offset: '0',
           repeat: '14px',
         },

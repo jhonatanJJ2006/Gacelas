@@ -60,7 +60,10 @@ export function giro(a: Coordenada, b: Coordenada, c: Coordenada): number {
 }
 
 /** Proyecta `p` sobre la ruta: metros desde el inicio y distancia a la ruta. */
-export function proyectar(trazo: Coordenada[], p: Coordenada): { avanceM: number; desvioM: number } {
+export function proyectar(
+  trazo: Coordenada[],
+  p: Coordenada
+): { avanceM: number; desvioM: number } {
   let mejor = Number.MAX_VALUE
   let avance = 0
   let acumulado = 0
@@ -84,9 +87,7 @@ export function proyectar(trazo: Coordenada[], p: Coordenada): { avanceM: number
 export function calcular(trazo: Coordenada[], posicion: Coordenada | null): Indicacion | null {
   if (trazo.length < 2) return null
   const total = longitudM(trazo)
-  const { avanceM, desvioM } = posicion
-    ? proyectar(trazo, posicion)
-    : { avanceM: 0, desvioM: 0 }
+  const { avanceM, desvioM } = posicion ? proyectar(trazo, posicion) : { avanceM: 0, desvioM: 0 }
   const restanteM = Math.max(0, total - avanceM)
   if (posicion && restanteM <= LLEGADA_M && desvioM <= DESVIO_M)
     return {
@@ -106,7 +107,15 @@ export function calcular(trazo: Coordenada[], posicion: Coordenada | null): Indi
     if (Math.abs(g) >= GIRO_MIN_GRADOS) {
       const lado = g > 0 ? 'derecha' : 'izquierda'
       const texto = Math.abs(g) >= 120 ? `Giro cerrado a la ${lado}` : `Gira a la ${lado}`
-      return { avanceM, restanteM, hastaGiroM: acumulado - avanceM, texto, lado, llegada: false, desvioM }
+      return {
+        avanceM,
+        restanteM,
+        hastaGiroM: acumulado - avanceM,
+        texto,
+        lado,
+        llegada: false,
+        desvioM,
+      }
     }
   }
   return {
@@ -142,7 +151,16 @@ export function caminoAlInicio(trazo: Coordenada[], posicion: Coordenada): Camin
   }
 }
 
-const PUNTOS_CARDINALES = ['norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste']
+const PUNTOS_CARDINALES = [
+  'norte',
+  'noreste',
+  'este',
+  'sureste',
+  'sur',
+  'suroeste',
+  'oeste',
+  'noroeste',
+]
 
 /** "hacia el noreste": para decir hacia donde caminar sin un servicio de direcciones. */
 export const haciaDonde = (rumbo: number) =>

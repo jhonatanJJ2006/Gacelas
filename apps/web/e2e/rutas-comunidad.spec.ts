@@ -22,7 +22,8 @@ test.describe('Rutas y comunidad', () => {
     await page.goto('/rutas/buscar')
     await page.getByRole('button', { name: /Ruta Universitaria Directa/ }).click()
     await page.getByRole('button', { name: /comenzar navegación/i }).click()
-    await expect(page.getByText(/siguiente giro en/i)).toBeVisible()
+    // Con ruta, primero lleva a su inicio sin grabar.
+    await expect(page.getByRole('heading', { name: 'Ir al inicio de la ruta' })).toBeVisible()
   })
 
   test('likes y eventos persisten', async ({ page }) => {

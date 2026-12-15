@@ -6,7 +6,8 @@ import { claveMapas, trazoDeOpcion } from '../../../shared/lib/mapas'
 import { pedirPermisoBrujula } from '../../../shared/lib/rumbo'
 import { MapaGoogle } from '../../../shared/ui/MapaGoogle'
 import { BotonVolverMapa } from '../../../shared/ui/BotonesMapa'
-import { BannerGiro, BotonRedondoMapa, metrosTexto } from '../../../shared/ui/carrera/BannerGiro'
+import { BannerGiro, BotonRedondoMapa } from '../../../shared/ui/carrera/BannerGiro'
+import { metrosTexto } from '../../../shared/ui/carrera/metrosTexto'
 import { HojaCarrera } from '../../../shared/ui/carrera/HojaCarrera'
 import { LineaPunteada } from '../../../shared/ui/mapa/MapaBase'
 import {
@@ -163,7 +164,11 @@ export function NavegacionRuta() {
     banner = (
       <BannerGiro
         icono={
-          guia.lado === 'derecha' ? 'turn_right' : guia.lado === 'izquierda' ? 'turn_left' : 'straight'
+          guia.lado === 'derecha'
+            ? 'turn_right'
+            : guia.lado === 'izquierda'
+              ? 'turn_left'
+              : 'straight'
         }
         metros={metrosTexto(guia.hastaGiroM)}
         texto={guia.texto}

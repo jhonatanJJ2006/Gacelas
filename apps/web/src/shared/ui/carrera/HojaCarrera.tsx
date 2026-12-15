@@ -62,7 +62,13 @@ export function HojaCarrera({
         </div>
       )}
       <div className="grid grid-cols-[1.25fr_1fr_1fr] items-end gap-2">
-        <Cifra etiqueta="Distancia" testId="distancia" unidad={unidad} grande color="text-c2-violeta">
+        <Cifra
+          etiqueta="Distancia"
+          testId="distancia"
+          unidad={unidad}
+          grande
+          color="text-c2-violeta"
+        >
           {distancia}
         </Cifra>
         <Cifra etiqueta="Ritmo" testId="ritmo" color="text-c2-menta">
@@ -158,7 +164,11 @@ function Cifra({
 }
 
 /** Dato secundario dentro de la hoja desplegada. */
-export function DatoHoja({ etiqueta, valor, color = 'text-text-primary' }: {
+export function DatoHoja({
+  etiqueta,
+  valor,
+  color = 'text-text-primary',
+}: {
   etiqueta: string
   valor: ReactNode
   color?: string
@@ -166,7 +176,9 @@ export function DatoHoja({ etiqueta, valor, color = 'text-text-primary' }: {
   return (
     <div className="rounded-[14px] bg-c2-s2/70 border border-c2-linea px-3 py-2">
       <div className="text-[10px] font-bold uppercase tracking-wider text-c2-muted">{etiqueta}</div>
-      <div className={`text-[18px] font-black italic tabular-nums leading-tight ${color}`}>{valor}</div>
+      <div className={`text-[18px] font-black italic tabular-nums leading-tight ${color}`}>
+        {valor}
+      </div>
     </div>
   )
 }

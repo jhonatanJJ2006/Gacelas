@@ -70,8 +70,7 @@ export function MapaGoogle({
   const lngVivo = posicion?.lng
   const ultimoRecorrido = puntos[puntos.length - 1] ?? null
   const ultimo = useMemo<Coordenada | null>(
-    () =>
-      latVivo != null && lngVivo != null ? { lat: latVivo, lng: lngVivo } : ultimoRecorrido,
+    () => (latVivo != null && lngVivo != null ? { lat: latVivo, lng: lngVivo } : ultimoRecorrido),
     [latVivo, lngVivo, ultimoRecorrido]
   )
   const rumboRecorrido = useMemo(() => rumboReciente(puntos), [puntos])

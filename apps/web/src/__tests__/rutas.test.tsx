@@ -59,7 +59,9 @@ describe('rutas', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: /comenzar navegación/i }))
     // Primero lleva al inicio de la ruta, sin grabar.
-    expect(await screen.findByRole('heading', { name: 'Ir al inicio de la ruta' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Ir al inicio de la ruta' })
+    ).toBeInTheDocument()
     expect(screen.getByText('Ruta Universitaria Directa')).toBeInTheDocument()
     expect(gps.geo.watchPosition).toHaveBeenCalled()
     expect(tracker.estado.fase).toBe('inactiva')
