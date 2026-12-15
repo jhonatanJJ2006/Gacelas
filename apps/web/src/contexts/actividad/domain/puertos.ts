@@ -1,6 +1,6 @@
 import type { Racha } from '../../../shared/kernel/rachas'
 import { type CarreraGuardada } from '../../../shared/kernel/tipos'
-import type { PuntoGps } from '../../../shared/lib/geo'
+import type { LecturaGps } from '../../../shared/lib/geo'
 
 /** Puerto de salida: fuente de posiciones GPS de la plataforma (navegador, Android, iOS). */
 export interface FuenteUbicacion {
@@ -8,7 +8,7 @@ export interface FuenteUbicacion {
   /** Empieza a observar posiciones. Devuelve la funcion para dejar de observar. */
   observar(opciones: {
     precisa: boolean
-    alPunto: (p: PuntoGps) => void
+    alPunto: (p: LecturaGps) => void
     alError: (mensaje: string) => void
   }): () => void
 }

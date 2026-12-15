@@ -289,26 +289,20 @@ private fun HojaMetricasC4(
             ChipHoja("Crono", Icons.Filled.Timer, "Ver cronómetro y parciales", onCrono, "boton-cronometro")
         }
         val km = e.parciales.filter { !it.manual }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(espacio)) {
-            // Distancia en degradado (con la barra del objetivo si hay) y ritmo y tiempo al lado.
-            Column(
-                Modifier.weight(1.3f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(com.gacelas.ui.components.GradienteC2)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                com.gacelas.ui.components.RotuloWidget(if (e.pausada) "En pausa" else "Distancia", color = GColors.OnPrimary.copy(alpha = 0.85f))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    com.gacelas.ui.components.TextoAjustableC2(Unidades.texto(e.distanciaKm, m).replace('.', ','), TextStyle(fontFamily = num, fontSize = if (bajo) 34.sp else 40.sp, lineHeight = if (bajo) 36.sp else 42.sp), GColors.OnPrimary,
-                        Modifier.weight(1f, fill = false).testTag("distancia"), minimo = 0.6f)
-                    Text(if (m) " km" else " mi", style = TextStyle(fontFamily = Inter, fontSize = 13.sp, fontWeight = FontWeight.Bold), color = GColors.OnPrimary.copy(alpha = 0.85f), modifier = Modifier.padding(bottom = 5.dp))
-                }
-                if (objetivo != null && objetivo.activo) objetivo.progreso(e)?.let {
-                    com.gacelas.ui.components.BarraProgresoTablero(it, Modifier.padding(top = 4.dp).testTag("objetivo-carrera"), color = GColors.OnPrimary, fondo = GColors.OnPrimary.copy(alpha = 0.25f))
-                }
-            }
-            com.gacelas.ui.components.CeldaTablero("Ritmo", formatearRitmo(Unidades.ritmo(e.ritmoActualSegKm ?: e.ritmoPromedioSegKm, m)), Modifier.weight(1f).fillMaxHeight(), unidad = Unidades.etiquetaRitmo(m),
-                color = GColorsC2.Menta, tamano = cifra, tag = "chip-Ritmo")
-            com.gacelas.ui.components.CeldaTablero("Tiempo", if (e.segundos < 3600) formatearMs(e.segundos) else e.tiempoTexto, Modifier.weight(1f).fillMaxHeight(), tamano = cifra, tag = "chip-Tiempo")
+        // Opcion A: tres cifras grandes en una sola fila, sin cajas, para leerlas de un vistazo
+        // corriendo y dejar libre casi todo el mapa.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Bottom) {
+            CifraHoja(if (e.pausada) "En pausa" else "Distancia", Unidades.texto(e.distanciaKm, m).replace('.', ','), if (m) "km" else "mi",
+                GColorsC2.Violeta, if (bajo) 34 else 40, Modifier.weight(1.25f), tag = "distancia", grande = true)
+            SeparadorCifras()
+            CifraHoja("Ritmo", formatearRitmo(Unidades.ritmo(e.ritmoActualSegKm ?: e.ritmoPromedioSegKm, m)), Unidades.etiquetaRitmo(m),
+                GColorsC2.Menta, cifra + 4, Modifier.weight(1f), tag = "chip-Ritmo")
+            SeparadorCifras()
+            CifraHoja("Tiempo", if (e.segundos < 3600) formatearMs(e.segundos) else e.tiempoTexto, "",
+                GColors.TextPrimary, cifra + 4, Modifier.weight(1f), tag = "chip-Tiempo")
+        }
+        if (objetivo != null && objetivo.activo) objetivo.progreso(e)?.let {
+            com.gacelas.ui.components.BarraProgresoTablero(it, Modifier.testTag("objetivo-carrera"), color = GColorsC2.Violeta, fondo = GColors.TextPrimary.copy(alpha = 0.12f))
         }
         AnimatedVisibility(expandida, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -342,6 +336,31 @@ private fun HojaMetricasC4(
             com.gacelas.ui.components.BotonCuadroTablero("Terminar", Icons.Filled.Flag, onTerminar, tag = "boton-stop", descripcion = "Terminar carrera", alto = 52.dp)
         }
     }
+}
+
+/**
+ * Una cifra de la hoja de carrera: rotulo pequeno arriba y el numero grande en cursiva, con su unidad.
+ * [grande] usa el texto ajustable para que la distancia quepa aunque tenga muchos digitos.
+ */
+@Composable
+private fun CifraHoja(rotulo: String, valor: String, unidad: String, color: Color, tamano: Int, modifier: Modifier, tag: String, grande: Boolean = false) {
+    Column(modifier.padding(horizontal = 6.dp)) {
+        Text(rotulo.uppercase(), style = etiqueta.copy(fontWeight = FontWeight.ExtraBold), color = GColorsC2.Muted, maxLines = 1)
+        Row(verticalAlignment = Alignment.Bottom) {
+            val estilo = TextStyle(fontFamily = num, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.Black,
+                fontSize = tamano.sp, lineHeight = (tamano + 2).sp)
+            if (grande) com.gacelas.ui.components.TextoAjustableC2(valor, estilo, color, Modifier.weight(1f, fill = false).testTag(tag), minimo = 0.6f)
+            else Text(valor, style = estilo, color = color, maxLines = 1, modifier = Modifier.testTag(tag))
+            if (unidad.isNotEmpty()) Text(" $unidad", style = TextStyle(fontFamily = Inter, fontSize = 11.sp, fontWeight = FontWeight.Bold), color = GColorsC2.Muted,
+                maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+        }
+    }
+}
+
+/** Linea fina entre las cifras de la hoja. */
+@Composable
+private fun SeparadorCifras() {
+    Box(Modifier.padding(vertical = 4.dp).width(1.dp).fillMaxHeight().background(GColors.TextPrimary.copy(alpha = 0.12f)))
 }
 
 /** Chip pequeno de la cabecera de la hoja (Voz, Crono). */

@@ -90,7 +90,10 @@ class LocationService : Service() {
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             result.locations.forEach { l ->
-                tracker.registrarPunto(PuntoGps(l.latitude, l.longitude, l.time, l.accuracy, if (l.hasAltitude()) l.altitude else null))
+                // Velocidad y curso del propio GPS: mueven el punto y la flecha del mapa con mas fidelidad.
+                val velocidad = if (l.hasSpeed()) l.speed.toDouble() else null
+                val curso = if (l.hasBearing() && (velocidad ?: 0.0) >= 1.0) l.bearing else null
+                tracker.registrarPunto(PuntoGps(l.latitude, l.longitude, l.time, l.accuracy, if (l.hasAltitude()) l.altitude else null), velocidad, curso)
             }
             // Solo el ultimo punto del lote, y solo si la precision es razonable (< 50 m).
             result.lastLocation?.takeIf { !it.hasAccuracy() || it.accuracy < 50f }?.let { alertasZona.punto(it.latitude, it.longitude) }

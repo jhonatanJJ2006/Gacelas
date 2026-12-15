@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { haversineM } from '../lib/geo'
+import { haversineM, type PosicionVivo } from '../lib/geo'
 import { rumboReciente, tieneMapIdPropio, tramosPorRitmo } from '../lib/mapaEstilo'
 import { type Coordenada } from '../lib/mapas'
 import { combinar, useRumboSensor } from '../lib/rumbo'
@@ -38,6 +38,8 @@ export function MapaGoogle({
   adelanteM,
   recentrar = 0,
   paddingEncuadre,
+  posicion = null,
+  inicioPlan = false,
 }: {
   puntos: PuntoMapa[]
   alternativa: ReactNode
@@ -55,20 +57,37 @@ export function MapaGoogle({
   recentrar?: number
   /** Espacio que tapan paneles sobre el mapa; la ruta se encuadra en la franja libre. */
   paddingEncuadre?: number | Partial<PaddingMapa>
+  /**
+   * Donde esta el corredor ahora (posicion filtrada). Mueve el punto y la camara aunque la lectura
+   * no sume distancia; sin ella se usa el ultimo punto del recorrido.
+   */
+  posicion?: PosicionVivo | null
+  /** Marca el inicio de la ruta planificada con su pin. */
+  inicioPlan?: boolean
 }) {
   const tramos = useMemo(() => tramosPorRitmo(puntos), [puntos])
-  const ultimo = puntos[puntos.length - 1] ?? null
-  const rumboGps = useMemo(() => rumboReciente(puntos), [puntos])
+  const latVivo = posicion?.lat
+  const lngVivo = posicion?.lng
+  const ultimoRecorrido = puntos[puntos.length - 1] ?? null
+  const ultimo = useMemo<Coordenada | null>(
+    () =>
+      latVivo != null && lngVivo != null ? { lat: latVivo, lng: lngVivo } : ultimoRecorrido,
+    [latVivo, lngVivo, ultimoRecorrido]
+  )
+  const rumboRecorrido = useMemo(() => rumboReciente(puntos), [puntos])
+  // El curso que mide el propio GPS es mas fiel que el calculado entre puntos.
+  const rumboGps = posicion?.rumboGps ?? rumboRecorrido
   const rumboSensor = useRumboSensor(seguir)
   const ultimoPunto = puntos[puntos.length - 1]
   const penultimo = puntos[puntos.length - 2]
   const velocidad =
-    ultimoPunto?.tiempoMs != null &&
+    posicion?.velocidadMs ??
+    (ultimoPunto?.tiempoMs != null &&
     penultimo?.tiempoMs != null &&
     ultimoPunto.tiempoMs > penultimo.tiempoMs
       ? haversineM(penultimo.lat, penultimo.lng, ultimoPunto.lat, ultimoPunto.lng) /
         ((ultimoPunto.tiempoMs - penultimo.tiempoMs) / 1000)
-      : null
+      : null)
   const rumbo = combinar(rumboSensor, rumboGps ?? null, velocidad)
   const [siguiendo, setSiguiendo] = useState(true)
   const [sin3d, setSin3d] = useState(false)
@@ -81,7 +100,7 @@ export function MapaGoogle({
   const vector = modo3d && tieneMapIdPropio()
   return (
     <MapaBase
-      centro={puntos[0]}
+      centro={puntos[0] ?? ultimo ?? plan?.[0]}
       zoom={zoom}
       modo3d={modo3d}
       className={className}
@@ -95,6 +114,7 @@ export function MapaGoogle({
       }
     >
       {plan && <RutaPlan camino={plan} />}
+      {plan && inicioPlan && plan.length > 1 && <Pin pos={plan[0]} tipo="inicio" />}
       <RutaEstilizada tramos={tramos} />
       {!seguir && puntos.length > 0 && <EncuadrarRuta puntos={puntos} padding={paddingEncuadre} />}
       {!seguir && puntos.length > 1 && <Pin pos={puntos[0]} tipo="inicio" />}
@@ -104,7 +124,7 @@ export function MapaGoogle({
         (con3d && vector ? (
           <Corredor3DMapa pos={ultimo} rumbo={rumbo} ritmoSegKm={ritmoSegKm} onFallo={fallo3d} />
         ) : modo3d && siguiendo ? null : (
-          <Puck pos={ultimo} rumbo={rumbo} />
+          <Puck pos={ultimo} rumbo={rumbo} precisionM={posicion?.precisionM ?? null} />
         ))}
       {seguir && (
         <SeguirCamara

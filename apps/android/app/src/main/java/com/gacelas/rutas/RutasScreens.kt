@@ -3,6 +3,8 @@ package com.gacelas.rutas
 import com.gacelas.shared.decimalEs
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import kotlin.math.roundToInt
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Map
@@ -452,9 +454,11 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
     val ajustes by ajustesState()
     val m = ajustes.unidadesMetricas
     var vista3d by rememberSaveable { mutableStateOf(true) }
-    // Al entrar a la navegacion se empieza a grabar la carrera con GPS real si hay permiso.
-    LaunchedEffect(Unit) {
-        if (!estado.activa && LocationService.tienePermiso(context)) empezarCarrera(context, tracker)
+    // Con ruta, la carrera no se graba hasta llegar a su inicio (o hasta que el corredor decida
+    // empezar donde esta). Si ya habia una carrera en curso, se sigue grabando.
+    var irAlInicio by rememberSaveable { mutableStateOf(!tracker.estado.value.activa) }
+    LaunchedEffect(irAlInicio) {
+        if (!irAlInicio && !tracker.estado.value.activa && LocationService.tienePermiso(context)) empezarCarrera(context, tracker)
     }
     MantenerPantallaEncendida()
     RelojCarrera(tracker, estado)
@@ -467,14 +471,30 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
     val ruta = remember(remotas, locales, guardadas) { rutasNavegables(remotas, locales, guardadas).firstOrNull { it.id == idRuta } }
     val trazo = ruta?.trazo.orEmpty()
     val plan = remember(trazo) { trazo.map { org.maplibre.android.geometry.LatLng(it.first, it.second) } }
-    val ultimo = estado.puntos.lastOrNull()
-    val guia = remember(trazo, ultimo) { com.gacelas.rutas.domain.reglas.Guia.calcular(trazo, ultimo?.let { it.lat to it.lng }) }
+    // Camino al inicio: solo se observa la posicion, sin grabar.
+    val antes by com.gacelas.core.location.rememberUbicacionEnVivo(irAlInicio)
+    // Para decidir la llegada vale la lectura cruda (el filtro va unos metros por detras).
+    val alInicio = antes?.takeIf { irAlInicio }?.let { com.gacelas.rutas.domain.reglas.Guia.caminoAlInicio(trazo, it.cruda.lat to it.cruda.lng) }
+    val llego = alInicio?.llegaste == true && (antes?.cruda?.precisionM ?: 99f) <= com.gacelas.actividad.domain.reglas.ReglasGps.PRECISION_MAX_M
+    // Al llegar al inicio la carrera empieza sola.
+    LaunchedEffect(llego) { if (llego) irAlInicio = false }
+    // Posicion del corredor: la filtrada en vivo y, si aun no hay, el ultimo punto grabado.
+    val ultimo = estado.posicion?.let { it.lat to it.lng } ?: estado.puntos.lastOrNull()?.let { it.lat to it.lng }
+    val guia = remember(trazo, ultimo, irAlInicio) { if (irAlInicio) null else com.gacelas.rutas.domain.reglas.Guia.calcular(trazo, ultimo) }
     val fueraDeRuta = guia != null && ultimo != null && guia.desvioM > com.gacelas.rutas.domain.reglas.Guia.DESVIO_M
+    val vivo = if (irAlInicio) antes?.vivo else estado.posicion
     Box(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
         val clip = MapaMat.clipPorRitmo(estado.ritmoActualSegKm)
         if (Mapas.configurado()) {
             // Estilo navegacion: mapa inclinado con el rumbo arriba, ruta brillante por delante y el corredor 3D en el mapa.
-            MapaGacelas(estado.puntos.aLatLng(), Modifier.fillMaxSize(), seguir = true, zoom = 17f, modo3d = vista3d, ritmoSegKm = estado.ritmoActualSegKm, plan = plan, adelanteM = 120.0) { }
+            val aqui = vivo?.let { org.maplibre.android.geometry.LatLng(it.lat, it.lng) }
+            MapaGacelas(
+                estado.puntos.aLatLng(), Modifier.fillMaxSize(), seguir = true, zoom = 17f, modo3d = vista3d && !irAlInicio,
+                ritmoSegKm = estado.ritmoActualSegKm, plan = plan, adelanteM = 120.0,
+                posicion = aqui, precisionM = vivo?.precisionM, rumboGpsVivo = vivo?.rumboGps, velocidadVivoMs = vivo?.velocidadMs,
+                inicioPlan = true,
+                lineaAlInicio = if (irAlInicio && aqui != null && plan.isNotEmpty()) listOf(aqui, plan.first()) else emptyList(),
+            ) { }
         } else {
             MapaPlaceholder(rutaPrincipal = true)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, GColors.BgPrimary.copy(alpha = 0.6f)))))
@@ -488,7 +508,29 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
                 if (estado.segundos > 0) terminarCarrera(context, tracker) else descartarCarrera(context, tracker)
                 onCerrar(estado.segundos > 0)
             })
-            Tarjeta(fondo = GColors.Secondary700, borde = null) {
+            if (irAlInicio) Tarjeta(fondo = GColors.C2Card, borde = null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // La flecha apunta hacia el inicio (rumbo desde el norte).
+                    Box(Modifier.rotate((alInicio?.rumbo ?: 0.0).toFloat())) {
+                        IconoCirculo(Icons.Filled.Navigation, GColors.C2Menta.copy(alpha = 0.2f), GColors.C2Menta, 44.dp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            alInicio?.let { metrosTexto(it.distanciaM) } ?: "Ir al inicio",
+                            style = GType.headlineSm, color = GColors.C2Menta, modifier = Modifier.testTag("distancia-inicio"),
+                        )
+                        Text(
+                            when {
+                                alInicio != null -> "Camina ${com.gacelas.rutas.domain.reglas.Guia.haciaDonde(alInicio.rumbo)} hasta el inicio · ${alInicio.minutosCaminando} min a pie"
+                                !LocationService.tienePermiso(context) -> "Activa la ubicación para guiarte al inicio"
+                                else -> "Buscando tu ubicación…"
+                            },
+                            style = GType.bodyMd, color = GColors.TextPrimary,
+                        )
+                    }
+                }
+            } else Tarjeta(fondo = GColors.Secondary700, borde = null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconoCirculo(Icons.Filled.Navigation, GColors.TextPrimary.copy(alpha = 0.2f), GColors.TextPrimary, 44.dp)
                     Spacer(Modifier.width(12.dp))
@@ -499,7 +541,7 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
                                 guia == null -> "--"
                                 guia.llegada -> "Destino"
                                 fueraDeRuta -> "Fuera de ruta"
-                                else -> "${guia.hastaGiroM.toInt()} metros"
+                                else -> metrosTexto(guia.hastaGiroM)
                             },
                             style = GType.headlineSm, color = GColors.TextPrimary,
                         )
@@ -516,13 +558,21 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (Mapas.configurado()) {
+                if (Mapas.configurado() && !irAlInicio) {
                     Pastilla("3D", vista3d, { vista3d = true })
                     Pastilla("2D", !vista3d, { vista3d = false })
                 }
             }
         }
-        Column(
+        if (irAlInicio) Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(GColors.BgSecondary.copy(alpha = 0.95f)).navigationBarsPadding().padding(16.dp).testTag("hoja-ir-al-inicio"),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Ir al inicio de la ruta", style = GType.headlineSm, color = GColors.TextPrimary)
+            Text("Sigue la línea punteada hasta el punto verde. La carrera empieza sola cuando llegas al inicio.", style = GType.bodyMd, color = GColors.TextSecondary)
+            com.gacelas.ui.components.BotonPrimario("Empezar desde aquí", { irAlInicio = false }, Modifier.fillMaxWidth().testTag("empezar-desde-aqui"))
+        } else Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(GColors.BgSecondary.copy(alpha = 0.95f)).navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -550,6 +600,10 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
         }
     }
 }
+
+/** "250 m" (redondeado a 10 m) o "1,6 km", como el banner de la web. */
+internal fun metrosTexto(m: Double): String =
+    if (m < 1000) "${((m / 10).roundToInt() * 10)} m" else "${((m / 100).roundToInt() / 10.0).toString().replace('.', ',')} km"
 
 /** Hoja modal con el resumen de la ruta: cifras, descripcion y acciones (correr, guardar, detalle completo). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

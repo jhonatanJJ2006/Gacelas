@@ -2,6 +2,7 @@ package com.gacelas.actividad.domain
 
 import com.gacelas.actividad.domain.modelo.Carrera
 import com.gacelas.actividad.domain.modelo.Distancia
+import com.gacelas.actividad.domain.reglas.FiltroGps
 import com.gacelas.actividad.domain.modelo.Parcial
 import com.gacelas.actividad.domain.modelo.PuntoGps
 import com.gacelas.actividad.domain.modelo.Ritmo
@@ -19,6 +20,18 @@ import kotlinx.coroutines.flow.update
 
 enum class FaseCarrera { Inactiva, Corriendo, Pausada, Terminada }
 
+/** Donde esta el corredor ahora: posicion filtrada para el mapa (no cuenta para la distancia). */
+data class PosicionVivo(
+    val lat: Double,
+    val lng: Double,
+    val tiempoMs: Long,
+    val precisionM: Float,
+    /** Velocidad que mide el propio GPS (m/s), o null si no la da. */
+    val velocidadMs: Double? = null,
+    /** Curso que mide el propio GPS (grados desde el norte), o null si no lo da. */
+    val rumboGps: Float? = null,
+)
+
 data class EstadoCarrera(
     val fase: FaseCarrera = FaseCarrera.Inactiva,
     val inicioMs: Long = 0L,
@@ -29,6 +42,8 @@ data class EstadoCarrera(
     val parciales: List<Parcial> = emptyList(),
     val ultimaPrecisionM: Float? = null,
     val ritmoActualSegKm: Int? = null,
+    /** Posicion filtrada para el punto y la camara del mapa; se mueve aunque el punto no cuente. */
+    val posicion: PosicionVivo? = null,
 ) {
     val activa: Boolean get() = fase == FaseCarrera.Corriendo || fase == FaseCarrera.Pausada
     val pausada: Boolean get() = fase == FaseCarrera.Pausada
@@ -60,8 +75,10 @@ class SesionCarrera(
     private var desdeMs: Long? = null
     private var ultimoValido: PuntoGps? = null
     private var segundosUltimoParcial = 0
+    private val filtro = FiltroGps()
 
     fun iniciar() {
+        filtro.reiniciar()
         acumuladoMs = 0L
         desdeMs = reloj()
         ultimoValido = null
@@ -95,19 +112,39 @@ class SesionCarrera(
         _estado.update { it.copy(segundos = seg) }
     }
 
-    /** Registra un punto GPS. Ignora puntos imprecisos, ruido y saltos imposibles. */
-    fun registrarPunto(p: PuntoGps) {
+    /** Posicion filtrada para el mapa con la lectura nueva (o la anterior si la lectura es mala). */
+    private fun posicionCon(p: PuntoGps, velocidadMs: Double?, rumboGps: Float?): PosicionVivo? {
+        if (p.precisionM > ReglasGps.PRECISION_VISTA_M) return _estado.value.posicion
+        val f = filtro.procesar(p.lat, p.lng, p.tiempoMs, p.precisionM)
+        return PosicionVivo(f.lat, f.lng, p.tiempoMs, p.precisionM, velocidadMs, rumboGps)
+    }
+
+    /**
+     * Registra un punto GPS. Ignora puntos imprecisos, ruido y saltos imposibles. [velocidadMs] y
+     * [rumboGps] son los que mide el propio GPS; solo mueven el punto del mapa.
+     */
+    fun registrarPunto(p: PuntoGps, velocidadMs: Double? = null, rumboGps: Float? = null) {
         val e = _estado.value
-        if (e.fase != FaseCarrera.Corriendo) return
+        if (!e.activa) return
+        val posicion = posicionCon(p, velocidadMs, rumboGps)
+        // En pausa el punto del mapa sigue al corredor, pero no se suma nada.
+        if (e.fase != FaseCarrera.Corriendo) {
+            if (posicion != e.posicion) _estado.update { it.copy(posicion = posicion) }
+            return
+        }
         actualizarTiempo()
         if (ReglasGps.impreciso(p)) {
-            _estado.update { it.copy(ultimaPrecisionM = p.precisionM) }
+            _estado.update { it.copy(ultimaPrecisionM = p.precisionM, posicion = posicion) }
             return
         }
         val previo = ultimoValido
         if (previo == null) {
+            if (!ReglasGps.primerPuntoValido(p, milisegundos())) {
+                _estado.update { it.copy(ultimaPrecisionM = p.precisionM, posicion = posicion) }
+                return
+            }
             ultimoValido = p
-            _estado.update { it.copy(puntos = it.puntos + p, ultimaPrecisionM = p.precisionM) }
+            _estado.update { it.copy(puntos = it.puntos + p, ultimaPrecisionM = p.precisionM, posicion = posicion) }
             return
         }
         val d = Geo.haversineM(previo, p)
@@ -115,7 +152,7 @@ class SesionCarrera(
             // Quieto: sin puntos validos el ritmo "actual" se quedaba con el ultimo valor y el mapa 3D
             // creia que seguias corriendo (rumbo del GPS en vez de la brujula). Se borra tras PARADO_MS.
             val parado = ReglasGps.parado(previo, p)
-            _estado.update { it.copy(ultimaPrecisionM = p.precisionM, ritmoActualSegKm = if (parado) null else it.ritmoActualSegKm) }
+            _estado.update { it.copy(ultimaPrecisionM = p.precisionM, ritmoActualSegKm = if (parado) null else it.ritmoActualSegKm, posicion = posicion) }
             return
         }
         ultimoValido = p
@@ -135,6 +172,7 @@ class SesionCarrera(
                 parciales = parciales,
                 ultimaPrecisionM = p.precisionM,
                 ritmoActualSegKm = ReglasRitmo.ventana(puntos),
+                posicion = posicion,
             )
         }
     }
@@ -155,6 +193,7 @@ class SesionCarrera(
     }
 
     fun reiniciar() {
+        filtro.reiniciar()
         acumuladoMs = 0L
         desdeMs = null
         ultimoValido = null
