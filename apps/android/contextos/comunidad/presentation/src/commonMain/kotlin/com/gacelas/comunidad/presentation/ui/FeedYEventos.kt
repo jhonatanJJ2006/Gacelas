@@ -519,7 +519,7 @@ fun EventosContenido(
                     grupo.eventos.chunked(2).forEach { par ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             par.forEach { e ->
-                                Box(Modifier.weight(1f).entradaLista(lista.indexOf(e))) { TarjetaPortada(e, trazo(e), e.id in inscritos, onClick = { onEvento(e.id) }) }
+                                Box(Modifier.weight(1f).entradaLista(lista.indexOf(e))) { TarjetaPortada(e, trazo(e), e.id in inscritos, onClick = { onEvento(e.id) }, accion = { accion(e) }) }
                             }
                             if (par.size == 1) Spacer(Modifier.weight(1f))
                         }

@@ -123,7 +123,20 @@ export function lunesDe(ms: number) {
 }
 
 const DIA_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
-const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+const MES_CORTO = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+]
 
 /** Rango de la semana que empieza en ese lunes: "lun 14 – dom 20" o "lun 28 dic – dom 3 ene". */
 export function rangoSemana(lunesMs: number) {

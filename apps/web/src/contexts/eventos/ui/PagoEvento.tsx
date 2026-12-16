@@ -63,7 +63,8 @@ export function BotonPago({
           : 'Enviar otro comprobante'
         : corto
           ? 'Inscribirse'
-          : (etiqueta ?? `Inscribirme · ${textoPrecio(evento.esPagado, evento.precio, evento.moneda)}`)}
+          : (etiqueta ??
+            `Inscribirme · ${textoPrecio(evento.esPagado, evento.precio, evento.moneda)}`)}
     </button>
   )
 }

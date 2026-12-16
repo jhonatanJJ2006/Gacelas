@@ -46,7 +46,7 @@ describe('eventos por semana', () => {
         ev('e', ms(2026, 12, 9)),
         ev('f'),
       ],
-      ms(2026, 12, 16, 10),
+      ms(2026, 12, 16, 10)
     )
     expect(g.map((x) => x.nombre)).toEqual([
       'Esta semana',
@@ -65,7 +65,7 @@ describe('eventos por semana', () => {
       ritmoMedio([
         { segundos: 1500, distanciaKm: 5 },
         { segundos: 600, distanciaKm: 0 },
-      ]),
+      ])
     ).toBe(300)
     expect(ritmoMedio([{ segundos: 200, distanciaKm: 0.5 }])).toBeNull()
     expect(ritmoMedio([])).toBeNull()

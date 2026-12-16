@@ -90,7 +90,10 @@ export function BarraCupo({
       aria-hidden="true"
       className={`block h-1.5 rounded-full bg-white/15 overflow-hidden ${className}`}
     >
-      <span className={`block h-full rounded-full ${COLOR_TIPO[tipo]}`} style={{ width: `${pct}%` }} />
+      <span
+        className={`block h-full rounded-full ${COLOR_TIPO[tipo]}`}
+        style={{ width: `${pct}%` }}
+      />
     </span>
   )
 }
@@ -170,12 +173,16 @@ export function TarjetaPortada({
   ruta,
   inscrito,
   pendiente,
+  participantes,
+  accion,
   indice = 0,
 }: {
   evento: Evento
   ruta?: Ruta
   inscrito: boolean
   pendiente?: boolean
+  participantes: number
+  accion?: ReactNode
   indice?: number
 }) {
   const tipo = tipoDe(evento)
@@ -238,6 +245,17 @@ export function TarjetaPortada({
           </span>
         </span>
       </Link>
+      <div className="mt-2 flex items-center justify-between gap-2 min-w-0">
+        <span className="inline-flex items-center gap-1 text-[12px] text-c2-muted min-w-0">
+          <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+            group
+          </span>
+          <span className="tabular-nums">
+            {evento.cupo != null ? `${participantes}/${evento.cupo}` : `${participantes}`}
+          </span>
+        </span>
+        {accion && <div className="shrink-0">{accion}</div>}
+      </div>
     </article>
   )
 }

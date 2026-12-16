@@ -147,8 +147,32 @@ internal fun FondoEvento(
 
 /** Portada 4:5 de la primera semana: fecha, estado o precio, titulo, datos y tipo. */
 @Composable
-internal fun TarjetaPortada(e: Evento, trazo: TrazoEvento?, inscrito: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).semantics { contentDescription = "Ver ${e.titulo}" }.testTag("portada-evento-semana")) {
+internal fun TarjetaPortada(
+    e: Evento,
+    trazo: TrazoEvento?,
+    inscrito: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accion: (@Composable () -> Unit)? = null,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PortadaSemana(e, trazo, inscrito, onClick)
+        if (accion != null) {
+            val total = totalInscritos(e, inscrito)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    e.cupo?.let { "$total/$it" } ?: "$total",
+                    style = GType.labelMd, color = GColors.C2Muted, modifier = Modifier.weight(1f),
+                )
+                accion()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PortadaSemana(e: Evento, trazo: TrazoEvento?, inscrito: Boolean, onClick: () -> Unit) {
+    BoxWithConstraints(Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).semantics { contentDescription = "Ver ${e.titulo}" }.testTag("portada-evento-semana")) {
         FondoEvento(e, trazo, maxWidth * 1.25f, forma = RoundedCornerShape(16.dp), grosor = 2.dp) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Transparent, 1f to VeloOscuro)))
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Top) {

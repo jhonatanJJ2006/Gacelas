@@ -57,7 +57,11 @@ export function DetalleEvento() {
   const ritmo = ritmoMedio(carreras)
   const minutos = ritmo != null ? Math.round((evento.distanciaKm * ritmo) / 60) : null
   const comoLlegar = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${evento.ubicacion}, Loja, Ecuador`)}`
-  const estadoTexto = evento.pasado ? 'Finalizado' : lleno ? 'Lista de espera' : 'Inscripción abierta'
+  const estadoTexto = evento.pasado
+    ? 'Finalizado'
+    : lleno
+      ? 'Lista de espera'
+      : 'Inscripción abierta'
   const precio = textoPrecio(evento.esPagado, evento.precio, evento.moneda)
 
   return (
@@ -197,7 +201,10 @@ export function DetalleEvento() {
             {(
               [
                 [String(evento.distanciaKm), 'km'],
-                [ruta ? `+${Math.round(ruta.elevacionM)}` : 'Sin ruta', ruta ? 'm desnivel' : 'desnivel'],
+                [
+                  ruta ? `+${Math.round(ruta.elevacionM)}` : 'Sin ruta',
+                  ruta ? 'm desnivel' : 'desnivel',
+                ],
                 minutos != null
                   ? [String(minutos), 'min a tu ritmo']
                   : [String(participantes), 'inscritos'],
@@ -245,7 +252,10 @@ export function DetalleEvento() {
                 ))}
               </div>
               <div className="min-w-0">
-                <div className="text-[14px] font-bold text-text-primary" data-testid="participantes">
+                <div
+                  className="text-[14px] font-bold text-text-primary"
+                  data-testid="participantes"
+                >
                   {cupo != null
                     ? `${participantes} inscritos de ${cupo}`
                     : `${participantes} inscritos`}

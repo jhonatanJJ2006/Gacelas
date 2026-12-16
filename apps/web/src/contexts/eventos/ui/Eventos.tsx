@@ -249,7 +249,10 @@ export function Eventos() {
             className={`h-9 px-2 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors ${pestana === p ? 'bg-c2-morado/25 text-text-primary ring-1 ring-c2-morado/60' : 'text-c2-muted hover:text-text-primary'}`}
           >
             {p}
-            <span aria-hidden="true" className={pestana === p ? 'text-c2-violeta' : 'text-c2-muted'}>
+            <span
+              aria-hidden="true"
+              className={pestana === p ? 'text-c2-violeta' : 'text-c2-muted'}
+            >
               {` ${conteos[p]}`}
             </span>
           </button>
@@ -330,6 +333,8 @@ export function Eventos() {
                         ruta={rutaDe(evento)}
                         inscrito={inscritos.includes(evento.id)}
                         pendiente={pagos[evento.id]?.estado === 'pendiente'}
+                        participantes={van(evento)}
+                        accion={accion(evento)}
                       />
                     ))}
                   </div>
@@ -573,7 +578,12 @@ function ProximoMovil({ evento, ruta }: { evento: Evento; ruta?: Ruta }) {
       className="mt-3 flex items-center gap-3 p-2.5 rounded-2xl border border-c2-menta/45 bg-c2-menta/10"
     >
       <span className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-c2-s2">
-        <FondoEvento evento={evento} ruta={ruta} grosor={8} className="absolute inset-0 w-full h-full" />
+        <FondoEvento
+          evento={evento}
+          ruta={ruta}
+          grosor={8}
+          className="absolute inset-0 w-full h-full"
+        />
       </span>
       <span className="flex-1 min-w-0">
         <span className="block text-[10.5px] font-bold tracking-wide text-c2-menta">
@@ -712,7 +722,12 @@ function HeroEvento({
               <div className="text-[13px] font-bold tabular-nums" data-testid="inscritos-hero">
                 {evento.cupo != null ? `${participantes} / ${evento.cupo}` : `${participantes} van`}
               </div>
-              <BarraCupo inscritos={participantes} cupo={evento.cupo} tipo={tipo} className="w-20 mt-1" />
+              <BarraCupo
+                inscritos={participantes}
+                cupo={evento.cupo}
+                tipo={tipo}
+                className="w-20 mt-1"
+              />
             </div>
           </div>
           <div className="flex items-center gap-2">
