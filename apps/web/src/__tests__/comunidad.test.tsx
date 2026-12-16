@@ -17,7 +17,8 @@ describe('comunidad', () => {
 
   it('feed con mis carreras publicas, likes, comentarios y ocultar', async () => {
     renderRuta('/comunidad')
-    expect(await screen.findByText(/Mi fondo/)).toBeInTheDocument()
+    // El titulo sale en el mapa de la carrera y en el pie del post.
+    expect(await screen.findAllByText(/Mi fondo/)).not.toHaveLength(0)
     expect(screen.queryByText(/Secreta/)).not.toBeInTheDocument()
     expect(screen.getAllByTestId('publicacion')).toHaveLength(3)
 

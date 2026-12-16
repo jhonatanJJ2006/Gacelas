@@ -37,7 +37,7 @@ function BloqueFecha({ ms, grande = false }: { ms?: number; grande?: boolean }) 
 // Fotos de rutas pedidas una sola vez por sesion (route_photos, la mas reciente primero).
 const fotosRuta = new Map<string, Promise<string | null>>()
 /** Primera foto de una ruta; null mientras carga o si no tiene. */
-export function useFotoRuta(rutaId: string | null | undefined): string | null {
+function useFotoRuta(rutaId: string | null | undefined): string | null {
   const [foto, setFoto] = useState<string | null>(null)
   useEffect(() => {
     setFoto(null)
@@ -177,7 +177,7 @@ export function TarjetaEncuentro({
 }
 
 /** Color de un tramo: lento en magenta, medio en violeta y rapido en menta. */
-export function colorRitmo(t: number) {
+function colorRitmo(t: number) {
   const tramos: [number, [number, number, number]][] = [
     [0, [236, 72, 153]],
     [0.5, [168, 85, 247]],
@@ -436,7 +436,11 @@ export function MediaCarrera({
         {ruta && foto && (
           <p className="text-[11.5px] font-semibold text-white/85 mb-1 truncate">{ruta.nombre}</p>
         )}
-        <p className="font-display italic uppercase text-white text-[26px] leading-[1.05] mb-2.5 line-clamp-2">
+        {/* Repite el pie del post: se oculta al lector de pantalla para no leerlo dos veces. */}
+        <p
+          aria-hidden="true"
+          className="font-display italic uppercase text-white text-[26px] leading-[1.05] mb-2.5 line-clamp-2"
+        >
           {titulo}
         </p>
         <CifrasVidrio
