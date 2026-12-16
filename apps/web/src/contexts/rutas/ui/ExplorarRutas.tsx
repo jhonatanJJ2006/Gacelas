@@ -6,8 +6,15 @@ import type { SeguridadRuta } from '../../../app/datosApp'
 import { ritmoHistorico } from '../../../app/inicio/PanelesInicio'
 import { useRutaSugerida } from '../../../app/inicio/SeccionesInicio'
 import { useActividad } from '../../actividad/api'
-import { CATEGORIAS_RUTA, ordenarPorCercania } from '../domain/rutas'
-import { ChipDificultad, fotoPortada, PortadaRuta, TrazoVidrio } from './PortadaRuta'
+import {
+  CATEGORIAS_RUTA,
+  fotoPortada,
+  ordenarPorCercania,
+  retosDeMontana,
+  rutasDeTreintaMin,
+  rutasPopulares,
+} from '../domain/rutas'
+import { ChipDificultad, InsigniaOficial, PortadaRuta, TrazoVidrio } from './PortadaRuta'
 
 /*
  * Portada de la pestana Explorar: una ruta grande para hoy y secciones con tarjetas distintas
@@ -18,30 +25,7 @@ import { ChipDificultad, fotoPortada, PortadaRuta, TrazoVidrio } from './Portada
 /** Ritmo por defecto (6:30/km) cuando aun no hay carreras guardadas. */
 const RITMO_BASE = 390
 
-const km = (v: number, m: boolean) =>
-  `${Unidades.texto(v, m, 1)} ${Unidades.etiquetaDistancia(m)}`
-
-/** Rutas con mas desnivel o dificiles, de la mas exigente a la menos. */
-export function retosDeMontana(rutas: Ruta[]) {
-  return rutas
-    .filter((r) => r.dificultad === 'Difícil' || r.elevacionM >= 300)
-    .sort((a, b) => b.elevacionM - a.elevacionM)
-}
-
-/** Las rutas que mas se acercan a 30 minutos al ritmo dado (segundos por km). */
-export function rutasDeTreintaMin(rutas: Ruta[], ritmo: number) {
-  const objetivo = 30 * 60
-  return [...rutas].sort(
-    (a, b) => Math.abs(a.distanciaKm * ritmo - objetivo) - Math.abs(b.distanciaKm * ritmo - objetivo)
-  )
-}
-
-/** Mejor valoradas primero; con empate, las que tienen fotos y mas me gusta. */
-export function rutasPopulares(rutas: Ruta[]) {
-  const nota = (r: Ruta) =>
-    (r.valoracion ?? 0) * 10 + (r.resenas ?? 0) + (r.meGusta ?? 0) + (fotoPortada(r) ? 3 : 0)
-  return [...rutas].sort((a, b) => nota(b) - nota(a))
-}
+const km = (v: number, m: boolean) => `${Unidades.texto(v, m, 1)} ${Unidades.etiquetaDistancia(m)}`
 
 function Seccion({
   titulo,
@@ -157,7 +141,10 @@ export function ExplorarRutas({
             </span>
             <TrazoVidrio ruta={portada} className="absolute right-4 top-4 w-[92px] h-[72px]" />
             <span className="absolute inset-x-4 bottom-4 pr-[112px] block">
-              <ChipDificultad d={portada.dificultad} />
+              <span className="flex flex-wrap items-center gap-2">
+                <ChipDificultad d={portada.dificultad} />
+                {portada.oficial && <InsigniaOficial />}
+              </span>
               <span className="mt-2 block titular-c2 text-[30px] sm:text-[36px] leading-[0.95] text-white uppercase line-clamp-2">
                 {portada.nombre}
               </span>
@@ -301,10 +288,7 @@ export function ExplorarRutas({
 
       {/* Rejilla de dos columnas: rutas que se corren en unos 30 minutos. */}
       {treinta.length > 0 && (
-        <Seccion
-          titulo={ritmo ? '30 min a tu ritmo' : '30 min a 6:30/km'}
-          testId="seccion-treinta"
-        >
+        <Seccion titulo={ritmo ? '30 min a tu ritmo' : '30 min a 6:30/km'} testId="seccion-treinta">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {treinta.map((r) => (
               <button

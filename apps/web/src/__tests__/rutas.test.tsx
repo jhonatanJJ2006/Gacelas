@@ -11,7 +11,9 @@ describe('rutas', () => {
 
   it('pestañas, busqueda y guardar rutas', async () => {
     renderRuta('/rutas')
-    expect(await within(screen.getByTestId('lista-rutas')).findByText('Parque Jipiro')).toBeInTheDocument()
+    expect(
+      await within(await screen.findByTestId('lista-rutas')).findByText('Parque Jipiro')
+    ).toBeInTheDocument()
     expect(screen.getAllByRole('article')).toHaveLength(4)
     await userEvent.click(screen.getByRole('tab', { name: 'Mis Rutas' }))
     expect(screen.getAllByRole('article')).toHaveLength(1)
@@ -52,7 +54,9 @@ describe('rutas', () => {
     act(() =>
       useRutas.setState((s) => ({
         rutas: s.rutas.map((r) =>
-          r.nombre === 'Parque Jipiro' ? { ...r, fotos: ['https://ejemplo.test/a.jpg', 'https://ejemplo.test/b.jpg'] } : r
+          r.nombre === 'Parque Jipiro'
+            ? { ...r, fotos: ['https://ejemplo.test/a.jpg', 'https://ejemplo.test/b.jpg'] }
+            : r
         ),
       }))
     )
@@ -61,7 +65,9 @@ describe('rutas', () => {
     expect(within(tarjeta).getByText('2 fotos')).toBeInTheDocument()
     await userEvent.click(within(tarjeta).getByRole('link', { name: 'Abrir Parque Jipiro' }))
     const galeria = await screen.findByTestId('galeria-ruta')
-    expect(within(galeria).getAllByRole('img', { name: /Foto \d de Parque Jipiro/ })).toHaveLength(2)
+    expect(within(galeria).getAllByRole('img', { name: /Foto \d de Parque Jipiro/ })).toHaveLength(
+      2
+    )
     expect(within(galeria).getByText('1 / 2 fotos')).toBeInTheDocument()
   })
 

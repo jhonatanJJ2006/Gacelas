@@ -1,14 +1,12 @@
 import type { ReactNode } from 'react'
 import type { Ruta } from '../../../mocks/data'
 import { MiniMapa } from '../../../shared/ui/Visual'
+import { fotoPortada } from '../domain/rutas'
 
 /*
  * Piezas visuales de las tarjetas de rutas: portada con foto (o el mapa de la ruta si aun
  * nadie subio fotos), trazo sobre vidrio y chip de dificultad legible encima de una foto.
  */
-
-/** Primera foto de la ruta, o null si no tiene. */
-export const fotoPortada = (r: Ruta) => r.fotos?.[0] ?? null
 
 const PUNTO_DIFICULTAD: Record<Ruta['dificultad'], string> = {
   Fácil: 'bg-c2-menta border-c2-menta',
@@ -87,7 +85,28 @@ export function TrazoVidrio({ ruta, className = '' }: { ruta: Ruta; className?: 
       aria-hidden="true"
       className={`block rounded-lg bg-black/45 border border-white/15 backdrop-blur-sm p-1 ${className}`}
     >
-      <MiniMapa puntos={ruta.puntos} ancho={96} alto={72} grosor={3} className="w-full h-full !bg-transparent !bg-none" />
+      <MiniMapa
+        puntos={ruta.puntos}
+        ancho={96}
+        alto={72}
+        grosor={3}
+        className="w-full h-full !bg-transparent !bg-none"
+      />
+    </span>
+  )
+}
+
+/** Insignia C2 de las rutas del catalogo oficial de Loja. */
+export function InsigniaOficial() {
+  return (
+    <span
+      data-testid="insignia-oficial"
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-c2-violeta/60 bg-c2-violeta/15 text-c2-violeta text-[11px] font-semibold uppercase tracking-wide"
+    >
+      <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
+        verified
+      </span>
+      Ruta oficial
     </span>
   )
 }

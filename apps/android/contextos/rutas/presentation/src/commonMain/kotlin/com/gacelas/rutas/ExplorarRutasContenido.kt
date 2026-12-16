@@ -185,7 +185,10 @@ fun LazyListScope.seccionesExplorar(
                 }
                 TrazoVidrioC2(portada, imagen, Modifier.align(Alignment.TopEnd).padding(16.dp).size(width = 92.dp, height = 72.dp))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp).padding(end = 110.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ChipDificultadC2(portada.dificultad)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ChipDificultadC2(portada.dificultad)
+                        if (portada.oficial) InsigniaOficial()
+                    }
                     Text(portada.nombre.uppercase(), style = GType.headlineXl, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${km(portada.distanciaKm, m)} · +${portada.elevacionM} m · ${minutos(portada)} min", style = GType.labelLg, color = Color.White.copy(alpha = 0.85f))
                 }

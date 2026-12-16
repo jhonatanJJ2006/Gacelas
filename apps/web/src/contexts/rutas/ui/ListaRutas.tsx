@@ -16,32 +16,20 @@ import { useIdentidad } from '../../identidad/api'
 import { useRutas } from '../application/estado'
 import type { CorredorRuta } from '../domain/puertos'
 import { ExplorarRutas } from './ExplorarRutas'
-import { ChipDificultad, fotoPortada, PortadaRuta } from './PortadaRuta'
+import { ChipDificultad, InsigniaOficial, PortadaRuta } from './PortadaRuta'
 import { filtrarRutas, PESTANAS_RUTAS, type PestanaRutas } from '../domain/filtros'
 import {
   aplicarFiltros,
   CATEGORIAS_RUTA,
   ETIQUETAS_RUTA,
+  type FiltroDistancia,
   FILTROS_DISTANCIA,
   FILTROS_INICIALES,
+  fotoPortada,
   ordenarPorCercania,
-  type FiltroDistancia,
 } from '../domain/rutas'
 
-/** Insignia C2 de las rutas del catalogo oficial de Loja. */
-export function InsigniaOficial() {
-  return (
-    <span
-      data-testid="insignia-oficial"
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-c2-violeta/60 bg-c2-violeta/15 text-c2-violeta text-[11px] font-semibold uppercase tracking-wide"
-    >
-      <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
-        verified
-      </span>
-      Ruta oficial
-    </span>
-  )
-}
+export { InsigniaOficial } from './PortadaRuta'
 
 const ORDENES = [
   'Recomendadas',
@@ -554,7 +542,10 @@ export function ListaRutas() {
                         </span>
                         {fotos > 1 && (
                           <span className="absolute right-3 bottom-3 h-[22px] px-2 rounded-full bg-black/60 text-white text-[10.5px] font-semibold inline-flex items-center gap-1 backdrop-blur-sm">
-                            <span aria-hidden="true" className="material-symbols-outlined text-[13px]">
+                            <span
+                              aria-hidden="true"
+                              className="material-symbols-outlined text-[13px]"
+                            >
                               photo_library
                             </span>
                             {fotos} fotos
@@ -709,7 +700,9 @@ function PanelRuta({
     }
   }, [ruta.id, ruta.fotos, explorar])
   const resumen = [
-    ruta.valoracion != null ? `${decimal(ruta.valoracion)} de 5 · ${ruta.resenas ?? 0} reseñas` : null,
+    ruta.valoracion != null
+      ? `${decimal(ruta.valoracion)} de 5 · ${ruta.resenas ?? 0} reseñas`
+      : null,
     fotos.length > 0 ? `${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}` : null,
   ].filter((x): x is string => x != null)
   return (
