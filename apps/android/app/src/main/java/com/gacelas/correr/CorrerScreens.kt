@@ -8,6 +8,8 @@ import com.gacelas.ui.movimiento.entradaEscalonada
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.AddAPhoto
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -1063,6 +1065,12 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
     var titulo by rememberSaveable { mutableStateOf("") }
     var nota by rememberSaveable { mutableStateOf("") }
     var publica by rememberSaveable { mutableStateOf(ajustes.visibilidad != com.gacelas.identidad.domain.modelo.Visibilidad.Privado) }
+    var sensacion by rememberSaveable { mutableStateOf<Int?>(null) }
+    var kmElegido by rememberSaveable { mutableStateOf<Int?>(null) }
+    var foto by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val elegirFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) foto = com.gacelas.compartir.leerFoto(context, uri, 1600) ?: run { context.aviso("No se pudo abrir la foto"); null }
+    }
     var guardando by remember { mutableStateOf(false) }
     val carrerasPrevias by com.gacelas.ui.carrerasState()
     val rachaAntes = remember(carrerasPrevias, ajustes.metaSemanal) { com.gacelas.actividad.domain.reglas.Rachas.calcular(carrerasPrevias, System.currentTimeMillis(), ajustes.metaSemanal) }
@@ -1085,6 +1093,8 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
     var etiquetasRuta by rememberSaveable { mutableStateOf(listOf<String>()) }
     val puedeSerRuta = explorar != null && perfilActual != null && estado.puntos.size >= 2 && estado.distanciaKm >= 0.3
     var compartiendo by remember { mutableStateOf(false) }
+    // Ruta que se siguio (Correr esta ruta): se lee antes de guardar, que la limpia.
+    val rutaSeguida = remember { com.gacelas.rutas.infrastructure.RutaActiva.id?.let { id -> explorar?.rutas?.value?.firstOrNull { it.id == id } } }
     val guardar = {
         if (estado.segundos == 0) {
             context.aviso("No hay una carrera para guardar")
@@ -1092,7 +1102,7 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
         } else {
             guardando = true
             scope.launch {
-                val carrera = tracker.aCarrera(titulo, nota, publica)
+                val carrera = tracker.aCarrera(titulo, nota, publica).copy(sensacion = sensacion)
                 c.carreras.guardar(carrera)
                 com.gacelas.rutas.infrastructure.RutaActiva.id?.let { r ->
                     com.gacelas.rutas.infrastructure.RutaActiva.id = null
@@ -1109,8 +1119,9 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
                         )
                     }.onSuccess { context.aviso("Ruta publicada") }.onFailure { context.aviso("No se pudo publicar la ruta: ${it.message}") }
                 }
+                val fotoSubida = foto?.let { b -> c.carreras.subirFoto(carrera.id, jpegResumen(b), "image/jpeg") } ?: true
                 tracker.reiniciar()
-                context.aviso("Carrera guardada")
+                context.aviso(if (fotoSubida) "Carrera guardada" else "Carrera guardada. La foto no se pudo subir: necesitas sesión y conexión.")
                 onGuardar()
             }
         }
@@ -1129,143 +1140,164 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
         java.text.SimpleDateFormat("EEEE d MMM · HH:mm", java.util.Locale("es", "EC")).format(java.util.Date(ms))
     }
     var vista3d by rememberSaveable { mutableStateOf(false) }
-    val kmParciales = estado.parciales.filter { !it.manual && it.distanciaKm > 0 }
+    val kms = remember(estado.parciales, estado.puntos.size) { com.gacelas.actividad.domain.reglas.ResumenCarrera.kilometros(estado.parciales, estado.puntos) }
+    val elev = remember(estado.puntos.size) { com.gacelas.actividad.domain.reglas.ResumenCarrera.elevacion(estado.puntos) }
+    val kmVisto = kms.firstOrNull { it.numero == kmElegido }
+    val negrita = androidx.compose.ui.text.font.FontWeight.Bold
     Box(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo).testTag("pantalla-resumen")) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Mapa del recorrido arriba con volver y Ver en 3D; chips, titulo y fecha sobre el degradado.
-            Box(Modifier.fillMaxWidth().height(300.dp)) {
-                val puntosMapa = estado.puntos.map { it.lat to it.lng }
-                if (estado.puntos.size >= 2) MapaGacelas(estado.puntos.aLatLng(), Modifier.fillMaxSize(), controles = false, seguir = vista3d, modo3d = vista3d) {
-                    com.gacelas.ui.components.MapaEsquemaC2(puntosMapa, Modifier.fillMaxSize().graphicsLayer { if (vista3d) { rotationX = 38f; cameraDistance = 12f * density } }, grosor = 4.dp,
-                        margenArriba = 50.dp, margenAbajo = 110.dp)
-                } else com.gacelas.ui.components.MapaEsquemaC2(emptyList(), Modifier.fillMaxSize())
-                Box(Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomCenter).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, com.gacelas.ui.components.Tablero.Noche))))
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Portada inmersiva: el recorrido coloreado por ritmo, y encima titulo, fecha y las tres cifras.
+            Box(Modifier.fillMaxWidth().height(470.dp).testTag("resumen-mapa")) {
+                val resaltado = remember(kmElegido, kms) { kmElegido?.let { com.gacelas.actividad.domain.reglas.ResumenCarrera.puntosDelKm(estado.puntos, kms, it) }.orEmpty() }
+                val trazado: @Composable () -> Unit = {
+                    Box(Modifier.fillMaxSize().graphicsLayer { if (vista3d) { rotationX = 38f; cameraDistance = 12f * density } }) {
+                        com.gacelas.ui.components.MapaEsquemaC2(emptyList(), Modifier.fillMaxSize())
+                        TrazadoResumenC2(estado.puntos, kms, kmElegido, Modifier.fillMaxSize(), margenArribaDp = 70f, margenAbajoDp = 230f)
+                    }
+                }
+                if (estado.puntos.size >= 2) MapaGacelas(
+                    estado.puntos.aLatLng(), Modifier.fillMaxSize(), controles = false, seguir = vista3d, modo3d = vista3d,
+                    plan = resaltado.aLatLng(), paddingEncuadre = com.gacelas.mapa.EncuadreMapa.paddingDp(androidx.compose.ui.platform.LocalDensity.current.density, arriba = 76f, abajo = 240f, izquierda = 28f, derecha = 28f),
+                ) { trazado() } else com.gacelas.ui.components.MapaEsquemaC2(emptyList(), Modifier.fillMaxSize())
+                Box(Modifier.fillMaxWidth().height(300.dp).align(Alignment.BottomCenter).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, com.gacelas.ui.components.Tablero.Noche.copy(alpha = 0.92f), com.gacelas.ui.components.Tablero.Noche))))
+                Box(Modifier.fillMaxWidth().height(110.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))))
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.gacelas.ui.components.BotonVolverMapa({ descartarCarrera(context, tracker); onCerrar() })
                     Spacer(Modifier.weight(1f))
+                    if (kms.size >= 2) LeyendaRitmoC2()
                     if (estado.puntos.size >= 2) Row(
                         Modifier.height(44.dp).vidrioResumen().clickable(onClickLabel = if (vista3d) "Ver en 2D" else "Ver en 3D") { vista3d = !vista3d }.testTag("resumen-3d").padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Filled.Layers, null, tint = GColors.TextPrimary, modifier = Modifier.size(18.dp))
-                        Text(if (vista3d) "  Ver en 2D" else "  Ver en 3D", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary)
+                        Text(if (vista3d) "  Ver en 2D" else "  Ver en 3D", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
                     }
                 }
                 if (estado.puntos.size < 2) Text("Sin recorrido GPS", style = GType.labelLg, color = GColors.C2Muted, modifier = Modifier.align(Alignment.Center))
-                Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (estado.segundos == 0) ChipLogro("Sin datos", GColors.C2Muted, "chip-sin-datos")
                         if (objetivo.activo && objetivo.cumplido(estado)) ChipLogro("Objetivo cumplido", GColors.C2Menta, "chip-objetivo-cumplido")
                         record?.let { ChipLogro("Récord ${it.etiqueta}", com.gacelas.ui.components.Tablero.Ambar, "nuevo-record") }
                     }
-                    Text(titulo.ifBlank { if (estado.segundos > 0) tituloSugerido(estado.inicioMs.takeIf { it > 0 } ?: ahora) else "Carrera completada" }, style = GType.headlineLg.copy(fontSize = 30.sp, lineHeight = 34.sp), color = GColors.TextPrimary, maxLines = 2)
-                    Text(if (estado.segundos > 0) horaTexto.replaceFirstChar { it.uppercase() } else "No hay datos de carrera para guardar", style = GType.bodySm, color = GColors.TextPrimary.copy(alpha = 0.65f))
+                    Text(
+                        titulo.ifBlank { if (estado.segundos > 0) tituloSugerido(estado.inicioMs.takeIf { it > 0 } ?: ahora) else "Carrera completada" }.uppercase(),
+                        style = GType.headlineLg.copy(fontSize = 34.sp, lineHeight = 36.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal), color = GColors.TextPrimary, maxLines = 2,
+                    )
+                    Text(if (estado.segundos > 0) horaTexto.replaceFirstChar { it.uppercase() } else "No hay datos de carrera para guardar", style = GType.bodySm, color = GColors.TextPrimary.copy(alpha = 0.7f))
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp).testTag("resumen-principal"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CifraPortada("Distancia", Modifier.weight(1.2f)) {
+                            com.gacelas.ui.movimiento.CifraAnimada(estado.distanciaKm, { Unidades.texto(it, m).replace('.', ',') }, androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 40.sp, lineHeight = 42.sp), GColors.TextPrimary)
+                            Text(" ${Unidades.etiquetaDistancia(m)}", style = GType.labelLg, color = GColors.TextPrimary.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 5.dp))
+                        }
+                        CifraPortada("Ritmo", Modifier.weight(1f).testTag("resumen-ritmo-medio")) {
+                            Text(formatearRitmo(Unidades.ritmo(estado.ritmoPromedioSegKm, m)), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 28.sp), color = GColors.C2Menta, maxLines = 1)
+                        }
+                        CifraPortada("Tiempo", Modifier.weight(1f)) {
+                            Text(if (estado.segundos < 3600) formatearMs(estado.segundos) else com.gacelas.tracking.formatearHms(estado.segundos), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 28.sp), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.testTag("resumen-tiempo"))
+                        }
+                    }
                 }
-                // Destello al batir un record personal (no intercepta toques; sin animaciones no se dibuja).
+                // Destello y confeti al batir un record personal (no interceptan toques).
                 if (record != null) DestelloEncima(true)
-                // Confeti al batir un record (logro) en la carrera.
                 if (record != null) com.gacelas.ui.movimiento.ConfetiC2(record.etiqueta)
             }
-            Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Racha tras la carrera: celebracion si sube y boton que abre la vista de racha.
-                if (estado.segundos > 0) {
-                    var verRachaResumen by rememberSaveable { mutableStateOf(false) }
-                    com.gacelas.ui.components.CelebracionRacha(rachaAntes, rachaDespues)
-                    com.gacelas.ui.components.BotonRacha(rachaDespues) { verRachaResumen = true }
-                    if (verRachaResumen) {
-                        val conNueva = remember(carrerasPrevias) {
-                            carrerasPrevias + com.gacelas.actividad.domain.modelo.Carrera(id = "nueva", titulo = "", inicioMs = System.currentTimeMillis(), segundos = estado.segundos, distanciaKm = estado.distanciaKm)
-                        }
-                        com.gacelas.ui.components.HojaRachaC2(rachaDespues, conNueva, onCerrar = { verRachaResumen = false }) { verRachaResumen = false }
+            // Racha tras la carrera: celebracion si sube y boton que abre la vista de racha.
+            if (estado.segundos > 0) Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                var verRachaResumen by rememberSaveable { mutableStateOf(false) }
+                com.gacelas.ui.components.CelebracionRacha(rachaAntes, rachaDespues)
+                com.gacelas.ui.components.BotonRacha(rachaDespues) { verRachaResumen = true }
+                if (verRachaResumen) {
+                    val conNueva = remember(carrerasPrevias) {
+                        carrerasPrevias + com.gacelas.actividad.domain.modelo.Carrera(id = "nueva", titulo = "", inicioMs = System.currentTimeMillis(), segundos = estado.segundos, distanciaKm = estado.distanciaKm)
+                    }
+                    com.gacelas.ui.components.HojaRachaC2(rachaDespues, conNueva, onCerrar = { verRachaResumen = false }) { verRachaResumen = false }
+                }
+            }
+            if (estado.segundos > 0) LogrosHoyC2 {
+                record?.let { r ->
+                    LogroHoyC2("Récord", "logro-record", acento = com.gacelas.ui.components.Tablero.Ambar) {
+                        Icon(Icons.Filled.EmojiEvents, null, tint = com.gacelas.ui.components.Tablero.Ambar, modifier = Modifier.size(28.dp))
+                        Text(r.etiqueta, style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
+                        Text("Tu mejor marca hasta hoy", style = GType.bodySm.copy(fontSize = 11.sp), color = GColors.TextPrimary.copy(alpha = 0.6f))
                     }
                 }
-                // Distancia y tiempo en el mosaico grande en degradado.
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(com.gacelas.ui.components.GradienteC2).padding(16.dp).testTag("resumen-principal"),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        com.gacelas.ui.components.RotuloWidget("Distancia", color = GColors.OnPrimary.copy(alpha = 0.85f))
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            com.gacelas.ui.movimiento.CifraAnimada(estado.distanciaKm, { Unidades.texto(it, m).replace('.', ',') }, androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 62.sp, lineHeight = 64.sp), GColors.OnPrimary)
-                            Text(" ${Unidades.etiquetaDistancia(m)}", style = GType.labelLg, color = GColors.OnPrimary.copy(alpha = 0.85f), modifier = Modifier.padding(bottom = 8.dp))
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        com.gacelas.ui.components.RotuloWidget("Tiempo", color = GColors.OnPrimary.copy(alpha = 0.85f))
-                        Text(if (estado.segundos < 3600) formatearMs(estado.segundos) else com.gacelas.tracking.formatearHms(estado.segundos), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 32.sp), color = GColors.OnPrimary, modifier = Modifier.testTag("resumen-tiempo"))
+                kms.firstOrNull { it.mejor }?.takeIf { kms.size >= 2 }?.let { k ->
+                    LogroHoyC2("Mejor km", "logro-mejor-km", acento = GColors.C2Menta) {
+                        com.gacelas.ui.components.CifraTablero("Km ${k.numero}", tamano = 24, color = GColors.C2Menta)
+                        Text("${formatearRitmo(Unidades.ritmo(k.ritmoSegKm.toInt(), m))} ${Unidades.etiquetaRitmo(m)}", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
                     }
                 }
-                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    com.gacelas.ui.components.WidgetC2("Ritmo medio", Modifier.weight(1f).fillMaxHeight(), tag = "resumen-ritmo-medio") {
-                        com.gacelas.ui.components.CifraTablero(formatearRitmo(Unidades.ritmo(estado.ritmoPromedioSegKm, m)), Unidades.etiquetaRitmo(m), tamano = 32, color = GColors.C2Menta)
-                        val hoyRitmo = estado.ritmoPromedioSegKm
-                        if (hoyRitmo != null && ritmoMedio != null) {
-                            val d = ritmoMedio - hoyRitmo
-                            Text(
-                                when { d > 0 -> "${formatearMs(d)} más rápido que tu media"; d < 0 -> "${formatearMs(-d)} más lento que tu media"; else -> "Igual que tu media" },
-                                style = GType.bodySm.copy(fontSize = 11.5.sp), color = if (d >= 0) GColors.C2Menta else GColors.TextPrimary.copy(alpha = 0.6f), modifier = Modifier.testTag("ritmo-vs-media"),
-                            )
-                        }
-                    }
-                    val meta = ajustes.metaKmSemana.toDouble().coerceAtLeast(1.0)
-                    val total = semana.km + estado.distanciaKm
-                    com.gacelas.ui.components.WidgetC2("Meta semanal", Modifier.weight(1f).fillMaxHeight(), tag = "resumen-meta") {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            com.gacelas.ui.components.AnilloC2((total / meta).toFloat().coerceIn(0f, 1f), tamano = 62.dp, grosor = 8.dp) {
-                                Text("${((total / meta) * 100).toInt().coerceAtMost(999)}%", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary)
-                            }
-                            Column {
-                                com.gacelas.ui.components.TextoAjustableC2("${Unidades.texto(total, m, 1)} de ${Unidades.texto(meta, m, 0)} ${Unidades.etiquetaDistancia(m)}".replace('.', ','), GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), GColors.TextPrimary, Modifier, minimo = 0.6f)
-                                Text(if (total >= meta) "Meta cumplida" else "faltan ${Unidades.texto(meta - total, m, 1).replace('.', ',')}", style = GType.bodySm.copy(fontSize = 11.sp), color = GColors.TextPrimary.copy(alpha = 0.6f))
-                            }
-                        }
-                    }
+                val hoyRitmo = estado.ritmoPromedioSegKm
+                if (hoyRitmo != null && ritmoMedio != null) LogroHoyC2("Tu ritmo", "logro-ritmo", acento = GColors.C2Cielo) {
+                    val d = ritmoMedio - hoyRitmo
+                    com.gacelas.ui.components.CifraTablero(formatearRitmo(Unidades.ritmo(hoyRitmo, m)), Unidades.etiquetaRitmo(m), tamano = 24)
+                    Text(
+                        when { d > 0 -> "${formatearMs(d)} más rápido que tu media"; d < 0 -> "${formatearMs(-d)} más lento que tu media"; else -> "Igual que tu media" },
+                        style = GType.bodySm.copy(fontSize = 11.5.sp), color = if (d >= 0) GColors.C2Menta else GColors.TextPrimary.copy(alpha = 0.6f), modifier = Modifier.testTag("ritmo-vs-media"),
+                    )
                 }
-                // Parciales por km en mosaicos (verde el mejor).
-                if (kmParciales.isNotEmpty()) com.gacelas.ui.components.WidgetC2("Parciales por km", Modifier.fillMaxWidth(), tag = "resumen-parciales", accion = {
-                    val ritmos = kmParciales.map { it.segundos / it.distanciaKm }
-                    Text("Mejor km ${kmParciales[ritmos.indexOf(ritmos.min())].numero}", style = GType.labelMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.C2Menta)
-                }) {
-                    val ritmos = kmParciales.map { it.segundos / it.distanciaKm }
-                    val mejor = ritmos.indexOf(ritmos.min()); val peor = ritmos.max(); val rapido = ritmos.min()
-                    Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                        kmParciales.takeLast(8).forEachIndexed { i, p ->
-                            val idx = kmParciales.size - minOf(8, kmParciales.size) + i
-                            val r = ritmos[idx]
-                            val f = if (peor - rapido < 1.0) 0.7f else (0.55f + 0.45f * ((peor - r) / (peor - rapido)).toFloat())
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(formatearMs(p.segundos), style = GType.labelMd.copy(fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = if (idx == mejor) GColors.C2Menta else GColors.TextPrimary.copy(alpha = 0.85f), maxLines = 1)
-                                Box(Modifier.fillMaxWidth().height((52 * f).dp).clip(RoundedCornerShape(10.dp))
-                                    .background(if (idx == mejor) androidx.compose.ui.graphics.SolidColor(GColors.C2Menta) else com.gacelas.ui.components.GradienteC2))
-                                Text("${p.numero}", style = GType.labelMd.copy(fontSize = 10.sp), color = GColors.TextPrimary.copy(alpha = 0.5f))
-                            }
-                        }
+                val meta = ajustes.metaKmSemana.toDouble().coerceAtLeast(1.0)
+                val total = semana.km + estado.distanciaKm
+                LogroHoyC2("Meta semanal", "resumen-meta") {
+                    com.gacelas.ui.components.AnilloC2((total / meta).toFloat().coerceIn(0f, 1f), tamano = 58.dp, grosor = 7.dp) {
+                        Text("${((total / meta) * 100).toInt().coerceAtMost(999)}%", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
                     }
+                    Text(
+                        if (total >= meta) "Meta cumplida" else "Faltan ${Unidades.texto(meta - total, m, 1).replace('.', ',')} ${Unidades.etiquetaDistancia(m)}",
+                        style = GType.bodySm.copy(fontSize = 11.sp), color = GColors.TextPrimary.copy(alpha = 0.7f),
+                    )
                 }
-                val alturas = estado.puntos.mapNotNull { it.altitudM }
-                com.gacelas.perfil.GraficoElevacion(estado.puntos, Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (alturas.size > 2) com.gacelas.ui.components.WidgetC2("Elevación", Modifier.weight(1f).fillMaxHeight(), tag = "resumen-elevacion") {
-                        com.gacelas.ui.components.CifraTablero("+${estado.desnivelM.toInt()}", "m", tamano = 26, color = GColors.C2Cielo)
-                        com.gacelas.ui.components.LineaC2(alturas.map { it.toFloat() }, Modifier.height(48.dp))
-                    }
-                    val peso = ajustes.pesoKg
-                    com.gacelas.ui.components.WidgetC2(if (peso != null) "Energía" else "Racha", Modifier.weight(1f).fillMaxHeight(), tag = "resumen-energia") {
-                        if (peso != null) {
-                            com.gacelas.ui.components.CifraTablero("${(peso * estado.distanciaKm * 1.036).toInt()}", "kcal", tamano = 26)
-                            Text("Según tu peso (${peso.toInt()} kg)", style = GType.bodySm.copy(fontSize = 11.sp), color = GColors.TextPrimary.copy(alpha = 0.6f))
-                        } else com.gacelas.ui.components.CifraTablero("${rachaDespues.diaria}", if (rachaDespues.diaria == 1) "día" else "días", tamano = 26)
-                        if (estado.segundos > 0 && rachaDespues.diaria > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.LocalFireDepartment, null, tint = com.gacelas.ui.components.Tablero.Ambar, modifier = Modifier.size(14.dp))
-                            Text(" Racha de ${rachaDespues.diaria} día${if (rachaDespues.diaria == 1) "" else "s"}", style = GType.labelMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = com.gacelas.ui.components.Tablero.Ambar)
-                        }
-                    }
+                LogroHoyC2("Energía", "resumen-energia", acento = com.gacelas.ui.components.Tablero.Ambar) {
+                    com.gacelas.ui.components.CifraTablero("${com.gacelas.actividad.domain.reglas.ResumenCarrera.caloriasEstimadas(estado.distanciaKm, ajustes.pesoKg)}", "kcal", tamano = 24)
+                    Text(if (ajustes.pesoKg != null) "Estimadas con tu peso" else "Estimadas", style = GType.bodySm.copy(fontSize = 11.sp), color = GColors.TextPrimary.copy(alpha = 0.6f))
                 }
+            }
+            Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (kmVisto != null) DetalleKmC2(kmVisto, estado.ritmoPromedioSegKm, m)
+                if (kms.isNotEmpty()) TablaParcialesC2(kms, kmElegido, m, { kmElegido = it })
+                if (elev != null) PerfilAlturaC2(estado.puntos, kms, elev, kmElegido, { kmElegido = it })
                 com.gacelas.ui.components.WidgetC2("Cuéntalo", Modifier.fillMaxWidth(), tag = "resumen-cuentalo") {
+                    Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rutaSeguida?.let { ruta ->
+                            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).testTag("resumen-ruta-seguida")) {
+                                val portada = ruta.fotos.firstOrNull()
+                                if (portada != null) com.gacelas.ui.components.FotoRemotaC2(portada, Modifier.fillMaxSize(), descripcion = ruta.nombre)
+                                else com.gacelas.ui.components.MiniTrazoC2(ruta.puntos, Modifier.fillMaxSize(), grosor = 3.dp)
+                                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))))
+                                Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+                                    Text("Ruta que seguiste", style = GType.labelMd.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.75f))
+                                    Text(ruta.nombre, style = GType.labelLg.copy(fontWeight = negrita), color = Color.White, maxLines = 2)
+                                }
+                            }
+                        }
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(GColors.TextPrimary.copy(alpha = 0.06f))
+                                .border(1.dp, GColors.C2Violeta.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                                .clickable(onClickLabel = if (foto == null) "Añadir foto de la carrera" else "Cambiar la foto") {
+                                    elegirFoto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                }.testTag("resumen-foto"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val f = foto
+                            if (f != null) {
+                                androidx.compose.foundation.Image(f.asImageBitmap(), "Foto de la carrera", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(32.dp).clip(CircleShape).background(Color(0x99000000))
+                                        .clickable(onClickLabel = "Quitar la foto") { foto = null }.testTag("quitar-foto"),
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.Filled.Close, "Quitar la foto", tint = Color.White, modifier = Modifier.size(18.dp)) }
+                            } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Filled.AddAPhoto, null, tint = GColors.C2Violeta, modifier = Modifier.size(28.dp))
+                                Text("Añade una foto", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
+                                Text("Sale en tu carrera", style = GType.bodySm.copy(fontSize = 11.sp), color = GColors.TextPrimary.copy(alpha = 0.55f))
+                            }
+                        }
+                    }
+                    ElegirSensacionC2(sensacion, { sensacion = it })
                     CampoTexto("Título", titulo, { titulo = it }, "Título de la carrera (opcional)")
                     CampoTexto("Notas", nota, { nota = it }, "¿Cómo te fue? Comparte tus pensamientos...", lineas = 3)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1288,10 +1320,6 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (estado.segundos > 0) Box(
-                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(GColors.TextPrimary.copy(alpha = 0.07f)).clickable { compartiendo = true }.testTag("resumen-instagram"),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("Compartir historia", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, maxLines = 1) }
                     if (estado.puntos.isNotEmpty()) Box(
                         Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(GColors.TextPrimary.copy(alpha = 0.07f))
                             .clickable {
@@ -1302,11 +1330,11 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
                                 )
                             }.testTag("descargar-tcx"),
                         contentAlignment = Alignment.Center,
-                    ) { Text("TCX", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, maxLines = 1) }
+                    ) { Text("Descargar TCX", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary, maxLines = 1) }
                     Box(
                         Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x33BE185D)).clickable(onClick = salirSinGuardar).testTag("resumen-descartar"),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Descartar carrera", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.RosaSuave, maxLines = 1) }
+                    ) { Text("Descartar carrera", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.RosaSuave, maxLines = 1) }
                 }
             }
         }
@@ -1320,11 +1348,11 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
         ) {
             if (estado.segundos > 0) Row(
                 Modifier.height(58.dp).clip(RoundedCornerShape(18.dp)).background(GColors.PanelSuave).border(1.dp, GColors.TextPrimary.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
-                    .clickable { compartiendo = true }.padding(horizontal = 16.dp).testTag("boton-compartir"),
+                    .clickable(onClickLabel = "Compartir historia") { compartiendo = true }.padding(horizontal = 16.dp).testTag("boton-compartir"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Filled.Share, null, tint = GColors.TextPrimary, modifier = Modifier.size(18.dp))
-                Text("  Compartir historia", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary)
+                Text("  Compartir", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
             }
             com.gacelas.ui.components.BotonTablero(
                 if (guardando) "Guardando..." else if (publica) "Guardar y publicar" else "Guardar carrera", guardar,
@@ -1345,6 +1373,26 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
                 ?: com.gacelas.compartir.HANDLE_RUNCITY,
         ),
     ) { compartiendo = false }
+}
+
+/** Cifra de la portada del resumen (rotulo arriba, valor grande). */
+@Composable
+private fun CifraPortada(rotulo: String, modifier: Modifier, valor: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Column(modifier) {
+        Text(rotulo.uppercase(), style = GType.labelMd.copy(fontSize = 10.sp, letterSpacing = 1.sp), color = GColors.TextPrimary.copy(alpha = 0.6f))
+        Row(verticalAlignment = Alignment.Bottom, content = valor)
+    }
+}
+
+/** Foto del resumen en JPEG, bajo el limite de 5 MB del bucket post-images. */
+private fun jpegResumen(b: android.graphics.Bitmap): ByteArray {
+    var calidad = 85
+    while (true) {
+        val salida = java.io.ByteArrayOutputStream()
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, calidad, salida)
+        if (salida.size() <= 4_800_000 || calidad <= 40) return salida.toByteArray()
+        calidad -= 15
+    }
 }
 
 /**

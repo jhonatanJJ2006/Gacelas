@@ -21,6 +21,8 @@ class FakeBackend : Backend {
     var ahoraIso = "2026-10-25T15:00:00Z"
     var confirmarCorreo = false
     var googleActivo = true
+    /** Columnas que la base aun no tiene (migracion sin aplicar): escribirlas falla. */
+    val sinColumnas = mutableMapOf<String, Set<String>>()
     val tokensGoogle = mutableListOf<Pair<String, String?>>()
     private var n = 0
 
@@ -31,6 +33,10 @@ class FakeBackend : Backend {
     )
 
     private fun red() { if (sinRed) throw ErrorRemoto("Sin conexión con el servidor") }
+    private fun columnas(tabla: String, filas: List<JsonObject>) {
+        val faltan = sinColumnas[tabla].orEmpty()
+        if (filas.any { f -> f.keys.any { it in faltan } }) throw ErrorRemoto("No se pudo completar. Intenta de nuevo")
+    }
     private fun tabla(t: String) = tablas.getOrPut(t) { mutableListOf() }
     private fun JsonObject.valor(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
     private fun coincide(f: JsonObject, filtros: Map<String, String>) = filtros.all { (k, v) -> f.valor(k) == v }
@@ -103,11 +109,13 @@ class FakeBackend : Backend {
 
     override suspend fun insert(tabla: String, filas: List<JsonObject>) {
         red()
+        columnas(tabla, filas)
         filas.forEach { tabla(tabla) += conMarca(JsonObject(mapOf("id" to JsonPrimitive("f-${++n}"), "created_at" to JsonPrimitive("%06d".format(n))) + it)) }
     }
 
     override suspend fun upsert(tabla: String, filas: List<JsonObject>, onConflict: String): List<JsonObject> {
         red()
+        columnas(tabla, filas)
         val k = onConflict.split(",")
         return filas.map { f ->
             val i = tabla(tabla).indexOfFirst { r -> k.all { r.valor(it) == f.valor(it) } }

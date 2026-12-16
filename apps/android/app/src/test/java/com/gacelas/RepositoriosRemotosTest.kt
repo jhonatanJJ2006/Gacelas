@@ -123,6 +123,39 @@ class RepositoriosRemotosTest {
         assertEquals(setOf("1"), otro.eventos.inscritos.first())
     }
 
+    @Test fun carreras_sensacionYFotoDelResumen() = runBlocking {
+        registrar()
+        c.carreras.guardar(carrera("s").copy(sensacion = 4))
+        val fila = backend.tablas["activities"]!!.single()
+        assertEquals("4", (fila["feeling"] as kotlinx.serialization.json.JsonPrimitive).content)
+        assertEquals(4, carreraDesdeFila(fila, emptyList()).sensacion)
+        assertTrue(c.carreras.subirFoto("s", byteArrayOf(1, 2, 3), "image/png"))
+        val foto = backend.tablas["post_images"]!!.single()
+        assertEquals(fila["id"], foto["activity_id"])
+        assertTrue((foto["path"] as kotlinx.serialization.json.JsonPrimitive).content.matches(Regex("post-images/.+-resumen\\.png")))
+        assertEquals(1, backend.archivos.size)
+    }
+
+    @Test fun carreras_sinColumnaFeelingSeGuardaIgual() = runBlocking {
+        registrar()
+        backend.sinColumnas["activities"] = setOf("feeling")
+        c.carreras.guardar(carrera("f").copy(sensacion = 5))
+        val fila = backend.tablas["activities"]!!.single()
+        assertNull(fila["feeling"])
+        assertEquals(0, c.sincronizar())
+        // Sin sensacion no se manda la columna.
+        assertFalse("feeling" in filaDesdeCarrera(carrera("x"), "u1"))
+    }
+
+    @Test fun carreras_fotoNoSubeSiLaCarreraSigueEnCola() = runBlocking {
+        registrar()
+        backend.sinRed = true
+        c.carreras.guardar(carrera("q"))
+        backend.sinRed = false
+        assertFalse(c.carreras.subirFoto("q", byteArrayOf(1), "image/jpeg"))
+        assertTrue(backend.tablas["post_images"].isNullOrEmpty())
+    }
+
     @Test fun utilidades() {
         assertTrue(traducirError("Invalid login credentials").startsWith("Correo"))
         assertTrue(traducirError("Unable to resolve host").startsWith("Sin conexión"))
