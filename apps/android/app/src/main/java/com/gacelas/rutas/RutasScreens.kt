@@ -129,8 +129,26 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
     var leidas by remember { mutableStateOf(false) }
     LaunchedEffect(repo) { if (repo != null && remotas == null) runCatching { repo.refrescar() }; leidas = true }
     // Seguridad real por ruta (seguridad_rutas, migracion 040); sin servidor no se muestra.
-    val seguridad by androidx.compose.runtime.produceState(emptyMap<String, String>(), c.incidentes) {
-        value = c.incidentes?.seguridadRutas().orEmpty().mapValues { it.value.texto }
+    val seguridadReal by androidx.compose.runtime.produceState(emptyMap<String, com.gacelas.seguridad.domain.SeguridadRuta>(), c.incidentes) {
+        value = c.incidentes?.seguridadRutas().orEmpty()
+    }
+    val seguridad = remember(seguridadReal) { seguridadReal.mapValues { it.value.texto } }
+    val rutasSeguras = remember(seguridadReal) { seguridadReal.filterValues { it.nivel == com.gacelas.seguridad.domain.NivelSeguridad.Bajo }.keys }
+    // Portada de Explorar: la misma ruta sugerida de Inicio (ruta_sugerida_hoy) y tu ritmo medio reciente.
+    val carreras by com.gacelas.ui.carrerasState()
+    val delDia by androidx.compose.runtime.produceState<com.gacelas.rutas.infrastructure.RutaDelDia?>(null, carreras.size) {
+        value = runCatching {
+            c.rutaSugerida.hoy(
+                MockData.rutas,
+                carreras.map { x -> com.gacelas.rutas.domain.reglas.CarreraSugerida(x.inicioMs, x.distanciaKm, x.puntos.firstOrNull()?.let { it.lat to it.lng }) },
+                System.currentTimeMillis(),
+            )
+        }.getOrNull()
+    }
+    val paraHoy = (delDia as? com.gacelas.rutas.infrastructure.RutaDelDia.Ok)?.ruta?.let { s -> lista.firstOrNull { it.id == s.id } ?: s }
+    val ritmo = remember(carreras) {
+        val recientes = carreras.filter { it.distanciaKm > 0.5 && it.segundos > 0 }.sortedByDescending { it.inicioMs }.take(10)
+        if (recientes.isEmpty()) null else (recientes.sumOf { it.segundos.toDouble() } / recientes.sumOf { it.distanciaKm }).toInt().takeIf { it in 150..900 }
     }
     // Rutas abre en Lista; el Mapa es la vista secundaria y "atras" desde el Mapa vuelve a la Lista.
     var comoLista by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
@@ -152,8 +170,11 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
     var hojaRuta by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val verHoja: (String) -> Unit = { hojaRuta = it }
     lista.firstOrNull { it.id == hojaRuta }?.let { r ->
+        // Fotos completas y quien la corrio (sin servidor, solo las fotos que trae la lista).
+        val fotos by androidx.compose.runtime.produceState(r.fotos, r.id, repo) { value = repo?.let { runCatching { it.fotos(r.id) }.getOrNull() }?.takeIf { it.isNotEmpty() } ?: r.fotos }
+        val corredores by androidx.compose.runtime.produceState<Pair<List<Pair<String, Int>>, Int>?>(null, r.id, repo) { value = repo?.let { runCatching { it.corredores(r.id) }.getOrNull() } }
         HojaRuta(
-            r, m, guardada = r.id in guardadas, seguridad = seguridad[r.id],
+            r, m, guardada = r.id in guardadas, seguridad = seguridad[r.id], fotos = fotos, corredores = corredores,
             onCerrar = { hojaRuta = null },
             onDetalle = { hojaRuta = null; onRuta(r.id) },
             onCorrer = { hojaRuta = null; com.gacelas.rutas.infrastructure.RutaActiva.id = r.id; onCorrerRuta() },
@@ -172,6 +193,8 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
             mapaRutas = { MapaRutasAgrupadas(lista, onRuta, it) },
             onVerMapa = { comoLista = false },
             imagen = { url, mod -> com.gacelas.ui.components.FotoRemotaC2(url, mod, "Foto de la ruta") },
+            onCorrer = { id -> com.gacelas.rutas.infrastructure.RutaActiva.id = id; onCorrerRuta() },
+            ritmoSegKm = ritmo, paraHoy = paraHoy, rutasSeguras = rutasSeguras,
         )
         return
     }
@@ -188,6 +211,7 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
         seguridad = seguridad, espacioInferior = espacio, cargando = cargando,
         mapa = { elegida, otras, alElegir -> MapaRutasTablero(elegida, otras, alElegir, zonaLibre) },
         alMedirZonaLibre = { arriba, abajo -> zonaLibre = arriba to abajo },
+        imagen = { url, mod -> com.gacelas.ui.components.FotoRemotaC2(url, mod, "Foto de la ruta") },
     )
 }
 
@@ -611,6 +635,7 @@ internal fun metrosTexto(m: Double): String =
 private fun HojaRuta(
     r: com.gacelas.rutas.domain.modelo.Ruta, m: Boolean, guardada: Boolean, seguridad: String?,
     onCerrar: () -> Unit, onDetalle: () -> Unit, onCorrer: () -> Unit, onGuardar: () -> Unit,
+    fotos: List<String> = r.fotos, corredores: Pair<List<Pair<String, Int>>, Int>? = null,
 ) {
     val estado = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
     androidx.compose.material3.ModalBottomSheet(
@@ -618,11 +643,31 @@ private fun HojaRuta(
         containerColor = com.gacelas.ui.theme.GColors.C2Card,
         modifier = Modifier.testTag("hoja-ruta"),
     ) {
+        // Cabecera: galeria de fotos con el mini mapa encima; sin fotos, el trazo en grande (paridad con la web).
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            if (fotos.isNotEmpty()) {
+                com.gacelas.ui.components.GaleriaC2(fotos.size, alto = 240.dp, tag = "galeria-hoja-ruta") { i ->
+                    com.gacelas.ui.components.FotoRemotaC2(fotos[i], Modifier.fillMaxSize(), "Foto ${i + 1} de ${r.nombre}")
+                }
+                if (r.puntos.size >= 2) com.gacelas.ui.components.MiniTrazoC2(
+                    r.puntos,
+                    Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(10.dp).size(width = 104.dp, height = 76.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+                    grosor = 2.5.dp,
+                )
+            } else if (r.puntos.size >= 2) com.gacelas.ui.components.MiniTrazoC2(
+                r.puntos, Modifier.fillMaxWidth().height(200.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)), grosor = 4.dp,
+            )
+        }
         androidx.compose.foundation.layout.Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
         ) {
-            androidx.compose.material3.Text(r.dificultad.etiqueta.uppercase(), style = com.gacelas.ui.theme.GType.labelMd, color = com.gacelas.ui.theme.GColors.C2Violeta)
+            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                ChipDificultadC2(r.dificultad)
+                if (r.oficial) InsigniaOficial()
+                if (fotos.isNotEmpty()) androidx.compose.material3.Text("${fotos.size} ${if (fotos.size == 1) "foto" else "fotos"}", style = com.gacelas.ui.theme.GType.labelMd, color = com.gacelas.ui.theme.GColors.C2Muted)
+            }
             androidx.compose.material3.Text(r.nombre, style = com.gacelas.ui.theme.GType.headlineSm, color = com.gacelas.ui.theme.GColors.TextPrimary)
             androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 listOf(
@@ -636,6 +681,27 @@ private fun HojaRuta(
                         androidx.compose.material3.Text(v, style = com.gacelas.ui.theme.GType.titleMd, color = com.gacelas.ui.theme.GColors.TextPrimary, maxLines = 1)
                         androidx.compose.material3.Text(t, style = com.gacelas.ui.theme.GType.labelMd, color = com.gacelas.ui.theme.GColors.C2Muted)
                     }
+                }
+            }
+            corredores?.takeIf { it.second > 0 }?.let { (visibles, total) ->
+                androidx.compose.foundation.layout.Row(
+                    Modifier.testTag("hoja-ruta-corredores"),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                ) {
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy((-8).dp)) {
+                        visibles.take(5).forEach { (nombre, _) ->
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).background(com.gacelas.ui.theme.GColors.C2Morado.copy(alpha = 0.5f)),
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                            ) {
+                                androidx.compose.material3.Text(
+                                    nombre.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() },
+                                    style = com.gacelas.ui.theme.GType.labelMd, color = Color.White,
+                                )
+                            }
+                        }
+                    }
+                    androidx.compose.material3.Text("La corrieron $total ${if (total == 1) "corredor" else "corredores"}", style = com.gacelas.ui.theme.GType.labelLg, color = com.gacelas.ui.theme.GColors.TextPrimary)
                 }
             }
             seguridad?.let { androidx.compose.material3.Text("Seguridad: " + it, style = com.gacelas.ui.theme.GType.bodySm, color = com.gacelas.ui.theme.GColors.C2Muted) }

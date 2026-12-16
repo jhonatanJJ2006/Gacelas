@@ -11,7 +11,7 @@ describe('rutas', () => {
 
   it('pestañas, busqueda y guardar rutas', async () => {
     renderRuta('/rutas')
-    expect(await screen.findByText('Parque Jipiro')).toBeInTheDocument()
+    expect(await within(screen.getByTestId('lista-rutas')).findByText('Parque Jipiro')).toBeInTheDocument()
     expect(screen.getAllByRole('article')).toHaveLength(4)
     await userEvent.click(screen.getByRole('tab', { name: 'Mis Rutas' }))
     expect(screen.getAllByRole('article')).toHaveLength(1)
@@ -31,10 +31,45 @@ describe('rutas', () => {
     expect(screen.getAllByRole('article')).toHaveLength(1)
   })
 
+  it('Explorar abre con la portada y secciones, y buscar las oculta', async () => {
+    renderRuta('/rutas')
+    const portada = await screen.findByTestId('portada-hoy')
+    expect(screen.getByTestId('explorar-rutas')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Todas las rutas' })).toBeInTheDocument()
+    // Sin fotos, las tarjetas usan el mapa de la ruta como portada.
+    expect(within(portada).getByTestId('portada-mapa')).toBeInTheDocument()
+    await userEvent.click(portada)
+    expect(await screen.findByTestId('panel-ruta-elegida')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.type(screen.getByLabelText('Buscar rutas'), 'jipiro')
+    expect(screen.queryByTestId('explorar-rutas')).not.toBeInTheDocument()
+  })
+
+  it('las tarjetas usan la foto de la ruta como portada', async () => {
+    const { useRutas } = await import('../contexts/rutas/application/estado')
+    renderRuta('/rutas')
+    const lista = await screen.findByTestId('lista-rutas')
+    act(() =>
+      useRutas.setState((s) => ({
+        rutas: s.rutas.map((r) =>
+          r.nombre === 'Parque Jipiro' ? { ...r, fotos: ['https://ejemplo.test/a.jpg', 'https://ejemplo.test/b.jpg'] } : r
+        ),
+      }))
+    )
+    const tarjeta = within(lista).getByText('Parque Jipiro').closest('article')!
+    expect(within(tarjeta).getByTestId('portada-foto')).toBeInTheDocument()
+    expect(within(tarjeta).getByText('2 fotos')).toBeInTheDocument()
+    await userEvent.click(within(tarjeta).getByRole('link', { name: 'Abrir Parque Jipiro' }))
+    const galeria = await screen.findByTestId('galeria-ruta')
+    expect(within(galeria).getAllByRole('img', { name: /Foto \d de Parque Jipiro/ })).toHaveLength(2)
+    expect(within(galeria).getByText('1 / 2 fotos')).toBeInTheDocument()
+  })
+
   it('muestra millas si las unidades son imperiales', async () => {
     prepararApp({ ajustes: { unidadesMetricas: false } })
     renderRuta('/rutas')
-    const tarjeta = (await screen.findByText('Parque Jipiro')).closest('article')!
+    const lista = await screen.findByTestId('lista-rutas')
+    const tarjeta = (await within(lista).findByText('Parque Jipiro')).closest('article')!
     expect(within(tarjeta).getByText(/1,1 mi/)).toBeInTheDocument()
   })
 

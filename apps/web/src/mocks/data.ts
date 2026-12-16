@@ -51,6 +51,8 @@ export interface Ruta {
   superficie?: 'pavimento' | 'tierra' | 'mixta' | 'tartan'
   /** Fuente y licencia del trazado. */
   fuente?: string
+  /** URLs de fotos de la ruta (route_photos), mas recientes primero. */
+  fotos?: string[]
 }
 
 export type CategoriaRuta = 'parque' | 'sendero' | 'montana' | 'urbana' | 'pista'

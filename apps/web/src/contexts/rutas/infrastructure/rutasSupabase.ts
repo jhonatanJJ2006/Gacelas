@@ -92,6 +92,18 @@ export class SupabaseExplorarRepository implements ExplorarRepository {
     const user = await usuario(this.sb)
     const rutas = ((data ?? []) as Fila[]).map(rutaDesdeFila)
     rutas.forEach((r) => (r.propia = !!user && r.autorId === user.id))
+    // Una sola consulta para las fotos de todas las rutas (portadas de la lista, igual que Android).
+    const { data: fotos } = await this.sb
+      .from('route_photos')
+      .select('route_id,path')
+      .order('created_at', { ascending: false })
+      .limit(600)
+    const porRuta = new Map<string, string[]>()
+    for (const f of (fotos ?? []) as Fila[]) {
+      const id = String(f.route_id)
+      porRuta.set(id, [...(porRuta.get(id) ?? []), this.urlFoto(String(f.path))])
+    }
+    rutas.forEach((r) => (r.fotos = porRuta.get(r.id) ?? []))
     const autores = [...new Set(rutas.map((r) => r.autorId).filter((a) => a !== 'gacelas'))]
     if (autores.length) {
       const { data: p } = await this.sb
@@ -207,8 +219,15 @@ export class SupabaseExplorarRepository implements ExplorarRepository {
     return ((data ?? []) as Fila[]).map((f) => ({
       id: String(f.id),
       usuarioId: String(f.user_id),
-      url: this.sb.storage.from('route-photos').getPublicUrl(String(f.path)).data.publicUrl,
+      url: this.urlFoto(String(f.path)),
     }))
+  }
+
+  /** Las fotos de demostracion (047) ya son https; las subidas por usuarios viven en el bucket. */
+  private urlFoto(path: string) {
+    return path.startsWith('http')
+      ? path
+      : this.sb.storage.from('route-photos').getPublicUrl(path).data.publicUrl
   }
 
   async subirFoto(id: string, archivo: Blob) {

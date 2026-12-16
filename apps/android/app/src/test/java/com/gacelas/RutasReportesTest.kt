@@ -55,11 +55,15 @@ class RutasReportesTest {
         lista(FiltrosRuta())
         compose.onAllNodesWithTag("insignia-oficial", useUnmergedTree = true).fetchSemanticsNodes().let { assert(it.isNotEmpty()) }
         compose.onNodeWithTag("filtro-categoria").assertExists()
+        // Explorar sin filtros abre con la portada grande (paridad con la web).
+        compose.onNodeWithTag("portada-hoy").assertExists()
         captureScreenRoboImage("$dir/rutas-loja/lista-oficiales.png")
     }
 
     @Test fun rutasMontana() {
         lista(FiltrosRuta(categoria = CategoriaRuta.Montana))
+        // Con un filtro solo queda la lista: sin portada ni secciones.
+        compose.onNodeWithTag("portada-hoy").assertDoesNotExist()
         captureScreenRoboImage("$dir/rutas-loja/filtro-montana.png")
     }
 

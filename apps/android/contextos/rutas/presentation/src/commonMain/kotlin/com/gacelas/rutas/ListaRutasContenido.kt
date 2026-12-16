@@ -106,6 +106,14 @@ fun ListaRutasContenido(
     onVerMapa: (() -> Unit)? = null,
     /** Foto remota (Coil en Android); sin ella las tarjetas muestran el trazo. */
     imagen: (@Composable (url: String, modifier: Modifier) -> Unit)? = null,
+    /** Correr la ruta de la portada de Explorar; sin el, la portada solo abre la vista previa. */
+    onCorrer: ((String) -> Unit)? = null,
+    /** Tu ritmo medio (segundos por km) para "30 min a tu ritmo"; sin carreras, 6:30/km. */
+    ritmoSegKm: Int? = null,
+    /** Ruta sugerida para hoy; sin ella, la oficial mejor valorada. */
+    paraHoy: Ruta? = null,
+    /** Rutas con riesgo bajo a esta hora: la portada muestra "Zona segura". */
+    rutasSeguras: Set<String> = emptySet(),
 ) {
     var verMapa by rememberSaveable { mutableStateOf(verMapaInicial) }
     var hojaFiltros by rememberSaveable { mutableStateOf(false) }
@@ -165,6 +173,15 @@ fun ListaRutasContenido(
                 )
             }
         }
+        // Explorar sin busqueda ni filtros abre con la portada y las secciones con fotos (paridad con la web).
+        if (!cargando && lista.isNotEmpty() && pestana == PestanaRutas.Explorar && consulta.isBlank() && filtros == FiltrosRuta()) {
+            seccionesExplorar(
+                lista, m, cerca, ritmoSegKm, paraHoy,
+                rutasSeguras = rutasSeguras,
+                imagen = imagen, onVer = onRuta, onCorrer = onCorrer,
+                onCategoria = { onFiltros(filtros.copy(categoria = it)) }, onCerca = onCerca,
+            )
+        }
         itemsIndexed(visibles, key = { _, r -> r.id }) { indice, ruta ->
             Box(Modifier.entradaLista(indice)) {
                 TarjetaRutaLista(ruta, ruta.id in guardadas, m, cerca?.get(ruta.id), imagen, { onRuta(ruta.id) }) { onAlternarGuardada(ruta.id, ruta.id in guardadas) }
@@ -201,51 +218,43 @@ private fun VacioRutas(pestana: PestanaRutas, puedeDibujar: Boolean, onDibujar: 
     )
 }
 
-/** Tarjeta de la lista: galeria de fotos arriba (si la ruta tiene) y datos debajo; sin fotos, el trazo. */
+/** Tarjeta de la lista: portada (foto o trazo) arriba con dificultad y cifras, y datos debajo. */
 @Composable
 private fun TarjetaRutaLista(
     ruta: Ruta, guardada: Boolean, m: Boolean, distanciaCerca: Double?,
     imagen: (@Composable (String, Modifier) -> Unit)?, onAbrir: () -> Unit, onGuardar: () -> Unit,
 ) {
-    val conFotos = imagen != null && ruta.fotos.isNotEmpty()
-    Tarjeta(padding = 12.dp, onClick = onAbrir, modifier = Modifier.testTag("tarjeta-lista-${ruta.id}")) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (conFotos) com.gacelas.ui.components.GaleriaC2(ruta.fotos.size, alto = 168.dp, onTocar = onAbrir, tag = "galeria-${ruta.id}") { i ->
-                imagen!!(ruta.fotos[i], Modifier.fillMaxSize())
+    Tarjeta(padding = 0.dp, onClick = onAbrir, modifier = Modifier.testTag("tarjeta-lista-${ruta.id}")) {
+        Column {
+            PortadaRutaC2(ruta, imagen, Modifier.fillMaxWidth().height(156.dp)) {
+                Row(Modifier.align(Alignment.TopStart).padding(12.dp).padding(end = 44.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChipDificultadC2(ruta.dificultad)
+                    ruta.categoria?.let { PastillaFoto(it.etiqueta) }
+                }
+                IconButton(
+                    onClick = onGuardar,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)),
+                ) {
+                    Icon(if (guardada) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, if (guardada) "Quitar de guardadas" else "Guardar ruta", tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Row(Modifier.align(Alignment.BottomStart).padding(12.dp).testTag("metricas-ruta"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                    Text("${Unidades.texto(ruta.distanciaKm, m, 1).replace('.', ',')} ${Unidades.etiquetaDistancia(m)}", style = GType.headlineSm, color = Color.White)
+                    Text("+${ruta.elevacionM} m", style = GType.labelLg, color = Color.White.copy(alpha = 0.8f))
+                }
+                if (imagen != null && ruta.fotos.size > 1) PastillaFoto("${ruta.fotos.size} fotos", Modifier.align(Alignment.BottomEnd).padding(12.dp))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Sin fotos: mini mapa con el trazo real de la ruta (Canvas, sin cargar el mapa en cada tarjeta).
-                if (!conFotos) {
-                    if (ruta.puntos.size >= 2) com.gacelas.ui.components.MiniTrazoC2(ruta.puntos, Modifier.size(92.dp).clip(RoundedCornerShape(6.dp)), grosor = 2.5.dp)
-                    else Box(
-                        Modifier.size(92.dp).clip(RoundedCornerShape(6.dp)).background(Brush.linearGradient(listOf(GColors.C2S2, GColors.C2Bg))),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Filled.Route, null, tint = GColors.C2Violeta, modifier = Modifier.size(36.dp)) }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Text(ruta.nombre, style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 2)
-                        IconButton(onClick = onGuardar, modifier = Modifier.size(32.dp)) {
-                            Icon(if (guardada) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, if (guardada) "Quitar de guardadas" else "Guardar ruta", tint = GColors.C2Violeta)
-                        }
-                    }
-                    if (ruta.oficial) InsigniaOficial()
-                    Text(ruta.descripcion, style = GType.bodySm, color = GColors.C2Muted, maxLines = 2)
-                    val extra = listOfNotNull(
-                        ruta.valoracion?.let { "★ ${decimalEs(it)} (${ruta.resenas})" },
-                        ruta.meGusta.takeIf { it > 0 }?.let { "♥ $it" },
-                        distanciaCerca?.let { "a ${Unidades.texto(it, m, 1).replace('.', ',')} ${Unidades.etiquetaDistancia(m)}" },
-                        ruta.autorNombre?.let { "por $it" },
-                    )
-                    if (extra.isNotEmpty()) Text(extra.joinToString("  ·  "), style = GType.labelMd, color = GColors.C2Muted)
-                    Row(Modifier.fillMaxWidth().testTag("metricas-ruta"), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${Unidades.texto(ruta.distanciaKm, m, 1).replace('.', ',')} ${Unidades.etiquetaDistancia(m)}", style = GType.labelLg, color = GColors.C2Violeta)
-                        Text("+${ruta.elevacionM} m", style = GType.labelLg, color = GColors.C2Cielo)
-                        EtiquetaDificultad(ruta.dificultad)
-                        ruta.categoria?.let { Text(it.etiqueta, style = GType.labelMd, color = GColors.C2Muted) }
-                    }
-                    if (ruta.perfilElevacion.size > 2) com.gacelas.ui.components.LineaC2(ruta.perfilElevacion.map { it.toFloat() }, Modifier.height(24.dp).testTag("perfil-ruta"))
-                }
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(ruta.nombre, style = GType.titleMd, color = GColors.TextPrimary, maxLines = 2)
+                if (ruta.oficial) InsigniaOficial()
+                val extra = listOfNotNull(
+                    ruta.valoracion?.let { "★ ${decimalEs(it)} (${ruta.resenas})" },
+                    ruta.meGusta.takeIf { it > 0 }?.let { "♥ $it" },
+                    distanciaCerca?.let { "a ${Unidades.texto(it, m, 1).replace('.', ',')} ${Unidades.etiquetaDistancia(m)}" },
+                    ruta.autorNombre?.let { "por $it" },
+                )
+                if (extra.isNotEmpty()) Text(extra.joinToString("  ·  "), style = GType.labelMd, color = GColors.C2Muted)
+                else Text(ruta.descripcion, style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
+                if (ruta.perfilElevacion.size > 2) com.gacelas.ui.components.LineaC2(ruta.perfilElevacion.map { it.toFloat() }, Modifier.height(22.dp).testTag("perfil-ruta"))
             }
         }
     }
