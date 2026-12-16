@@ -91,7 +91,8 @@ export class SupabaseCarrerasRepository implements CarrerasRepository {
     let { data, error } = await enviar(fila)
     if (faltaSensacion(error)) {
       // Sin la migracion 059 la carrera se guarda igual, sin la sensacion.
-      const { feeling: _sin, ...resto } = fila
+      const resto: Fila = { ...fila }
+      delete resto.feeling
       ;({ data, error } = await enviar(resto))
     }
     if (error || !data) throw error ?? new Error('sin id')
@@ -192,9 +193,12 @@ export class SupabaseCarrerasRepository implements CarrerasRepository {
       .from('post-images')
       .upload(ruta, archivo, { contentType: archivo.type || 'image/jpeg' })
     if (sub.error) return false
-    const { error } = await this.sb
-      .from('post_images')
-      .insert({ activity_id: actividad, user_id: user.id, path: `post-images/${ruta}`, position: 0 })
+    const { error } = await this.sb.from('post_images').insert({
+      activity_id: actividad,
+      user_id: user.id,
+      path: `post-images/${ruta}`,
+      position: 0,
+    })
     return !error
   }
 

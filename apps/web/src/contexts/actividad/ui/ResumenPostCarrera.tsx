@@ -357,9 +357,7 @@ export function ResumenPostCarrera() {
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] uppercase tracking-wider text-text-secondary">
-                  Tiempo
-                </dt>
+                <dt className="text-[11px] uppercase tracking-wider text-text-secondary">Tiempo</dt>
                 <dd
                   className="font-display text-[26px] leading-none text-text-primary"
                   data-testid="resumen-tiempo"
@@ -410,7 +408,11 @@ export function ResumenPostCarrera() {
                   className="relative h-36 rounded-2xl overflow-hidden"
                   data-testid="resumen-ruta-seguida"
                 >
-                  <img src={portada} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                  <img
+                    src={portada}
+                    alt=""
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
                   <figcaption className="absolute left-2 bottom-2 right-2 px-2 py-1 rounded-full bg-black/55 backdrop-blur text-white text-[11px] font-semibold truncate">
                     Ruta que seguiste · {rutaSeguida?.nombre}
                   </figcaption>

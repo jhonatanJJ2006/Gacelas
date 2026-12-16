@@ -114,8 +114,22 @@ export function TrazadoResumen({
           </text>
         </g>
       ))}
-      <circle cx={geo.x(ini.lng)} cy={geo.y(ini.lat)} r="2.6" fill="#10B981" stroke="#fff" strokeWidth="0.8" />
-      <circle cx={geo.x(fin.lng)} cy={geo.y(fin.lat)} r="2.6" fill="#111827" stroke="#fff" strokeWidth="0.8" />
+      <circle
+        cx={geo.x(ini.lng)}
+        cy={geo.y(ini.lat)}
+        r="2.6"
+        fill="#10B981"
+        stroke="#fff"
+        strokeWidth="0.8"
+      />
+      <circle
+        cx={geo.x(fin.lng)}
+        cy={geo.y(fin.lat)}
+        r="2.6"
+        fill="#111827"
+        stroke="#fff"
+        strokeWidth="0.8"
+      />
     </svg>
   )
 }
@@ -212,7 +226,9 @@ export function LogrosHoy({ logros }: { logros: Logro[] }) {
             data-testid={`logro-${l.clave}`}
             className={`snap-start shrink-0 w-40 h-44 rounded-3xl p-4 flex flex-col justify-between text-white ${l.fondo}`}
           >
-            {l.progreso != null ? <Anillo progreso={l.progreso} /> : (
+            {l.progreso != null ? (
+              <Anillo progreso={l.progreso} />
+            ) : (
               <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
                 {l.icono}
               </span>
@@ -277,7 +293,8 @@ export function TablaParciales({
       </div>
       <ul className="space-y-1">
         {kms.map((k) => {
-          const ancho = lento - rapido < 1 ? 80 : 45 + (55 * (lento - k.ritmoSegKm)) / (lento - rapido)
+          const ancho =
+            lento - rapido < 1 ? 80 : 45 + (55 * (lento - k.ritmoSegKm)) / (lento - rapido)
           const elegido = kmElegido === k.numero
           const corto = k.distanciaKm < 0.95
           return (
@@ -345,9 +362,14 @@ export function PerfilAltura({
   const rango = Math.max(resumen.maxM - resumen.minM, 1)
   const px = (km: number) => (total > 0 ? (km / total) * w : 0)
   const py = (alt: number) => h - 6 - ((alt - resumen.minM) / rango) * (h - 26)
-  const linea = serie.map((p, i) => `${i ? 'L' : 'M'}${px(p.distanciaKm).toFixed(1)},${py(p.altitudM).toFixed(1)}`).join(' ')
+  const linea = serie
+    .map((p, i) => `${i ? 'L' : 'M'}${px(p.distanciaKm).toFixed(1)},${py(p.altitudM).toFixed(1)}`)
+    .join(' ')
   // Inicio y fin de cada km sobre el eje.
-  const bordes = kms.reduce<number[]>((acc, k) => [...acc, (acc[acc.length - 1] ?? 0) + k.distanciaKm], [])
+  const bordes = kms.reduce<number[]>(
+    (acc, k) => [...acc, (acc[acc.length - 1] ?? 0) + k.distanciaKm],
+    []
+  )
   const tramoKm = (n: number) => {
     const i = kms.findIndex((k) => k.numero === n)
     return i < 0 ? null : { desde: i ? bordes[i - 1] : 0, hasta: bordes[i] }
@@ -410,8 +432,21 @@ export function PerfilAltura({
           <path d={linea} fill="none" stroke="rgb(var(--c-c2-violeta))" strokeWidth="2" />
           {bordes.slice(0, -1).map((b, i) => (
             <g key={i}>
-              <line x1={px(b)} x2={px(b)} y1="8" y2={h} stroke="rgb(var(--c-c2-linea))" strokeDasharray="2 3" />
-              <text x={px(b)} y={h + 12} textAnchor="middle" fontSize="10" fill="rgb(var(--c-c2-muted))">
+              <line
+                x1={px(b)}
+                x2={px(b)}
+                y1="8"
+                y2={h}
+                stroke="rgb(var(--c-c2-linea))"
+                strokeDasharray="2 3"
+              />
+              <text
+                x={px(b)}
+                y={h + 12}
+                textAnchor="middle"
+                fontSize="10"
+                fill="rgb(var(--c-c2-muted))"
+              >
                 {Math.round(b)}
               </text>
             </g>
@@ -467,7 +502,11 @@ export function DetalleKm({
       <p className="text-[14px] text-text-primary">
         Km {km.numero}: {formatearRitmo(Unidades.ritmo(km.ritmoSegKm, metricas))}{' '}
         {Unidades.etiquetaRitmo(metricas)} en {formatearMs(Math.round(km.segundos))}.{' '}
-        {km.subidaM >= 3 ? `Subiste ${km.subidaM} m. ` : km.bajadaM >= 3 ? `Bajaste ${km.bajadaM} m. ` : ''}
+        {km.subidaM >= 3
+          ? `Subiste ${km.subidaM} m. `
+          : km.bajadaM >= 3
+            ? `Bajaste ${km.bajadaM} m. `
+            : ''}
         {dif !== 0 && mediaSegKm != null && (
           <span className={dif < 0 ? 'text-c2-menta' : 'text-text-secondary'}>
             {Math.abs(dif)} s {dif < 0 ? 'más rápido' : 'más lento'} que tu media.
