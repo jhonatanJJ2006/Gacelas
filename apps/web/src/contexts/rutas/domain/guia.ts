@@ -190,7 +190,8 @@ export function restoDelCamino(camino: Coordenada[], p: Coordenada): Coordenada[
   }
   const resto = [p]
   if (!mismoPunto(p, proyectado, 1)) resto.push(proyectado)
-  for (const c of camino.slice(indice)) if (!mismoPunto(resto[resto.length - 1], c, 0.5)) resto.push(c)
+  for (const c of camino.slice(indice))
+    if (!mismoPunto(resto[resto.length - 1], c, 0.5)) resto.push(c)
   return resto
 }
 

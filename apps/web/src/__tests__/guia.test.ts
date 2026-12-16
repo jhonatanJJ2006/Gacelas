@@ -9,7 +9,11 @@ import {
   restoDelCamino,
   type CaminoCalles,
 } from '../contexts/rutas/domain/guia'
-import { buscarCaminoAPie, leerCamino, urlCaminoAPie } from '../contexts/rutas/infrastructure/caminoAPie'
+import {
+  buscarCaminoAPie,
+  leerCamino,
+  urlCaminoAPie,
+} from '../contexts/rutas/infrastructure/caminoAPie'
 import { FiltroGps } from '../shared/lib/filtroGps'
 
 /** Ruta de Loja: baja al sur unos 1.6 km y gira a la izquierda. */
@@ -125,7 +129,16 @@ describe('servicio de camino a pie', () => {
     expect(
       leerCamino({
         code: 'Ok',
-        routes: [{ geometry: { coordinates: [[-79.2, -3.98], [-79.21, -3.97]] } }],
+        routes: [
+          {
+            geometry: {
+              coordinates: [
+                [-79.2, -3.98],
+                [-79.21, -3.97],
+              ],
+            },
+          },
+        ],
       })
     ).toEqual([
       { lat: -3.98, lng: -79.2 },

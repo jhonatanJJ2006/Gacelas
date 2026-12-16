@@ -135,7 +135,9 @@ describe('rutas', () => {
     expect(screen.getByTestId('distancia-inicio')).toHaveTextContent('1,5 km')
     expect(screen.getByTestId('atribucion-camino')).toBeInTheDocument()
     expect(osrm).toHaveBeenCalledTimes(1)
-    expect(String(osrm.mock.calls[0][0])).toContain('/routed-foot/route/v1/foot/-79.201700,-3.982600;')
+    expect(String(osrm.mock.calls[0][0])).toContain(
+      '/routed-foot/route/v1/foot/-79.201700,-3.982600;'
+    )
     osrm.mockRestore()
     // Al llegar al inicio la carrera empieza sola y guia hasta el primer giro.
     act(() => gps.emitir(-3.9746, -79.2017, 2000))
