@@ -6,6 +6,8 @@ import { useEnlaces } from './enlaces'
 import { siguienteCaso, motivoDe } from './casos'
 import { ErrorCarga, Icono, decimal1, entero, haceCuanto, iniciales, useCarga } from './kit'
 import { Cifra } from './tablero'
+import { BOTON_BLANCO, BOTON_VIOLETA, precioCorto, type ColorPunto } from './estiloApp'
+import { ChipApp as Chip } from './ChipApp'
 import { enDias, esProximo, hoyISO, msEvento } from './contenido'
 import {
   definicionTipo,
@@ -26,58 +28,12 @@ import {
 const suma = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 const primerNombre = (n: string) => n.trim().split(/\s+/)[0] || n
 
-/** Precio corto: "$10" en dolares, "10 EUR" en otras monedas. */
-function precioCorto(precio: number | null, moneda = 'USD') {
-  if (precio == null) return null
-  const n = Number.isInteger(precio) ? String(precio) : precio.toFixed(2).replace('.', ',')
-  return moneda === 'USD' ? '$' + n : `${n} ${moneda}`
-}
-
-const COLOR_PUNTO = {
-  violeta: 'bg-c2-morado',
-  menta: 'bg-c2-menta',
-  ambar: 'bg-amber-300',
-  peligro: 'bg-rose-500',
-  gris: 'bg-c2-muted',
-}
-type ColorPunto = keyof typeof COLOR_PUNTO
-
 const COLOR_PRIORIDAD: Record<Prioridad, ColorPunto> = {
   alta: 'peligro',
   media: 'violeta',
   baja: 'gris',
 }
 const NOMBRE_PRIORIDAD: Record<Prioridad, string> = { alta: 'Alta', media: 'Media', baja: 'Baja' }
-
-/** Chip con punto de color, como los de la app. sobreFoto: cristal oscuro para mapa o portada. */
-function Chip({
-  color,
-  children,
-  sobreFoto = false,
-}: {
-  color: ColorPunto
-  children: ReactNode
-  sobreFoto?: boolean
-}) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${
-        sobreFoto
-          ? 'bg-black/55 text-white backdrop-blur-md border border-white/15'
-          : 'bg-c2-s2 text-text-primary border border-c2-linea/60'
-      }`}
-    >
-      <span aria-hidden className={`w-2 h-2 rounded-full shrink-0 ${COLOR_PUNTO[color]}`} />
-      {children}
-    </span>
-  )
-}
-
-/** Pastilla con el degradado violeta de la app (botones principales). */
-const BOTON_VIOLETA =
-  'inline-flex items-center justify-center gap-2 h-11 px-5 rounded-full bg-gradient-to-r from-c2-morado to-fuchsia-500 text-white text-sm font-bold shadow-[0_8px_24px_rgb(168_85_247/0.3)] transition-transform active:scale-[0.98] disabled:opacity-50 disabled:shadow-none'
-const BOTON_BLANCO =
-  'inline-flex items-center justify-center gap-2 h-11 px-5 rounded-full bg-white text-[#28164f] text-sm font-bold transition-transform active:scale-[0.98]'
 
 function Titulo({ children, accion }: { children: ReactNode; accion?: ReactNode }) {
   return (

@@ -830,95 +830,6 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-tb-pista {
   }
 }
 
-/* 7. Eventos: flyers que entran escalonados, se elevan al pasar y estelas que cruzan. */
-.adm-main .adm-flyer {
-  animation: adm-tb-entra 0.7s cubic-bezier(0.2, 0.7, 0, 1) backwards;
-  animation-delay: calc(var(--e, 0) * 90ms + 220ms);
-  transition:
-    transform 0.3s ease,
-    box-shadow 0.3s ease;
-}
-.adm-main .adm-flyer:nth-child(2) {
-  --e: 1;
-}
-.adm-main .adm-flyer:nth-child(3) {
-  --e: 2;
-}
-.adm-main .adm-flyer:nth-child(n + 4) {
-  --e: 3;
-}
-.adm-main .adm-flyer:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 26px 50px -22px rgb(255 63 164 / 0.5);
-}
-.adm-main .adm-flyer-img[data-listo='true'] {
-  transition:
-    opacity 0.6s ease,
-    transform 0.8s cubic-bezier(0.2, 0.7, 0, 1);
-}
-.adm-main .adm-flyer:hover .adm-flyer-img[data-listo='true'] {
-  transform: scale(1.04);
-}
-@keyframes adm-tb-estela {
-  0%,
-  55% {
-    opacity: 0;
-    translate: -40px 40px;
-  }
-  70% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    translate: 60px -60px;
-  }
-}
-.adm-main .adm-flyer:hover .adm-flyer-estela {
-  animation: adm-tb-estela 2.4s ease-in-out infinite;
-}
-.adm-main .adm-flyer:hover .adm-flyer-estela.b {
-  animation-delay: 0.6s;
-}
-@property --adm-ang {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 210deg;
-}
-@keyframes adm-tb-gira {
-  to {
-    --adm-ang: 570deg;
-  }
-}
-@keyframes adm-tb-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-}
-.adm-main .adm-historia {
-  animation: adm-tb-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
-}
-.adm-main .adm-historia:nth-child(2) {
-  animation-delay: 60ms;
-}
-.adm-main .adm-historia:nth-child(3) {
-  animation-delay: 120ms;
-}
-.adm-main .adm-historia:nth-child(4) {
-  animation-delay: 180ms;
-}
-.adm-main .adm-historia:nth-child(n + 5) {
-  animation-delay: 240ms;
-}
-.adm-main .adm-historia-aro {
-  background: conic-gradient(from var(--adm-ang), #ff3fa4, #a855f7, #ff3fa4);
-}
-.adm-main .adm-historia[aria-pressed='true'] .adm-historia-aro,
-.adm-main .adm-historia:hover .adm-historia-aro {
-  animation: adm-tb-gira 3.5s linear infinite;
-  box-shadow: 0 0 18px rgb(255 63 164 / 0.35);
-}
-
 /* Titulos de tarjeta del tablero en una linea. */
 .adm-main .adm-tb-card .adm-h2 {
   font-size: 19px;
@@ -933,23 +844,5 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-tb-pista {
 @media (min-width: 1200px) {
   .adm-main .adm-tb-mini3 {
     max-width: 440px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .adm-main .adm-flyer,
-  .adm-main .adm-flyer:hover .adm-flyer-estela,
-  .adm-main .adm-historia,
-  .adm-main .adm-historia[aria-pressed='true'] .adm-historia-aro,
-  .adm-main .adm-historia:hover .adm-historia-aro {
-    animation: none;
-  }
-  .adm-main .adm-flyer,
-  .adm-main .adm-flyer-img[data-listo='true'] {
-    transition: none;
-  }
-  .adm-main .adm-flyer:hover,
-  .adm-main .adm-flyer:hover .adm-flyer-img[data-listo='true'] {
-    transform: none;
   }
 }
