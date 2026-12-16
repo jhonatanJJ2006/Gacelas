@@ -17,6 +17,8 @@ import com.gacelas.comunidad.domain.modelo.PostClub
 import com.gacelas.comunidad.domain.modelo.Publicacion
 import com.gacelas.comunidad.domain.modelo.RolClub
 import com.gacelas.comunidad.domain.modelo.SesionEnVivo
+import com.gacelas.comunidad.domain.reglas.ComunidadSemana
+import com.gacelas.comunidad.domain.reglas.FilaRanking
 import com.gacelas.comunidad.domain.reglas.clasificacion
 import com.gacelas.comunidad.domain.reglas.filtrarFeed
 import com.gacelas.comunidad.domain.reglas.puedeGestionar
@@ -90,6 +92,13 @@ class FeedViewModel(
 
     private val base = combine(carreras.carreras, auth.sesion, remotas) { c, p, r -> publicacionesFeed(c, p?.nombre, actividades, r) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, publicacionesFeed(emptyList(), null, actividades))
+
+    /** Feed completo sin filtro: tabla de la semana y "salieron hoy" de la cabecera. */
+    val todas: StateFlow<List<Publicacion>> = base
+
+    /** Tabla completa de km de la semana (para el podio y tu puesto). */
+    val semana: StateFlow<List<FilaRanking>> = combine(base, auth.sesion) { b, s -> ComunidadSemana.tabla(b, s?.nombre ?: "Tú", com.gacelas.shared.ahoraMs()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Publicaciones visibles con el filtro elegido. */
     val publicaciones: StateFlow<List<Publicacion>> = combine(base, _filtro, ajustes, _siguiendo) { b, f, a, sg -> filtrarFeed(b, f, a.ocultas, sg) }

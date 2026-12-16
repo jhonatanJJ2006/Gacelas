@@ -182,7 +182,7 @@ private fun NavGraphBuilder.principalGraph(nav: NavHostController) {
             onAtras = { nav.irAPestana(Destinos.INICIO) }, onCorrerRuta = { nav.ir(Destinos.BUSCADOR_RUTAS) },
         )
     }
-    conBarra(nav, Destinos.COMUNIDAD) { FeedScreen(onEventos = { nav.ir(Destinos.EVENTOS) }, onEnVivo = { nav.ir(Destinos.EN_VIVO) }, onClubes = { nav.ir(Destinos.CLUBES) }, onEvento = { nav.ir(Destinos.detalleEvento(it)) }) }
+    conBarra(nav, Destinos.COMUNIDAD) { FeedScreen(onEventos = { nav.ir(Destinos.EVENTOS) }, onEnVivo = { nav.ir(Destinos.EN_VIVO) }, onClubes = { nav.ir(Destinos.CLUBES) }, onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onClub = { nav.ir(Destinos.detalleClub(it)) }, onNotificaciones = { nav.ir(Destinos.NOTIFICACIONES) }) }
     conBarra(nav, Destinos.EVENTOS) { EventosScreen(onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onClubes = { nav.ir(Destinos.CLUBES) }) }
     conBarra(nav, Destinos.PERFIL) {
         PerfilScreen(
