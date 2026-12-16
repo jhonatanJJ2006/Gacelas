@@ -336,13 +336,83 @@ export function EditorEvento({
                     />
                   )}
                 </Campo>
-                <Campo etiqueta="Cómo pagar" error={errores.pago_instrucciones}>
+                <p className="adm-lbl">Cuenta para transferir</p>
+                <Campo etiqueta="Banco" error={errores.pago_banco}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      className="adm-input"
+                      placeholder="Banco de Loja"
+                      maxLength={80}
+                      value={v.pago_banco ?? ''}
+                      onChange={(e) => poner('pago_banco', e.target.value)}
+                    />
+                  )}
+                </Campo>
+                <Campo etiqueta="Tipo de cuenta">
+                  {(p) => (
+                    <select
+                      {...p}
+                      className="adm-input"
+                      value={v.pago_tipo_cuenta ?? ''}
+                      onChange={(e) =>
+                        poner(
+                          'pago_tipo_cuenta',
+                          (e.target.value || null) as EventoAdmin['pago_tipo_cuenta']
+                        )
+                      }
+                    >
+                      <option value="">Sin indicar</option>
+                      <option value="ahorros">Ahorros</option>
+                      <option value="corriente">Corriente</option>
+                    </select>
+                  )}
+                </Campo>
+                <Campo etiqueta="Número de cuenta" error={errores.pago_numero_cuenta}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      className="adm-input"
+                      inputMode="numeric"
+                      value={v.pago_numero_cuenta ?? ''}
+                      onChange={(e) => poner('pago_numero_cuenta', e.target.value)}
+                    />
+                  )}
+                </Campo>
+                <Campo etiqueta="A nombre de" error={errores.pago_titular}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      className="adm-input"
+                      maxLength={120}
+                      value={v.pago_titular ?? ''}
+                      onChange={(e) => poner('pago_titular', e.target.value)}
+                    />
+                  )}
+                </Campo>
+                <Campo etiqueta="Cédula o RUC" error={errores.pago_identificacion}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      className="adm-input"
+                      inputMode="numeric"
+                      maxLength={13}
+                      value={v.pago_identificacion ?? ''}
+                      onChange={(e) => poner('pago_identificacion', e.target.value)}
+                    />
+                  )}
+                </Campo>
+                <Campo
+                  etiqueta="Notas para pagar"
+                  error={errores.pago_instrucciones}
+                  ayuda="Opcional. El corredor las ve debajo de los datos de la cuenta."
+                >
                   {(p) => (
                     <textarea
                       {...p}
                       rows={2}
                       className="adm-input adm-area"
-                      placeholder="Banco, número de cuenta y titular"
+                      placeholder="Por ejemplo: pon tu nombre en la descripción"
                       value={v.pago_instrucciones ?? ''}
                       onChange={(e) => poner('pago_instrucciones', e.target.value)}
                     />
