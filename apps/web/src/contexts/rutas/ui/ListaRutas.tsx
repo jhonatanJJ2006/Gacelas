@@ -175,14 +175,17 @@ export function ListaRutas() {
 
   return (
     <div className="flex flex-col w-full px-4 lg:px-8 lg:max-w-[1440px] lg:mx-auto pb-space-3xl lg:pb-10">
-      <div className="pt-space-md lg:pt-0 pb-4 flex items-center justify-between gap-3">
+      <div className="pt-[calc(env(safe-area-inset-top)+16px)] lg:pt-0 pb-4 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="titular-c2 text-[28px] lg:text-[30px] leading-none text-text-primary">
-            Rutas de Loja
+          <h1 className="titular-c2 text-[32px] lg:text-[30px] leading-none text-text-primary">
+            Rutas
           </h1>
-          <p className="text-[12px] text-c2-muted mt-1.5">
-            {todas.length} rutas · {oficiales} oficiales · {todas.length - oficiales} de la
-            comunidad
+          <p className="text-[11.5px] text-c2-muted mt-2">
+            Loja · {todas.length} rutas para correr
+            <span className="hidden lg:inline">
+              {' '}
+              · {oficiales} oficiales · {todas.length - oficiales} de la comunidad
+            </span>
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -191,7 +194,7 @@ export function ListaRutas() {
             aria-pressed={verMapa}
             data-testid="ver-mapa-rutas"
             aria-label={verMapa ? 'Ver lista' : 'Ver mapa'}
-            className="h-10 w-10 lg:w-auto lg:px-3 rounded-md bg-c2-card border border-c2-linea text-text-primary flex items-center justify-center gap-2 text-[13px]"
+            className="h-10 w-10 lg:w-auto lg:px-3 rounded-full lg:rounded-md bg-c2-card border border-text-primary/10 text-text-primary flex items-center justify-center gap-2 text-[13px]"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
               {verMapa ? 'list' : 'map'}
@@ -201,7 +204,7 @@ export function ListaRutas() {
           <Link
             to="/rutas/buscar"
             aria-label="Planificar ruta"
-            className="h-10 w-10 lg:w-auto lg:px-3 rounded-md bg-c2-card border border-c2-linea text-text-primary flex items-center justify-center gap-2 text-[13px]"
+            className="hidden lg:flex h-10 w-10 lg:w-auto lg:px-3 rounded-md bg-c2-card border border-c2-linea text-text-primary flex items-center justify-center gap-2 text-[13px]"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
               directions
@@ -212,7 +215,7 @@ export function ListaRutas() {
             <Link
               to="/rutas/crear"
               aria-label="Dibujar ruta"
-              className="panel-c2 h-10 w-10 lg:w-auto lg:px-4 bg-[linear-gradient(90deg,#7B1FA2,#A855F7)] text-on-primary flex items-center justify-center gap-2 text-[13px] font-bold"
+              className="h-10 w-10 lg:w-auto lg:px-4 rounded-full lg:rounded-md bg-gradient-to-r from-c2-morado to-fuchsia-500 text-white flex items-center justify-center gap-2 text-[13px] font-bold"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
                 add
@@ -222,6 +225,110 @@ export function ListaRutas() {
           )}
         </div>
       </div>
+
+      <div className="flex gap-2 mb-3">
+        <div className="relative flex-1 min-w-0">
+          <label htmlFor="buscar-rutas" className="sr-only">
+            Buscar
+          </label>
+          <input
+            id="buscar-rutas"
+            type="search"
+            aria-label="Buscar rutas"
+            value={consulta}
+            onChange={(e) => setConsulta(e.target.value)}
+            placeholder="Ruta, parque o barrio"
+            className="w-full h-11 pl-10 pr-3 text-[13.5px] bg-c2-card border border-text-primary/10 rounded-[14px] lg:rounded-md text-text-primary placeholder:text-c2-muted focus:outline-none focus:border-c2-morado"
+          />
+          <span
+            aria-hidden="true"
+            className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-c2-muted text-[20px]"
+          >
+            search
+          </span>
+        </div>
+        {!escritorio && (
+          <button
+            type="button"
+            onClick={() => setMasFiltros((v) => !v)}
+            aria-expanded={masFiltros}
+            data-testid="boton-filtros"
+            className="h-11 shrink-0 px-3 rounded-[14px] border border-c2-violeta/40 bg-c2-card text-text-primary inline-flex items-center gap-1.5 text-[13px] font-bold"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+              tune
+            </span>
+            Filtros
+            {filtrosActivos > 0 && (
+              <span className="ml-0.5 w-[18px] h-[18px] rounded-full bg-c2-morado text-white text-[10px] flex items-center justify-center">
+                {filtrosActivos}
+              </span>
+            )}
+          </button>
+        )}
+        <label
+          className={`${masFiltros ? 'flex' : 'hidden lg:flex'} h-11 shrink-0 rounded-md bg-c2-card border border-c2-linea items-center gap-1 pl-3 pr-1 text-[12.5px] text-c2-muted`}
+        >
+          <span className="hidden sm:inline">Ordenar:</span>
+          <select
+            aria-label="Ordenar rutas"
+            value={orden}
+            onChange={(e) => setOrden(e.target.value as Orden)}
+            className="bg-transparent text-text-primary font-semibold text-[12.5px] outline-none pr-1 max-w-[132px]"
+          >
+            {ORDENES.map((o) => (
+              <option key={o} value={o} className="bg-c2-card">
+                {o}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {!escritorio && (
+        <div
+          className="fade-bordes-x -mx-4 px-4 mb-4 flex gap-1.5 overflow-x-auto no-scrollbar"
+          role="group"
+          aria-label="Filtros rápidos"
+        >
+          <button
+            type="button"
+            onClick={alternarCerca}
+            aria-pressed={!!cerca}
+            className={`h-[30px] shrink-0 px-[11px] rounded-full border text-[12px] font-semibold inline-flex items-center gap-1 ${cerca ? 'bg-c2-morado/80 border-c2-violeta text-white' : 'bg-c2-card border-c2-violeta/60 text-text-primary'}`}
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
+              near_me
+            </span>
+            {buscandoCerca ? 'Buscando…' : 'Cerca de mí'}
+          </button>
+          {CATEGORIAS_RUTA.map(([k, v]) => (
+            <button
+              type="button"
+              key={k}
+              aria-pressed={filtros.categoria === k}
+              onClick={() =>
+                setFiltros({ ...filtros, categoria: filtros.categoria === k ? null : k })
+              }
+              className={`h-[30px] shrink-0 px-[11px] rounded-full border text-[12px] font-semibold ${filtros.categoria === k ? 'bg-c2-morado/80 border-c2-violeta text-white' : 'bg-c2-card border-text-primary/10 text-text-primary'}`}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
+      {conPortada && !cargando && (
+        <ExplorarRutas
+          rutas={todas}
+          m={m}
+          cerca={cerca}
+          seguridad={seguridad}
+          onVer={setAbierta}
+          onCorrer={correr}
+          onCategoria={elegirCategoria}
+          onCerca={alternarCerca}
+          buscandoCerca={buscandoCerca}
+        />
+      )}
 
       <div className="flex items-center justify-between gap-3 mb-4">
         <div
@@ -249,20 +356,6 @@ export function ListaRutas() {
         </span>
       </div>
 
-      {conPortada && !cargando && (
-        <ExplorarRutas
-          rutas={todas}
-          m={m}
-          cerca={cerca}
-          seguridad={seguridad}
-          onVer={setAbierta}
-          onCorrer={correr}
-          onCategoria={elegirCategoria}
-          onCerca={alternarCerca}
-          buscandoCerca={buscandoCerca}
-        />
-      )}
-
       <div ref={zonaLista} className="scroll-mt-20">
         {conPortada && !cargando && (
           <h2 className="titular-c2 text-[20px] leading-none text-text-primary mb-3">
@@ -276,7 +369,7 @@ export function ListaRutas() {
           aria-label="Filtros de rutas"
           className="lg:panel-c2 lg:bg-c2-card lg:border lg:border-c2-linea lg:p-4 lg:sticky lg:top-[84px] space-y-2 lg:space-y-4 mb-3 lg:mb-0"
         >
-          <div>
+          <div className={escritorio ? '' : 'hidden'}>
             <Rotulo className="hidden lg:block mb-2">Tipo</Rotulo>
             <div
               className="fade-bordes-x flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
@@ -372,61 +465,6 @@ export function ListaRutas() {
         </aside>
 
         <div className="min-w-0">
-          <div className="flex gap-2 mb-2">
-            <div className="relative flex-1 min-w-0">
-              <label htmlFor="buscar-rutas" className="sr-only">
-                Buscar
-              </label>
-              <input
-                id="buscar-rutas"
-                type="search"
-                aria-label="Buscar rutas"
-                value={consulta}
-                onChange={(e) => setConsulta(e.target.value)}
-                placeholder="Ruta, parque o barrio"
-                className="w-full h-11 pl-10 pr-3 text-[14px] bg-c2-card border border-c2-linea rounded-md text-text-primary placeholder:text-c2-muted focus:outline-none focus:border-c2-morado"
-              />
-              <span
-                aria-hidden="true"
-                className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-c2-muted text-[20px]"
-              >
-                search
-              </span>
-            </div>
-            {!escritorio && (
-              <button
-                type="button"
-                onClick={() => setMasFiltros((v) => !v)}
-                aria-expanded={masFiltros}
-                data-testid="boton-filtros"
-                className={`h-11 shrink-0 px-3 rounded-md border inline-flex items-center gap-1.5 text-[12.5px] font-semibold ${
-                  filtrosActivos > 0 || cerca
-                    ? 'border-c2-morado/60 bg-c2-morado/15 text-c2-violeta'
-                    : 'border-c2-linea bg-c2-card text-text-primary'
-                }`}
-              >
-                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-                  tune
-                </span>
-                {filtrosActivos > 0 ? `Filtros (${filtrosActivos})` : 'Filtros'}
-              </button>
-            )}
-            <label className="h-11 shrink-0 rounded-md bg-c2-card border border-c2-linea flex items-center gap-1 pl-3 pr-1 text-[12.5px] text-c2-muted">
-              <span className="hidden sm:inline">Ordenar:</span>
-              <select
-                aria-label="Ordenar rutas"
-                value={orden}
-                onChange={(e) => setOrden(e.target.value as Orden)}
-                className="bg-transparent text-text-primary font-semibold text-[12.5px] outline-none pr-1 max-w-[132px]"
-              >
-                {ORDENES.map((o) => (
-                  <option key={o} value={o} className="bg-c2-card">
-                    {o}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
           <div className="pb-3" data-testid="encabezado-lista-rutas">
             <h2 className="sr-only">Rutas locales de Loja</h2>
             <p className="text-[12px] text-c2-muted">

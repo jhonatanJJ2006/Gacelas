@@ -125,7 +125,7 @@ describe('rutas', () => {
     instalarGpsFalso()
     renderRuta('/rutas/navegacion')
     await userEvent.click(await screen.findByRole('button', { name: 'Terminar navegación' }))
-    expect(await screen.findByText('Rutas de Loja')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Rutas', level: 1 })).toBeInTheDocument()
   })
 
   it('cerrar la navegacion con tiempo lleva al resumen', async () => {
