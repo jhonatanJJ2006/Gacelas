@@ -432,7 +432,8 @@ private fun HojaComentarios(p: Publicacion, vm: FeedViewModel, locales: List<Str
 
 /**
  * Lista de eventos. [eventos] e [inscritos] son la lista base (ejemplo + creados); [clubId] abre el
- * dialogo de crear para ese club; [conClubes] muestra el acceso a Clubes (hay servidor).
+ * dialogo de crear para ese club; [conClubes] muestra el acceso a Clubes (hay servidor);
+ * [trazoRuta] da el trazo de la ruta planificada de un evento (por su rutaId) para el mapa.
  */
 @Composable
 fun EventosContenido(
@@ -446,47 +447,84 @@ fun EventosContenido(
     onAviso: (String) -> Unit,
     /** Primera lectura de eventos aun en curso: esqueleto en lugar de "No hay eventos". */
     cargando: Boolean = false,
+    trazoRuta: (String) -> TrazoEvento? = { null },
 ) {
     val pestana by vm.pestana.collectAsState()
     var creando by remember { mutableStateOf(clubId != null) }
     var uniendo by remember { mutableStateOf<Evento?>(null) }
     var calendario by rememberSaveable { mutableStateOf(false) }
     var tipo by rememberSaveable { mutableStateOf<String?>(null) }
+    val ahora = com.gacelas.shared.ahoraMs()
     val lista = vm.visibles(eventos, inscritos).filter { tipo == null || it.tipo == tipo }
+    val trazo = { e: Evento -> e.rutaId?.let(trazoRuta) }
+    val inscribir = { e: Evento ->
+        if (e.id in inscritos) { vm.alternarInscripcion(e.id); onAviso("Inscripción cancelada") }
+        else if (e.esPagado) onEvento(e.id) // pagado: el detalle tiene el pago y el comprobante
+        else uniendo = e
+    }
+    val accion: @Composable (Evento) -> Unit = { e ->
+        if (e.yaPaso()) Text("Finalizado", style = GType.labelMd, color = GColors.C2Muted)
+        else com.gacelas.ui.components.BotonChipC2(if (e.id in inscritos) "Inscrito" else "Inscribirse", { inscribir(e) }, activo = e.id in inscritos)
+    }
+    val fila: @Composable (Evento) -> Unit = { e -> FilaEvento(e, trazo(e), e.id in inscritos, onClick = { onEvento(e.id) }) { accion(e) } }
+    val proximas = eventos.count { !it.yaPaso(ahora) && (it.inicioMs ?: Long.MAX_VALUE) - ahora <= 21 * com.gacelas.comunidad.domain.reglas.DIA_MS }
     Pantalla {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("EVENTOS", style = GType.headlineLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-            if (conClubes) IconButton(onClick = onClubes) { Icon(Icons.Filled.Groups, "Clubes", tint = GColors.TextPrimary) }
-            IconButton(onClick = { calendario = !calendario }) { Icon(Icons.Filled.CalendarMonth, if (calendario) "Ver lista" else "Ver calendario", tint = GColors.TextPrimary) }
+            Column(Modifier.weight(1f)) {
+                Text("EVENTOS", style = GType.headlineLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = GColors.TextPrimary)
+                Text("Loja · " + (if (proximas == 1) "1 evento" else "$proximas eventos") + " en las próximas 3 semanas", style = GType.bodySm, color = GColors.C2Muted)
+            }
+            if (conClubes) IconButton(onClick = onClubes, modifier = Modifier.clip(CircleShape).background(GColors.C2S2)) { Icon(Icons.Filled.Groups, "Clubes", tint = GColors.TextPrimary) }
+            Spacer(Modifier.width(6.dp))
+            IconButton(onClick = { calendario = !calendario }, modifier = Modifier.clip(CircleShape).background(if (calendario) GColors.C2Morado else GColors.C2S2)) {
+                Icon(Icons.Filled.CalendarMonth, if (calendario) "Ver lista" else "Ver calendario", tint = GColors.TextPrimary)
+            }
+            Spacer(Modifier.width(6.dp))
             IconButton(onClick = { creando = true }, modifier = Modifier.clip(CircleShape).background(GColors.Primary)) {
                 Icon(Icons.Filled.Add, "Crear evento", tint = GColors.TextPrimary)
             }
         }
-        com.gacelas.ui.components.SelectorSegmentadoC2(
-            PestanaEventos.entries.map { it.etiqueta }, PestanaEventos.entries.indexOf(pestana),
-            { vm.pestana(PestanaEventos.entries[it]) }, tag = "pestanas-eventos",
-        )
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TIPOS_EVENTO.forEach { (k, v) ->
-                val activo = tipo == k
-                Text(v, style = GType.labelMd, color = if (activo) GColors.Primary500 else GColors.TextSecondary,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, if (activo) GColors.Primary else GColors.SurfaceHigh, RoundedCornerShape(8.dp))
-                        .clickable { tipo = if (activo) null else k }.semantics { selected = activo }.padding(horizontal = 12.dp, vertical = 6.dp).testTag("tipo-$k"))
+        // Pestanas en pildora con su cuenta (misma regla de filtro que la lista).
+        Row(Modifier.horizontalScroll(rememberScrollState()).testTag("pestanas-eventos"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PestanaEventos.entries.forEach { p ->
+                PildoraPestana(p.etiqueta, com.gacelas.comunidad.domain.reglas.filtrarEventos(eventos, p, inscritos, ahora).size, p == pestana, { vm.pestana(p) })
             }
         }
-        if (calendario) CalendarioEventos(eventos, inscritos, onEvento)
-        if (cargando && lista.isEmpty()) com.gacelas.ui.components.EsqueletoTarjetas(3, etiqueta = "Cargando eventos")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipFiltroTipo("Todos", null, tipo == null, { tipo = null }, tag = "tipo-todos")
+            TIPOS_EVENTO.forEach { (k, v) -> ChipFiltroTipo(v, k, tipo == k, { tipo = if (tipo == k) null else k }, tag = "tipo-$k") }
+        }
+        if (calendario) {
+            // Solo el calendario: los eventos del dia elegido salen debajo como filas.
+            CalendarioEventos(eventos.filter { tipo == null || it.tipo == tipo }, inscritos, onEvento, fila = fila)
+        } else if (cargando && lista.isEmpty()) com.gacelas.ui.components.EsqueletoTarjetas(3, etiqueta = "Cargando eventos")
         else if (lista.isEmpty()) Tarjeta { Text(if (pestana == PestanaEventos.MisEventos) "Aún no te inscribes a ningún evento." else "No hay eventos.", style = GType.bodyMd, color = GColors.TextSecondary) }
-        lista.forEachIndexed { i, e ->
-            if (i == 1) Text("Más eventos locales", style = GType.titleMd, color = GColors.TextPrimary)
-            val inscribir = {
-                if (e.id in inscritos) { vm.alternarInscripcion(e.id); onAviso("Inscripción cancelada") }
-                else if (e.esPagado) onEvento(e.id) // pagado: el detalle tiene el pago y el comprobante
-                else uniendo = e
+        else {
+            val principal = lista.first().takeIf { pestana == PestanaEventos.Proximos && tipo == null }
+            principal?.let { e ->
+                Box(Modifier.entradaLista(0)) { EventoPrincipal(e, trazo(e), e.id in inscritos, onClick = { onEvento(e.id) }, onInscribir = { inscribir(e) }) }
             }
-            Box(Modifier.entradaLista(i)) {
-                if (i == 0) EventoPrincipal(e, e.id in inscritos, onClick = { onEvento(e.id) }, onInscribir = inscribir)
-                else TarjetaEvento(e, e.id in inscritos, onClick = { onEvento(e.id) }, onInscribir = inscribir)
+            if (pestana == PestanaEventos.Proximos) {
+                eventos.filter { it.id in inscritos && !it.yaPaso(ahora) && it.id != principal?.id }.minByOrNull { it.inicioMs ?: Long.MAX_VALUE }
+                    ?.let { TiraProximoEvento(it) { onEvento(it.id) } }
+            }
+            val grupos = com.gacelas.comunidad.domain.reglas.agruparPorSemana(lista.filter { it.id != principal?.id }, ahora)
+            grupos.forEachIndexed { g, grupo ->
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(grupo.nombre.uppercase(), style = GType.titleMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = GColors.TextPrimary, modifier = Modifier.weight(1f))
+                    grupo.rango?.let { Text(it, style = GType.labelMd, color = GColors.C2Muted) }
+                }
+                if (g == 0 && pestana == PestanaEventos.Proximos) {
+                    // Primera semana: portadas 4:5 en dos columnas.
+                    grupo.eventos.chunked(2).forEach { par ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            par.forEach { e ->
+                                Box(Modifier.weight(1f).entradaLista(lista.indexOf(e))) { TarjetaPortada(e, trazo(e), e.id in inscritos, onClick = { onEvento(e.id) }, accion = { accion(e) }) }
+                            }
+                            if (par.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else grupo.eventos.forEach { e -> Box(Modifier.entradaLista(lista.indexOf(e))) { fila(e) } }
             }
         }
     }
@@ -549,88 +587,101 @@ private fun DialogoCrearEvento(onCerrar: () -> Unit, onCrear: (Evento) -> Unit) 
     )
 }
 
-private val TIPOS_EVENTO = listOf("grupal" to "Carrera grupal", "carrera" to "Competencia", "entrenamiento" to "Entrenamiento")
-private fun tipoTexto(t: String) = TIPOS_EVENTO.firstOrNull { it.first == t }?.second ?: "Carrera grupal"
+/** "SÁB 19 DIC · 06:30" para el rotulo de la portada destacada. */
+private fun fechaRotulo(e: Evento): String {
+    val ini = e.inicioMs ?: return e.fecha.uppercase() + " · " + e.hora
+    val f = com.gacelas.shared.Fechas.fecha(ini)
+    val (dia, numero) = com.gacelas.comunidad.domain.reglas.bloqueFecha(ini)
+    return "$dia $numero ${nombreMesEs(f.monthNumber - 1).take(3).uppercase()} · ${e.hora}"
+}
 
+/** Boton claro sobre la portada: Inscribirme, Inscrito o Finalizado. */
 @Composable
-private fun EventoPrincipal(e: Evento, inscrito: Boolean, onClick: () -> Unit, onInscribir: () -> Unit) {
-    val total = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
+private fun BotonSobreFoto(texto: String, activo: Boolean, habilitado: Boolean, onClick: () -> Unit) {
+    val blanco = androidx.compose.ui.graphics.Color.White
+    Text(
+        texto.uppercase(), style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black),
+        color = if (activo || !habilitado) blanco else androidx.compose.ui.graphics.Color(0xFF0B0813),
+        modifier = Modifier.clip(CircleShape)
+            .background(if (activo) androidx.compose.ui.graphics.Color(0x6668DBA9) else if (!habilitado) androidx.compose.ui.graphics.Color(0x40FFFFFF) else blanco)
+            .clickable(enabled = habilitado, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    )
+}
+
+/**
+ * Portada destacada (primer proximo evento): foto o mapa de la ruta a sangre, cuenta regresiva en
+ * dias, horas y minutos, quienes van con el cupo y el boton de inscripcion.
+ */
+@Composable
+private fun EventoPrincipal(e: Evento, trazo: TrazoEvento?, inscrito: Boolean, onClick: () -> Unit, onInscribir: () -> Unit) {
+    val total = totalInscritos(e, inscrito)
     val lleno = e.cupo != null && total >= e.cupo!!
-    Tarjeta(padding = 0.dp, onClick = onClick, fondo = GColors.C2Card) {
-        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 200.dp, forma = RoundedCornerShape(0.dp)) {
-            CapasEvento(e)
-        }
-        Column(Modifier.padding(16.dp).testTag("evento-principal"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Evento principal", style = GType.labelMd, color = GColors.Primary500, modifier = Modifier.weight(1f))
-                Text(if (e.yaPaso()) "Finalizado" else if (lleno) "Lista de espera" else "Inscripción abierta", style = GType.labelMd, color = GColors.Secondary500)
+    val blanco = androidx.compose.ui.graphics.Color.White
+    val negrita = androidx.compose.ui.text.font.FontWeight.Black
+    val forma = RoundedCornerShape(22.dp)
+    Box(Modifier.fillMaxWidth().clip(forma).clickable(onClick = onClick).testTag("evento-principal")) {
+        FondoEvento(e, trazo, 440.dp, forma = forma, velo = false)
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0f to androidx.compose.ui.graphics.Color(0x400B0813), 0.4f to androidx.compose.ui.graphics.Color(0x4D0B0813),
+                    1f to androidx.compose.ui.graphics.Color(0xF50B0813),
+                ),
+            ),
+        )
+        Column(Modifier.matchParentSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                ChipTipo(e.tipo, sobreFoto = true)
+                ChipPrecio(e)
+                if (lleno && !e.yaPaso()) com.gacelas.ui.components.ChipParalelogramo("Lista de espera", color = androidx.compose.ui.graphics.Color(0xFF0B0813), fondo = androidx.compose.ui.graphics.Color(0xFFFBBF24))
             }
-            Text(e.titulo.uppercase(), style = GType.headlineMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = GColors.TextPrimary)
-            // Cuenta regresiva real desde la fecha del evento.
-            e.inicioMs?.let { ini ->
-                val dias = ((ini - com.gacelas.shared.ahoraMs()) / 86_400_000L).toInt()
-                if (!e.yaPaso()) com.gacelas.ui.components.ChipParalelogramo(
-                    when { dias <= 0 -> "Es hoy"; dias == 1 -> "Falta 1 día"; else -> "Faltan $dias días" },
-                    color = GColors.C2Menta, punto = GColors.C2Menta, tag = "cuenta-evento",
-                )
-            }
-            if (e.creadoPorUsuario) Text("Organizas tú", style = GType.labelMd, color = GColors.Primary500)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CalendarToday, null, tint = GColors.Primary500, modifier = Modifier.size(14.dp))
-                Text(" ${e.fecha} • ${e.hora}", style = GType.bodySm, color = GColors.TextSecondary)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.LocationOn, null, tint = GColors.Primary500, modifier = Modifier.size(14.dp))
-                Text(" ${e.ubicacion}", style = GType.bodySm, color = GColors.TextSecondary)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Distancia" to "${e.distanciaKm} km", "Tipo" to tipoTexto(e.tipo), "Cupo" to (e.cupo?.let { "$total/$it" } ?: "Libre")).forEach { (t, v) ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(GColors.C2S2).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(t.uppercase(), style = GType.labelMd.copy(fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp)), color = GColors.C2Muted)
-                        Text(v, style = GType.labelLg, color = GColors.C2Violeta, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (e.creadoPorUsuario) Text("Organizas tú", style = GType.labelMd, color = androidx.compose.ui.graphics.Color(0xFFC084FC))
+            Spacer(Modifier.weight(1f))
+            Text("EVENTO DESTACADO · " + fechaRotulo(e), style = GType.labelMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = androidx.compose.ui.graphics.Color(0xFFC084FC))
+            Text(e.titulo.uppercase(), style = GType.headlineMd.copy(fontWeight = negrita, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = blanco, maxLines = 3)
+            Text(
+                e.ubicacion + " · ${e.distanciaKm} km" + (trazo?.desnivelM?.takeIf { it > 0 }?.let { " · +$it m" } ?: ""),
+                style = GType.bodySm, color = blanco.copy(alpha = 0.8f), maxLines = 1,
+            )
+            val ini = e.inicioMs
+            if (ini != null && !e.yaPaso()) {
+                val f = com.gacelas.comunidad.domain.reglas.partesFalta(ini)
+                Row(Modifier.testTag("cuenta-evento"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(f.dias to "días", f.horas to "horas", f.minutos to "min").forEach { (v, t) ->
+                        Column(
+                            Modifier.clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color(0x8C0B0813)).padding(horizontal = 10.dp, vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(v.toString().padStart(2, '0'), style = GType.headlineSm.copy(fontWeight = negrita), color = blanco)
+                            Text(t, style = GType.labelMd.copy(fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp)), color = blanco.copy(alpha = 0.7f))
+                        }
                     }
+                    Text(" para la salida", style = GType.labelMd, color = blanco.copy(alpha = 0.8f))
                 }
             }
-            e.cupo?.let { cupo -> com.gacelas.ui.components.BarraProgresoC2(total.toFloat() / cupo.coerceAtLeast(1)) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$total participantes", style = GType.labelMd, color = GColors.TextSecondary, modifier = Modifier.weight(1f))
-                if (!e.yaPaso()) com.gacelas.ui.components.BotonChipC2(if (inscrito) "Inscrito" else "Inscribirse", onInscribir, activo = inscrito)
+                AvataresVan(total)
+                Text(
+                    "  " + (e.cupo?.let { "$total / $it" } ?: "$total van"), style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold),
+                    color = blanco, modifier = Modifier.weight(1f),
+                )
+                if (e.yaPaso()) BotonSobreFoto("Finalizado", activo = false, habilitado = false) {}
+                else BotonSobreFoto(if (inscrito) "Inscrito" else if (lleno) "Lista de espera" else "Inscribirme", activo = inscrito, habilitado = true, onClick = onInscribir)
             }
+            BarraCupo(minOf(total, e.cupo ?: total), e.cupo, e.tipo)
         }
     }
 }
 
-@Composable
-private fun TarjetaEvento(e: Evento, inscrito: Boolean, onClick: () -> Unit, onInscribir: () -> Unit) {
-    // C2: bloque de fecha, titular Anton en cursiva, datos en una linea y boton inclinado.
-    val total = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
-    Tarjeta(onClick = onClick, fondo = GColors.C2Card, padding = 14.dp) {
-        com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 132.dp, forma = RoundedCornerShape(14.dp)) {
-            CapasEvento(e)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val dm = e.inicioMs?.let { com.gacelas.actividad.domain.reglas.EstadisticasPerfil.diaYMes(it) }
-            com.gacelas.ui.components.FechaC2("${dm?.first ?: "--"}", dm?.second ?: "")
-            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(e.titulo, style = GType.titleMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = GColors.TextPrimary, maxLines = 2)
-                Text("${e.hora} · ${e.ubicacion}", style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
-                Text(
-                    "${e.distanciaKm} km · ${tipoTexto(e.tipo)} · " +
-                        (e.cupo?.let { "${minOf(total, it)}/$it cupos" } ?: "$total participantes") +
-                        if (e.creadoPorUsuario) " · Organizas tú" else "",
-                    style = GType.bodySm, color = GColors.C2Muted, maxLines = 1,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            if (!e.yaPaso()) com.gacelas.ui.components.BotonChipC2(if (inscrito) "Inscrito" else "Inscribirse", onInscribir, activo = inscrito)
-            else Text("Finalizado", style = GType.labelMd, color = GColors.C2Muted)
-        }
-        e.cupo?.let { cupo ->
-            Box(Modifier.fillMaxWidth().height(3.dp).background(GColors.C2S2)) {
-                Box(Modifier.fillMaxWidth((total.toFloat() / cupo).coerceIn(0f, 1f)).height(3.dp).background(GColors.C2Violeta))
-            }
-        }
+/** "Cómo llegar": abre la ubicacion en Google Maps con el texto codificado. */
+private fun enlaceComoLlegar(lugar: String): String {
+    val q = lugar.encodeToByteArray().joinToString("") { b ->
+        val c = b.toInt() and 0xff
+        val ch = c.toChar()
+        if (c < 128 && (ch.isLetterOrDigit() || ch in "-_.~")) ch.toString() else "%" + c.toString(16).uppercase().padStart(2, '0')
     }
+    return "https://www.google.com/maps/search/?api=1&query=$q"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -640,86 +691,149 @@ fun DetalleEventoContenido(
     onReportar: ((String) -> Unit)? = null,
     /** Bloque de pago de los eventos pagados (precio, instrucciones y comprobante); lo da la app. */
     pago: (@Composable (Evento) -> Unit)? = null,
+    /** Trazo de la ruta planificada por su id (mapa, desnivel y perfil); null sin ruta. */
+    trazoRuta: (String) -> TrazoEvento? = { null },
+    /** Ritmo medio del usuario en s/km para estimar cuanto tardaria; null sin carreras. */
+    ritmoSegKm: Double? = null,
 ) {
     val (_, inscritos) = vm.datos.collectAsState().value
     val e by vm.evento.collectAsState()
     val inscrito = e.id in inscritos
     val estado by vm.estado.collectAsState()
     // Mismo total que la tarjeta de la lista (personas ya sumadas + yo) y que la linea de cupos.
-    val participantes = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
+    val participantes = totalInscritos(e, inscrito)
     val enEspera = estado?.miEstado == "waitlist"
+    val lleno = estado?.let { it.cupo.let { c -> c != null && it.inscritos >= c } } ?: (e.cupo != null && participantes >= e.cupo!!)
+    val trazo = e.rutaId?.let(trazoRuta)
+    val abrir = androidx.compose.ui.platform.LocalUriHandler.current
+    val negrita = androidx.compose.ui.text.font.FontWeight.Black
+    val fondoIcono = androidx.compose.ui.graphics.Color(0x990B0813)
+    val blanco = androidx.compose.ui.graphics.Color.White
     Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(GColors.Primary700, GColors.BgPrimary)))) {
-                com.gacelas.ui.components.PortadaC2(e.portada, e.titulo, alto = 220.dp, forma = RoundedCornerShape(0.dp))
+            Box {
+                FondoEvento(e, trazo, 260.dp, forma = RoundedCornerShape(0.dp))
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp)) {
-                    IconButton(onClick = onAtras, modifier = Modifier.clip(CircleShape).background(GColors.BgPrimary.copy(alpha = 0.6f))) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás", tint = GColors.TextPrimary)
+                    IconButton(onClick = onAtras, modifier = Modifier.clip(CircleShape).background(fondoIcono)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás", tint = blanco)
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { onCompartir("${e.titulo} - ${e.fecha}, ${e.hora} en ${e.ubicacion}. Corre con Runcity.") }, modifier = Modifier.clip(CircleShape).background(GColors.BgPrimary.copy(alpha = 0.6f))) {
-                        Icon(Icons.Filled.Share, "Compartir evento", tint = GColors.TextPrimary)
+                    IconButton(onClick = { onCompartir("${e.titulo} - ${e.fecha}, ${e.hora} en ${e.ubicacion}. Corre con Runcity.") }, modifier = Modifier.clip(CircleShape).background(fondoIcono)) {
+                        Icon(Icons.Filled.Share, "Compartir evento", tint = blanco)
                     }
                     if (onReportar != null && !e.creadoPorUsuario) {
                         Spacer(Modifier.width(8.dp))
-                        IconButton(onClick = { onReportar(e.id) }, modifier = Modifier.clip(CircleShape).background(GColors.BgPrimary.copy(alpha = 0.6f)).testTag("reportar-evento")) {
-                            Icon(Icons.Filled.Flag, "Reportar evento", tint = GColors.TextPrimary)
+                        IconButton(onClick = { onReportar(e.id) }, modifier = Modifier.clip(CircleShape).background(fondoIcono).testTag("reportar-evento")) {
+                            Icon(Icons.Filled.Flag, "Reportar evento", tint = blanco)
                         }
                     }
                 }
-                Row(Modifier.align(Alignment.BottomStart).padding(16.dp).clip(CircleShape).background(GColors.Primary).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.AutoMirrored.Filled.DirectionsRun, null, tint = GColors.TextPrimary, modifier = Modifier.size(14.dp))
-                    Text(" ${e.distanciaKm} km", style = GType.labelMd, color = GColors.TextPrimary)
-                }
             }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(e.titulo, style = GType.headlineLg, color = GColors.TextPrimary)
-                Tarjeta {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChipTipo(e.tipo)
+                    ChipPrecio(e)
+                    com.gacelas.ui.components.ChipParalelogramo(
+                        if (e.yaPaso()) "Finalizado" else if (lleno) "Lista de espera" else "Inscripción abierta",
+                        color = if (e.yaPaso()) GColors.C2Muted else if (lleno) GColors.Alerta else GColors.C2Menta,
+                    )
+                }
+                Text(e.titulo.uppercase(), style = GType.headlineLg.copy(fontWeight = negrita, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = GColors.TextPrimary)
+                if (e.creadoPorUsuario) Text("Organizas tú", style = GType.labelMd, color = GColors.C2Violeta)
+                androidx.compose.material3.TextButton(onClick = onEnVivo, contentPadding = PaddingValues(0.dp)) {
+                    Icon(Icons.Filled.Sensors, null, tint = GColors.Danger)
+                    Text(if (e.yaPaso()) " Repetición del evento" else " Ver evento en vivo", color = GColors.Danger)
+                }
+                // Cuando y donde, con la ruta planificada si el evento tiene una.
+                Tarjeta(fondo = GColors.C2Card) {
+                    Text("CUÁNDO Y DÓNDE", style = GType.labelMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = GColors.C2Muted)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.CalendarToday, null, tint = GColors.Primary500)
+                        Icon(Icons.Filled.CalendarToday, null, tint = GColors.C2Violeta)
                         Column(Modifier.padding(start = 12.dp)) {
                             Text(if (e.fecha.any(Char::isDigit) && !e.fecha.contains("20")) "${e.fecha}, 2026" else e.fecha, style = GType.labelLg, color = GColors.TextPrimary)
                             Text(e.hora, style = GType.bodySm, color = GColors.TextSecondary)
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.LocationOn, null, tint = GColors.Primary500)
-                        Column(Modifier.padding(start = 12.dp)) {
+                        Icon(Icons.Filled.LocationOn, null, tint = GColors.C2Violeta)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(e.ubicacion, style = GType.labelLg, color = GColors.TextPrimary)
                             Text("Loja, Ecuador", style = GType.bodySm, color = GColors.TextSecondary)
                         }
+                        androidx.compose.material3.TextButton(onClick = { runCatching { abrir.openUri(enlaceComoLlegar(e.ubicacion + ", Loja")) } }) {
+                            Text("Cómo llegar", color = GColors.C2Violeta)
+                        }
+                    }
+                    trazo?.takeIf { it.puntos.size >= 2 }?.let { t ->
+                        com.gacelas.ui.components.MapaEsquemaC2(
+                            t.puntos, Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)).testTag("mapa-evento"),
+                            marcadores = listOf(t.puntos.first()), grosor = 3.dp,
+                        )
                     }
                 }
+                // Cifras: distancia, desnivel y lo que tardaria a mi ritmo (o cuantos van).
+                Row(Modifier.fillMaxWidth().testTag("cifras-evento"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val cifras = listOf(
+                        "${e.distanciaKm}" to "km",
+                        (trazo?.desnivelM?.let { "+$it" } ?: "--") to "m desnivel",
+                        ritmoSegKm?.takeIf { e.distanciaKm > 0 }?.let { "${kotlin.math.round(e.distanciaKm * it / 60).toInt()}" to "min a tu ritmo" }
+                            ?: ("$participantes" to "inscritos"),
+                    )
+                    cifras.forEach { (v, t) ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(GColors.C2Card).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(v, style = GType.headlineSm.copy(fontWeight = negrita), color = GColors.TextPrimary, maxLines = 1)
+                            Text(t, style = GType.labelMd, color = GColors.C2Muted, maxLines = 1)
+                        }
+                    }
+                }
+                trazo?.perfil?.takeIf { it.size >= 2 }?.let { PerfilRuta(it) }
                 if (e.esPagado && pago != null) pago(e)
-                Text("Descripción", style = GType.titleMd, color = GColors.TextPrimary)
-                Text(e.descripcion, style = GType.bodyMd, color = GColors.TextSecondary)
-                androidx.compose.material3.TextButton(onClick = onEnVivo) { Icon(Icons.Filled.Sensors, null, tint = GColors.Danger); Text(if (e.yaPaso()) " Repetición del evento" else " Ver evento en vivo", color = GColors.Danger) }
-                Text("Participantes ($participantes)", style = GType.titleMd, color = GColors.TextPrimary)
-                estado?.let { Text(com.gacelas.comunidad.domain.reglas.textoCupo(it.copy(inscritos = participantes)) + if (enEspera) " · estás en la lista de espera (puesto ${it.miPosicion})" else "", style = GType.bodySm, color = GColors.TextSecondary) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(minOf(participantes, 30)) { AvatarCirculo(36.dp, it) }
+                if (e.descripcion.isNotBlank()) {
+                    Text("Descripción", style = GType.titleMd, color = GColors.TextPrimary)
+                    Text(e.descripcion, style = GType.bodyMd, color = GColors.TextSecondary)
                 }
-                Tarjeta {
-                    Text("Detalles de la ruta", style = GType.titleMd, color = GColors.TextPrimary)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                        Metrica("${e.distanciaKm}", "km", color = GColors.Primary500)
-                        Metrica(if (e.distanciaKm > 10) "Media" else "Fácil", "dificultad", color = GColors.Secondary500)
+                // Quienes van: avatares, inscritos de cupo, lista de espera y barra.
+                Tarjeta(fondo = GColors.C2Card) {
+                    Text("QUIÉNES VAN", style = GType.labelMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = GColors.C2Muted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            repeat(minOf(participantes, 6)) { AvatarCirculo(28.dp, it) }
+                        }
+                        Text(
+                            e.cupo?.let { "$participantes inscritos de $it" } ?: "$participantes inscritos",
+                            style = GType.labelLg, color = GColors.TextPrimary, modifier = Modifier.testTag("participantes"),
+                        )
                     }
+                    estado?.let {
+                        Text(
+                            com.gacelas.comunidad.domain.reglas.textoCupo(it.copy(inscritos = participantes)) + if (enEspera) " · estás en la lista de espera (puesto ${it.miPosicion})" else "",
+                            style = GType.bodySm, color = GColors.TextSecondary,
+                        )
+                    }
+                    BarraCupo(minOf(participantes, e.cupo ?: participantes), e.cupo, e.tipo, alto = 6.dp)
                 }
             }
         }
-        Box(Modifier.background(GColors.BgSecondary).navigationBarsPadding().padding(16.dp)) {
-            if (e.yaPaso()) {
-                BotonPrimario("Evento finalizado", {}, icono = null, enabled = false)
-            } else if (e.esPagado && !inscrito) {
-                BotonPrimario("Evento pagado · " + e.precioTexto() + " · envía tu comprobante arriba", {}, icono = null, enabled = false)
-            } else if (e.esPagado && estado?.miEstado == "pending") {
-                BotonPrimario("Inscripción pendiente de pago (toca para cancelar)", { vm.alternarInscripcion(onAviso) }, icono = null, color = GColors.Secondary)
-            } else {
-                val lleno = estado?.let { it.cupo.let { c -> c != null && it.inscritos >= c } } == true
-                BotonPrimario(if (inscrito) (if (enEspera) "En lista de espera (toca para salir)" else "Inscrito (toca para cancelar)") else if (lleno) "Unirme a la lista de espera" else "Inscribirme al evento", {
-                    vm.alternarInscripcion(onAviso)
-                }, icono = Icons.Filled.CheckCircle, color = if (inscrito) GColors.Secondary else GColors.Primary)
+        // Barra de abajo: precio y cuanto falta a la izquierda, inscripcion a la derecha.
+        Row(Modifier.fillMaxWidth().background(GColors.BgSecondary).navigationBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.padding(end = 12.dp)) {
+                Text(if (e.esPagado) e.precioTexto() else "Gratis", style = GType.titleMd.copy(fontWeight = negrita), color = if (e.esPagado) GColors.Alerta else GColors.C2Menta)
+                Text(e.inicioMs?.let { com.gacelas.comunidad.domain.reglas.textoEmpieza(it) } ?: e.fecha, style = GType.labelMd, color = GColors.C2Muted, maxLines = 1)
+            }
+            Box(Modifier.weight(1f)) {
+                if (e.yaPaso()) {
+                    BotonPrimario("Evento finalizado", {}, icono = null, enabled = false)
+                } else if (e.esPagado && !inscrito) {
+                    BotonPrimario("Envía tu comprobante arriba", {}, icono = null, enabled = false)
+                } else if (e.esPagado && estado?.miEstado == "pending") {
+                    BotonPrimario("Pago en revisión (toca para cancelar)", { vm.alternarInscripcion(onAviso) }, icono = null, color = GColors.Secondary)
+                } else {
+                    BotonPrimario(
+                        if (inscrito) (if (enEspera) "Salir de la lista de espera" else "Cancelar inscripción") else if (lleno) "Unirme a la lista de espera" else "Inscribirme al evento",
+                        { vm.alternarInscripcion(onAviso) },
+                        icono = if (inscrito) null else Icons.Filled.CheckCircle, color = if (inscrito) GColors.Secondary else GColors.Primary,
+                    )
+                }
             }
         }
     }
@@ -792,30 +906,4 @@ private fun CorazonDobleToque(disparo: Int, modifier: Modifier = Modifier) {
         Icons.Filled.Favorite, null, tint = androidx.compose.ui.graphics.Color.White,
         modifier = modifier.size(110.dp).graphicsLayer { scaleX = escala.value; scaleY = escala.value; this.alpha = alfa.value; shadowElevation = 12f }.testTag("corazon-doble-toque"),
     )
-}
-
-
-/**
- * Capas sobre la portada del evento (como en el panel admin): tipo, precio o "Gratis" arriba y el
- * titulo con un velo oscuro abajo para que se lea sobre cualquier foto.
- */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.CapasEvento(e: Evento) {
-    Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        com.gacelas.ui.components.ChipParalelogramo(tipoTexto(e.tipo), color = androidx.compose.ui.graphics.Color.White, fondo = androidx.compose.ui.graphics.Color(0xCC0B0813))
-        com.gacelas.ui.components.ChipParalelogramo(
-            e.precioTexto(), color = if (e.esPagado) androidx.compose.ui.graphics.Color(0xFF0B0813) else androidx.compose.ui.graphics.Color.White,
-            fondo = if (e.esPagado) androidx.compose.ui.graphics.Color(0xFFFFD166) else androidx.compose.ui.graphics.Color(0xCC09714F), tag = "chip-precio",
-        )
-    }
-    Box(
-        Modifier.align(Alignment.BottomStart).fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xD90B0813))))
-            .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 10.dp),
-    ) {
-        Text(
-            e.titulo.uppercase(), style = GType.titleMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
-            color = androidx.compose.ui.graphics.Color.White, maxLines = 2,
-        )
-    }
 }

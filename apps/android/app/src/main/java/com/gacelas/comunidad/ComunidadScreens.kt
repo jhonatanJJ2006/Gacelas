@@ -21,6 +21,8 @@ import com.gacelas.comunidad.domain.modelo.Evento
 import com.gacelas.comunidad.presentation.ui.DetalleEventoContenido
 import com.gacelas.comunidad.presentation.ui.EventosContenido
 import com.gacelas.comunidad.presentation.ui.FeedContenido
+import com.gacelas.comunidad.presentation.ui.TrazoEvento
+import com.gacelas.comunidad.domain.reglas.ritmoMedio
 import com.gacelas.data.mock.MockData
 import com.gacelas.ui.aviso
 import com.gacelas.ui.compartir
@@ -134,7 +136,23 @@ fun EventosScreen(onEvento: (String) -> Unit, onClubes: () -> Unit = {}) {
         runCatching { c.sincronizarDatos() }
         leyendo = false
     }
-    EventosContenido(vm, eventos, inscritos, conClubes = c.clubes != null, clubId = clubId, onEvento = onEvento, onClubes = onClubes, onAviso = { context.aviso(it) }, cargando = leyendo)
+    EventosContenido(
+        vm, eventos, inscritos, conClubes = c.clubes != null, clubId = clubId, onEvento = onEvento, onClubes = onClubes, onAviso = { context.aviso(it) },
+        cargando = leyendo, trazoRuta = trazosDeRutas(),
+    )
+}
+
+/** Trazo de la ruta planificada de un evento: rutas del servidor (si hay) y las oficiales de Loja. */
+@Composable
+private fun trazosDeRutas(): (String) -> TrazoEvento? {
+    val c = contenedor()
+    val vacias = remember { kotlinx.coroutines.flow.MutableStateFlow<List<com.gacelas.rutas.domain.modelo.Ruta>?>(null) }
+    val remotas by (c.explorar?.rutas ?: vacias).collectAsState()
+    return remember(remotas) {
+        val porId = (com.gacelas.rutas.domain.modelo.RutasLoja.todas + remotas.orEmpty()).associateBy { it.id }
+        val trazo: (String) -> TrazoEvento? = { id -> porId[id]?.let { r -> TrazoEvento(r.puntos, r.elevacionM, r.perfilElevacion) } }
+        trazo
+    }
 }
 
 @Composable
@@ -143,9 +161,12 @@ fun DetalleEventoScreen(id: String, onAtras: () -> Unit, onEnVivo: () -> Unit = 
     val context = LocalContext.current
     val vm = viewModel(key = "detalle-evento-$id") { c.detalleEventoViewModel(id) }
     var reportando by remember { mutableStateOf<String?>(null) }
+    val carreras by com.gacelas.ui.carrerasState()
     DetalleEventoContenido(
         vm, onAtras, onEnVivo, onCompartir = { context.compartir(it) }, onAviso = { context.aviso(it) }, onReportar = { reportando = it },
         pago = { e -> PagoEventoBloque(e, c.eventos) },
+        trazoRuta = trazosDeRutas(),
+        ritmoSegKm = androidx.compose.runtime.remember(carreras) { ritmoMedio(carreras.map { it.segundos to it.distanciaKm }) },
     )
     reportando?.let { eid -> com.gacelas.social.ModalReporte(eid, c.social, com.gacelas.social.TipoContenido.Evento) { reportando = null } }
 }

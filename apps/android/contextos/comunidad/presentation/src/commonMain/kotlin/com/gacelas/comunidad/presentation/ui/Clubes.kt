@@ -222,43 +222,6 @@ fun DetalleClubContenido(
     }
 }
 
-/** Calendario mensual con los eventos (lunes a domingo). */
-@Composable
-fun CalendarioEventos(eventos: List<Evento>, inscritos: Set<String>, onEvento: (String) -> Unit) {
-    val hoy = remember { Fechas.fecha(ahoraMs()) }
-    var anio by remember { mutableIntStateOf(hoy.year) }
-    var mes by remember { mutableIntStateOf(hoy.monthNumber - 1) }
-    var elegido by remember { mutableStateOf<List<Evento>>(emptyList()) }
-    val semanas = remember(anio, mes, eventos) { calendarioMes(anio, mes, eventos) }
-    val nombreMes = remember(anio, mes) { "${nombreMesEs(mes)} $anio" }
-    fun mover(d: Int) { val t = anio * 12 + mes + d; anio = t.floorDiv(12); mes = t.mod(12); elegido = emptyList() }
-    Tarjeta(Modifier.testTag("calendario")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { mover(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mes anterior", tint = GColors.TextPrimary) }
-            Text(nombreMes.replaceFirstChar { it.uppercase() }, style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            IconButton(onClick = { mover(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mes siguiente", tint = GColors.TextPrimary) }
-        }
-        Row { listOf("L", "M", "X", "J", "V", "S", "D").forEach { Text(it, style = GType.labelMd, color = GColors.TextSecondary, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) } }
-        semanas.forEach { semana ->
-            Row {
-                semana.forEach { d ->
-                    val mio = d.eventos.any { it.id in inscritos }
-                    Column(
-                        Modifier.weight(1f).aspectRatio(1f).padding(2.dp).clip(RoundedCornerShape(8.dp))
-                            .background(if (d.eventos.isNotEmpty()) GColors.SurfaceHigh else Color.Transparent)
-                            .clickable(enabled = d.eventos.isNotEmpty()) { elegido = d.eventos },
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text("${d.dia}", style = GType.labelMd, color = if (d.delMes) GColors.TextPrimary else GColors.TextSecondary.copy(alpha = 0.5f))
-                        if (d.eventos.isNotEmpty()) Box(Modifier.size(5.dp).clip(CircleShape).background(if (mio) GColors.Secondary500 else GColors.Primary500))
-                    }
-                }
-            }
-        }
-        elegido.forEach { e -> Text("${e.titulo} · ${e.hora}", style = GType.bodyMd, color = GColors.Primary400, modifier = Modifier.clickable { onEvento(e.id) }.padding(vertical = 6.dp)) }
-    }
-}
-
 /**
  * Mapa en vivo de todos los corredores del evento, clasificacion y repeticion. [mapa] dibuja el mapa
  * de la plataforma (MapLibre) con los trazos, los circulos y los puntos a encuadrar; null si no hay mapa.
