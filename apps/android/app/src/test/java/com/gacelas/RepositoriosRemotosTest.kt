@@ -142,7 +142,7 @@ class RepositoriosRemotosTest {
         c.carreras.guardar(carrera("f").copy(sensacion = 5))
         val fila = backend.tablas["activities"]!!.single()
         assertNull(fila["feeling"])
-        assertEquals(0, c.sincronizar())
+        assertEquals(0, c.subirPendientes())
         // Sin sensacion no se manda la columna.
         assertFalse("feeling" in filaDesdeCarrera(carrera("x"), "u1"))
     }
