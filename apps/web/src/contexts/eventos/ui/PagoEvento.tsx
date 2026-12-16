@@ -18,23 +18,31 @@ export function BotonPago({
   pago,
   onPagar,
   grande = false,
+  corto = false,
+  etiqueta,
 }: {
   evento: Evento
   pago?: PagoEvento
   onPagar: () => void
   grande?: boolean
+  /** Para filas: "En revisión" e "Inscribirse" en pastilla pequeña. */
+  corto?: boolean
+  /** Texto del boton en lugar de "Inscribirme · $precio". */
+  etiqueta?: string
 }) {
   const tam = grande
     ? 'h-12 px-6 text-[14px] rounded-xl w-full sm:w-auto'
-    : 'h-9 px-4 text-[13px] rounded-md'
+    : corto
+      ? 'h-8 px-3 text-[12.5px] rounded-full'
+      : 'h-9 px-4 text-[13px] rounded-md'
   if (pago?.estado === 'pendiente')
     return (
       <span
         data-testid="pago-en-revision"
         className={`${tam} font-bold inline-flex items-center justify-center gap-1.5 bg-alerta/15 text-alerta border border-alerta/40`}
       >
-        <span className="material-symbols-outlined text-[18px]">hourglass_top</span>
-        Pago en revisión
+        {!corto && <span className="material-symbols-outlined text-[18px]">hourglass_top</span>}
+        {corto ? 'En revisión' : 'Pago en revisión'}
       </span>
     )
   return (
@@ -44,12 +52,18 @@ export function BotonPago({
       data-testid="boton-pagar"
       className={`${tam} font-bold inline-flex items-center justify-center gap-1.5 text-white bg-[linear-gradient(90deg,#7B1FA2,#A855F7,#EC4899)] shadow-[0_10px_24px_-8px_rgb(168_85_247/0.7)] hover:brightness-110`}
     >
-      <span className="material-symbols-outlined text-[18px]">
-        {pago?.estado === 'rechazado' ? 'restart_alt' : 'receipt_long'}
-      </span>
+      {!corto && (
+        <span className="material-symbols-outlined text-[18px]">
+          {pago?.estado === 'rechazado' ? 'restart_alt' : 'receipt_long'}
+        </span>
+      )}
       {pago?.estado === 'rechazado'
-        ? 'Enviar otro comprobante'
-        : `Inscribirme · ${textoPrecio(evento.esPagado, evento.precio, evento.moneda)}`}
+        ? corto
+          ? 'Reenviar'
+          : 'Enviar otro comprobante'
+        : corto
+          ? 'Inscribirse'
+          : (etiqueta ?? `Inscribirme · ${textoPrecio(evento.esPagado, evento.precio, evento.moneda)}`)}
     </button>
   )
 }

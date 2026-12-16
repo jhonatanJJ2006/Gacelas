@@ -92,3 +92,108 @@ export function unirEventos(base: Evento[], ejemplo: Evento[]): Evento[] {
   return [...base, ...ejemplo.filter((e) => !ids.has(e.id))]
 }
 export { colorCorredor } from '../../../shared/lib/colores'
+
+export const DIA_MS = 86_400_000
+
+/** Dias, horas y minutos que faltan para el inicio (todo en 0 si ya empezo). */
+export function partesFalta(inicioMs: number, ahora = Date.now()) {
+  const d = Math.max(0, inicioMs - ahora)
+  return {
+    dias: Math.floor(d / DIA_MS),
+    horas: Math.floor((d % DIA_MS) / 3_600_000),
+    minutos: Math.floor((d % 3_600_000) / 60_000),
+  }
+}
+
+/** "Empieza en 2 d 7 h", "Empieza en 3 h", "Empieza en 40 min" o "Ya empezó". */
+export function textoEmpieza(inicioMs: number, ahora = Date.now()) {
+  if (inicioMs <= ahora) return 'Ya empezó'
+  const { dias, horas, minutos } = partesFalta(inicioMs, ahora)
+  if (dias > 0) return `Empieza en ${dias} d ${horas} h`
+  if (horas > 0) return `Empieza en ${horas} h`
+  return `Empieza en ${Math.max(1, minutos)} min`
+}
+
+/** Lunes 00:00 (hora local) de la semana del instante. */
+export function lunesDe(ms: number) {
+  const d = new Date(ms)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d.getTime()
+}
+
+const DIA_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
+const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+/** Rango de la semana que empieza en ese lunes: "lun 14 – dom 20" o "lun 28 dic – dom 3 ene". */
+export function rangoSemana(lunesMs: number) {
+  const ini = new Date(lunesMs)
+  const fin = new Date(lunesMs)
+  fin.setDate(fin.getDate() + 6)
+  const mismoMes = ini.getMonth() === fin.getMonth()
+  const dia = (f: Date, conMes: boolean) =>
+    `${DIA_CORTO[f.getDay()]} ${f.getDate()}${conMes ? ` ${MES_CORTO[f.getMonth()]}` : ''}`
+  return `${dia(ini, !mismoMes)} – ${dia(fin, !mismoMes)}`
+}
+
+/** Dia corto y numero para el bloque de fecha de las portadas: { dia: 'SÁB', numero: 19 }. */
+export function bloqueFecha(ms: number) {
+  const f = new Date(ms)
+  return { dia: DIA_CORTO[f.getDay()]!.toUpperCase(), numero: f.getDate() }
+}
+
+export interface GrupoSemana {
+  nombre: string
+  /** "lun 14 – dom 20"; null para los eventos sin fecha. */
+  rango: string | null
+  eventos: Evento[]
+}
+
+/** Agrupa por semana relativa a hoy: Esta semana, Próxima semana, Semana pasada o la del lunes. */
+export function agruparPorSemana(eventos: Evento[], ahora = Date.now()): GrupoSemana[] {
+  const base = lunesDe(ahora)
+  const grupos = new Map<string, GrupoSemana>()
+  for (const e of eventos) {
+    let nombre = 'Sin fecha'
+    let rango: string | null = null
+    if (e.inicioMs != null) {
+      const lunes = lunesDe(e.inicioMs)
+      const dif = Math.round((lunes - base) / (7 * DIA_MS))
+      rango = rangoSemana(lunes)
+      nombre =
+        dif === 0
+          ? 'Esta semana'
+          : dif === 1
+            ? 'Próxima semana'
+            : dif === -1
+              ? 'Semana pasada'
+              : `Semana del ${new Date(lunes).getDate()} de ${MES_LARGO[new Date(lunes).getMonth()]}`
+    }
+    const g = grupos.get(nombre) ?? { nombre, rango, eventos: [] }
+    g.eventos.push(e)
+    grupos.set(nombre, g)
+  }
+  return [...grupos.values()]
+}
+
+const MES_LARGO = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+]
+
+/** Ritmo medio (s/km) de las carreras guardadas, o null si no hay distancia registrada. */
+export function ritmoMedio(carreras: { segundos: number; distanciaKm: number }[]) {
+  const km = carreras.reduce((s, c) => s + (c.distanciaKm > 0 ? c.distanciaKm : 0), 0)
+  const seg = carreras.reduce((s, c) => s + (c.distanciaKm > 0 ? c.segundos : 0), 0)
+  return km >= 1 && seg > 0 ? seg / km : null
+}

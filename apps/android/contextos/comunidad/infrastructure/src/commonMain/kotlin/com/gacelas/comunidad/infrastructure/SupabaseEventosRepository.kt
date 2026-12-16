@@ -56,6 +56,7 @@ fun eventoDesdeFila(f: JsonObject, uid: String? = null): Evento {
         precio = f.numero("precio"),
         moneda = f.texto("moneda")?.ifBlank { null } ?: "USD",
         pagoInstrucciones = f.texto("pago_instrucciones").orEmpty(),
+        rutaId = f.texto("route_id")?.ifBlank { null },
     )
 }
 
@@ -125,6 +126,7 @@ class SupabaseEventosRepository(
                 evento.cupo?.let { put("max_participants", it) }
                 put("kind", evento.tipo)
                 evento.clubId?.let { put("club_id", it) }
+                evento.rutaId?.let { put("route_id", it) }
             }))
             backend.insert("event_rsvps", listOf(buildJsonObject { put("event_id", evento.id); put("user_id", uid) }))
         }

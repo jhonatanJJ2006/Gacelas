@@ -27,6 +27,8 @@ data class Evento(
     val precio: Double? = null,
     val moneda: String = "USD",
     val pagoInstrucciones: String = "",
+    /** Ruta planificada del evento (route_id): de ella salen el mapa, el desnivel y el perfil. */
+    val rutaId: String? = null,
 ) {
     /** "Gratis" o el precio con su moneda ("USD 12.00"). */
     fun precioTexto(): String = if (!esPagado || (precio ?: 0.0) <= 0.0) "Gratis" else {
