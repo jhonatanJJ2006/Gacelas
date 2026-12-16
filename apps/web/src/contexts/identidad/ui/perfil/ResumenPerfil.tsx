@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Ruta } from '../../../../mocks/data'
 import { kmMensual } from '../../../../shared/kernel/estadisticas'
@@ -86,7 +86,11 @@ function BarrasMeta({
   const ult = barras.length - 1
   return (
     <div>
-      <div className="relative h-[150px] flex items-end gap-1" role="img" aria-label="Kilómetros por periodo">
+      <div
+        className="relative h-[150px] flex items-end gap-1"
+        role="img"
+        aria-label="Kilómetros por periodo"
+      >
         {meta != null && (
           <span
             aria-hidden="true"
@@ -139,10 +143,16 @@ export function ResumenPerfil({
   onVerLogros: () => void
 }) {
   const semanas = semanasDe(periodo)
-  const ahora = Date.now()
+  const [ahora] = useState(() => Date.now())
   const desde = new Date(carreras.at(-1)?.inicioMs ?? ahora)
-  const act = useMemo(() => totales(carrerasDelPeriodo(carreras, semanas, ahora)), [carreras, semanas]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ant = useMemo(() => totales(carrerasPeriodoAnterior(carreras, semanas, ahora)), [carreras, semanas]) // eslint-disable-line react-hooks/exhaustive-deps
+  const act = useMemo(
+    () => totales(carrerasDelPeriodo(carreras, semanas, ahora)),
+    [carreras, semanas, ahora]
+  )
+  const ant = useMemo(
+    () => totales(carrerasPeriodoAnterior(carreras, semanas, ahora)),
+    [carreras, semanas, ahora]
+  )
   const logros = useEstadoLogros()
   const u = Unidades.etiquetaDistancia(m)
   const porSemana = semanas === 4 || semanas === 12
@@ -201,7 +211,11 @@ export function ResumenPerfil({
           <Celda
             t="Carreras"
             v={String(act.carreras)}
-            delta={conAntes && act.carreras !== ant.carreras ? `${act.carreras > ant.carreras ? '+' : ''}${act.carreras - ant.carreras}` : null}
+            delta={
+              conAntes && act.carreras !== ant.carreras
+                ? `${act.carreras > ant.carreras ? '+' : ''}${act.carreras - ant.carreras}`
+                : null
+            }
           />
           <Celda
             t="Ritmo"

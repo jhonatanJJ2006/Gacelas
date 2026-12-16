@@ -27,17 +27,13 @@ function Medalla({ e, tamano = 64 }: { e: EstadoLogro; tamano?: number }) {
       style={{
         width: tamano,
         height: tamano * 1.08,
-        background: e.lograda
-          ? `linear-gradient(160deg, ${b}, ${a})`
-          : 'rgb(var(--c-c2-s2))',
+        background: e.lograda ? `linear-gradient(160deg, ${b}, ${a})` : 'rgb(var(--c-c2-s2))',
       }}
     >
       <span
         className={`absolute inset-[3px] grid place-items-center ${HEXAGONO}`}
         style={{
-          background: e.lograda
-            ? `linear-gradient(160deg, ${a}, ${b})`
-            : 'rgb(var(--c-c2-card))',
+          background: e.lograda ? `linear-gradient(160deg, ${a}, ${b})` : 'rgb(var(--c-c2-card))',
         }}
       >
         {sigla ? (
@@ -93,11 +89,15 @@ export function LogrosPerfil() {
             <div className="mt-2 h-2 rounded-full bg-black/30 overflow-hidden">
               <div
                 className="h-full rounded-full bg-[linear-gradient(90deg,#F59E0B,#FDE68A)]"
-                style={{ width: `${Math.min(100, (proximo.progreso / proximo.logro.meta) * 100)}%` }}
+                style={{
+                  width: `${Math.min(100, (proximo.progreso / proximo.logro.meta) * 100)}%`,
+                }}
               />
             </div>
             <p className="mt-1 text-right text-[11.5px] font-semibold text-alerta">
-              {falta > 0 ? `Te faltan ${falta}${proximo.logro.unidad ? ` ${proximo.logro.unidad}` : ''}` : 'Listo'}
+              {falta > 0
+                ? `Te faltan ${falta}${proximo.logro.unidad ? ` ${proximo.logro.unidad}` : ''}`
+                : 'Listo'}
             </p>
           </div>
         </div>
@@ -132,7 +132,10 @@ export function LogrosPerfil() {
                     {e.logro.titulo}
                   </span>
                   {!e.lograda && (
-                    <span className="mt-1 w-12 h-1 rounded-full bg-c2-s2 overflow-hidden" aria-label={textoAvance(e.logro, e.progreso)}>
+                    <span
+                      className="mt-1 w-12 h-1 rounded-full bg-c2-s2 overflow-hidden"
+                      aria-label={textoAvance(e.logro, e.progreso)}
+                    >
                       <span
                         className="block h-full bg-c2-violeta"
                         style={{ width: `${Math.min(100, (e.progreso / e.logro.meta) * 100)}%` }}

@@ -4,8 +4,7 @@ import type { Ruta } from '../../../../mocks/data'
 import type { CarreraGuardada } from '../../../../shared/kernel/tipos'
 import { formatearMs, formatearRitmo, Unidades } from '../../../../shared/lib/geo'
 import { MiniMapa, proyectar, simplificar } from '../../../../shared/ui/Visual'
-import { fotoPortada, useRutas } from '../../../rutas/api'
-import { PortadaRuta, TrazoVidrio } from '../../../rutas/ui/PortadaRuta'
+import { PortadaRuta, TrazoVidrio, fotoPortada, useRutas } from '../../../rutas/api'
 import { agruparPorMes, colorRitmo, cuandoCorriste, tramosRitmo } from './perfilVista'
 
 /*
@@ -13,7 +12,7 @@ import { agruparPorMes, colorRitmo, cuandoCorriste, tramosRitmo } from './perfil
  * ritmo o, si seguiste una ruta con fotos, la foto de esa ruta.
  */
 
-export const POR_PAGINA = 10
+const POR_PAGINA = 10
 
 const ritmoDe = (c: CarreraGuardada, m: boolean) =>
   formatearRitmo(
@@ -21,7 +20,7 @@ const ritmoDe = (c: CarreraGuardada, m: boolean) =>
   )
 
 /** Ruta que siguio cada carrera (route_runs), ya resuelta contra las rutas cargadas. */
-export function useRutaDeCarrera() {
+function useRutaDeCarrera() {
   const corridas = useRutas((s) => s.corridasRuta)
   const rutas = useRutas((s) => s.rutas)
   return useMemo(() => {
@@ -34,7 +33,13 @@ export function useRutaDeCarrera() {
 }
 
 /** Recorrido de la carrera con cada tramo del color de su ritmo, sobre una cuadricula oscura. */
-export function MapaRitmo({ carrera, className = '' }: { carrera: CarreraGuardada; className?: string }) {
+export function MapaRitmo({
+  carrera,
+  className = '',
+}: {
+  carrera: CarreraGuardada
+  className?: string
+}) {
   const { tramos, inicio, fin } = useMemo(() => {
     const ts = tramosRitmo(carrera.puntos)
     const cortos = ts.map((t) => simplificar(t.puntos, 24))
@@ -71,8 +76,19 @@ export function MapaRitmo({ carrera, className = '' }: { carrera: CarreraGuardad
               <path key={i} d={t.d} stroke={t.color} strokeWidth={4} />
             ))}
           </g>
-          {inicio && <circle cx={inicio.x} cy={inicio.y} r={6} fill="#34D399" stroke="#0b1020" strokeWidth={2.5} />}
-          {fin && <circle cx={fin.x} cy={fin.y} r={6} fill="#fff" stroke="#0b1020" strokeWidth={2.5} />}
+          {inicio && (
+            <circle
+              cx={inicio.x}
+              cy={inicio.y}
+              r={6}
+              fill="#34D399"
+              stroke="#0b1020"
+              strokeWidth={2.5}
+            />
+          )}
+          {fin && (
+            <circle cx={fin.x} cy={fin.y} r={6} fill="#fff" stroke="#0b1020" strokeWidth={2.5} />
+          )}
         </svg>
       ) : (
         <span className="absolute inset-0 grid place-items-center text-c2-muted">
@@ -98,7 +114,15 @@ function Cifra({ v, u, color = 'text-text-primary' }: { v: string; u: string; co
   )
 }
 
-function BotonBorrar({ c, onBorrar, claro = false }: { c: CarreraGuardada; onBorrar: (id: string) => void; claro?: boolean }) {
+function BotonBorrar({
+  c,
+  onBorrar,
+  claro = false,
+}: {
+  c: CarreraGuardada
+  onBorrar: (id: string) => void
+  claro?: boolean
+}) {
   return (
     <button
       type="button"
@@ -258,7 +282,10 @@ export function CarrerasPestana({
   const delMes = new Map(agruparPorMes(carreras).map((g) => [g.clave, g]))
   if (carreras.length === 0)
     return (
-      <section data-testid="tabla-actividades" className="panel-c2 border border-c2-linea bg-c2-card p-6 text-center">
+      <section
+        data-testid="tabla-actividades"
+        className="panel-c2 border border-c2-linea bg-c2-card p-6 text-center"
+      >
         <p className="text-[14px] text-text-primary font-semibold">Todavía no guardas carreras</p>
         <Link to="/correr" className="inline-block mt-2 text-[13px] font-semibold text-c2-violeta">
           Graba la primera

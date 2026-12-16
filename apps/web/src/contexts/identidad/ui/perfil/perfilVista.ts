@@ -27,11 +27,7 @@ export function carrerasDelPeriodo(c: CarreraGuardada[], semanas: number, ahora 
 }
 
 /** Carreras del periodo anterior del mismo largo (para la tendencia); vacio con "Todo". */
-export function carrerasPeriodoAnterior(
-  c: CarreraGuardada[],
-  semanas: number,
-  ahora = Date.now()
-) {
+export function carrerasPeriodoAnterior(c: CarreraGuardada[], semanas: number, ahora = Date.now()) {
   if (!semanas) return []
   const hasta = inicioSemana(ahora) - (semanas - 1) * SEMANA_MS
   const desde = hasta - semanas * SEMANA_MS

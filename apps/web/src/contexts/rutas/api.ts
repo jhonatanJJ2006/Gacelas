@@ -13,3 +13,4 @@ export * from './infrastructure/vistaPrevia'
 export { RUTAS_LOJA }
 export * from './domain/sugerida'
 export * from './infrastructure/sugeridaSupabase'
+export { PortadaRuta, TrazoVidrio } from './ui/PortadaRuta'

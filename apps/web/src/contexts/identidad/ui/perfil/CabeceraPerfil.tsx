@@ -95,7 +95,14 @@ function FotoConNivel({
             <stop offset="1" stopColor="#E879F9" />
           </linearGradient>
         </defs>
-        <circle cx={t / 2} cy={t / 2} r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={g} />
+        <circle
+          cx={t / 2}
+          cy={t / 2}
+          r={r}
+          fill="none"
+          stroke="rgba(255,255,255,0.12)"
+          strokeWidth={g}
+        />
         <circle
           cx={t / 2}
           cy={t / 2}
@@ -189,11 +196,7 @@ export function CabeceraPerfil({
               </span>
               Editar
             </Link>
-            <Link
-              to="/perfil/avatar"
-              aria-label="Editar avatar 3D"
-              className={botonVidrio}
-            >
+            <Link to="/perfil/avatar" aria-label="Editar avatar 3D" className={botonVidrio}>
               <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
                 deployed_code
               </span>
@@ -406,7 +409,12 @@ export function RecordsCarrusel({
       : []),
     ...recs
       .filter((r) => r.segundos == null)
-      .map((r) => ({ e: r.etiqueta, v: 'Sin marca', n: `Corre ${r.etiqueta} para estrenarla`, vacia: true })),
+      .map((r) => ({
+        e: r.etiqueta,
+        v: 'Sin marca',
+        n: `Corre ${r.etiqueta} para estrenarla`,
+        vacia: true,
+      })),
   ]
   return (
     <section

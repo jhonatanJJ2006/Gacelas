@@ -39,7 +39,6 @@ export function FotoPerfil({
   )
 }
 
-
 const PESTANAS = ['Resumen', 'Carreras', 'Logros'] as const
 type Pestana = (typeof PESTANAS)[number]
 
@@ -69,9 +68,7 @@ export function Perfil() {
   const logrosGanados = useEstadoLogros().filter((x) => x.lograda).length
   const irPagina = (n: number) => {
     setPagina(n)
-    document
-      .querySelector('[data-testid="pestanas-perfil"]')
-      ?.scrollIntoView?.({ block: 'start' })
+    document.querySelector('[data-testid="pestanas-perfil"]')?.scrollIntoView?.({ block: 'start' })
   }
 
   return (
@@ -92,10 +89,7 @@ export function Perfil() {
         </div>
       </div>
 
-      <div
-        className="mt-6 mb-5 flex items-center gap-2 scroll-mt-4"
-        data-testid="pestanas-perfil"
-      >
+      <div className="mt-6 mb-5 flex items-center gap-2 scroll-mt-4" data-testid="pestanas-perfil">
         <div
           className="flex-1 grid grid-cols-3 gap-1 p-1 rounded-full bg-c2-card border border-c2-linea lg:max-w-[520px]"
           role="tablist"
