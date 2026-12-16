@@ -1,8 +1,8 @@
 import { estiloEscalon } from '../../../shared/lib/movimiento'
 import { EsqueletoLista } from '../../../shared/ui/Esqueletos'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ID_USUARIO, type Ruta } from '../../../mocks/data'
+import { ID_USUARIO, type CategoriaRuta, type Ruta } from '../../../mocks/data'
 import { Unidades, decimal } from '../../../shared/lib/geo'
 import { useEsEscritorio } from '../../../shared/lib/useEsEscritorio'
 import { CifraTexto } from '../../../shared/ui/Animaciones'
@@ -11,35 +11,25 @@ import { MapaRutas } from '../../../shared/ui/MapaEditable'
 import { MiniMapa, PerfilElevacion, Rotulo } from '../../../shared/ui/Visual'
 import { useSeguridadDeRutas, textoNivelSeguridad, type SeguridadRuta } from '../../../app/datosApp'
 import { ritmoHistorico } from '../../../app/inicio/PanelesInicio'
-import { useRutaSugerida } from '../../../app/inicio/SeccionesInicio'
 import { useActividad } from '../../actividad/api'
 import { useIdentidad } from '../../identidad/api'
 import { useRutas } from '../application/estado'
+import type { CorredorRuta } from '../domain/puertos'
+import { ExplorarRutas } from './ExplorarRutas'
+import { ChipDificultad, InsigniaOficial, PortadaRuta } from './PortadaRuta'
 import { filtrarRutas, PESTANAS_RUTAS, type PestanaRutas } from '../domain/filtros'
 import {
   aplicarFiltros,
   CATEGORIAS_RUTA,
   ETIQUETAS_RUTA,
+  type FiltroDistancia,
   FILTROS_DISTANCIA,
   FILTROS_INICIALES,
+  fotoPortada,
   ordenarPorCercania,
-  type FiltroDistancia,
 } from '../domain/rutas'
 
-/** Insignia C2 de las rutas del catalogo oficial de Loja. */
-export function InsigniaOficial() {
-  return (
-    <span
-      data-testid="insignia-oficial"
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-c2-violeta/60 bg-c2-violeta/15 text-c2-violeta text-[11px] font-semibold uppercase tracking-wide"
-    >
-      <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
-        verified
-      </span>
-      Ruta oficial
-    </span>
-  )
-}
+export { InsigniaOficial } from './PortadaRuta'
 
 const ORDENES = [
   'Recomendadas',
@@ -69,13 +59,6 @@ export function ordenarRutas(rutas: Ruta[], orden: Orden, seg: Map<string, Segur
     })
   return copia
 }
-
-const colorDificultad = (d: string) =>
-  d === 'Fácil'
-    ? 'bg-c2-menta/15 text-c2-menta'
-    : d === 'Moderado'
-      ? 'bg-c2-morado/20 text-c2-violeta'
-      : 'bg-c2-peligro/20 text-rosa'
 
 function ChipSeguridad({ s }: { s: SeguridadRuta | undefined }) {
   if (!s) return null
@@ -107,6 +90,8 @@ export function ListaRutas() {
   const [filtros, setFiltros] = useState(FILTROS_INICIALES)
   const [verMapa, setVerMapa] = useState(false)
   const [orden, setOrden] = useState<Orden>('Recomendadas')
+  /** En movil, dificultad, distancia y etiquetas van plegadas tras el boton Filtros. */
+  const [masFiltros, setMasFiltros] = useState(false)
   /** Ruta que la camara del mapa muestra entera (marcador o boton "Ver en el mapa"). */
   const [enMapa, setEnMapa] = useState<string | null>(null)
   const zonaMapa = useRef<HTMLDivElement>(null)
@@ -116,6 +101,13 @@ export function ListaRutas() {
   const [cerca, setCerca] = useState<Record<string, number> | null>(null)
   const [buscandoCerca, setBuscandoCerca] = useState(false)
   const escritorio = useEsEscritorio()
+  const filtrosActivos =
+    (filtros.dificultad !== 'Todas' ? 1 : 0) +
+    (filtros.distancia !== 'Todas' ? 1 : 0) +
+    (filtros.etiqueta ? 1 : 0)
+  // Explorar sin busqueda ni filtros abre con la portada y las secciones con fotos.
+  const conPortada =
+    pestana === 'Explorar' && !consulta.trim() && filtrosActivos === 0 && !filtros.categoria
   const seguridad = useSeguridadDeRutas()
   const filtradas = aplicarFiltros(
     filtrarRutas(todas, pestana, guardadas, ID_USUARIO, consulta),
@@ -145,6 +137,11 @@ export function ListaRutas() {
     zonaMapa.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
   const oficiales = todas.filter((r) => r.oficial).length
+  const zonaLista = useRef<HTMLDivElement>(null)
+  const elegirCategoria = (c: CategoriaRuta) => {
+    setFiltros({ ...filtros, categoria: c })
+    zonaLista.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   const alternarCerca = () => {
     if (cerca) return setCerca(null)
     if (!navigator.geolocation) return
@@ -252,7 +249,27 @@ export function ListaRutas() {
         </span>
       </div>
 
-      {escritorio && <Destacadas rutas={todas} m={m} />}
+      {conPortada && !cargando && (
+        <ExplorarRutas
+          rutas={todas}
+          m={m}
+          cerca={cerca}
+          seguridad={seguridad}
+          onVer={setAbierta}
+          onCorrer={correr}
+          onCategoria={elegirCategoria}
+          onCerca={alternarCerca}
+          buscandoCerca={buscandoCerca}
+        />
+      )}
+
+      <div ref={zonaLista} className="scroll-mt-20">
+        {conPortada && !cargando && (
+          <h2 className="titular-c2 text-[20px] leading-none text-text-primary mb-3">
+            Todas las rutas
+          </h2>
+        )}
+      </div>
 
       <div className="lg:grid lg:gap-5 lg:items-start lg:grid-cols-[210px_minmax(0,1fr)]">
         <aside
@@ -294,7 +311,7 @@ export function ListaRutas() {
               ))}
             </div>
           </div>
-          <div>
+          <div className={masFiltros ? '' : 'hidden lg:block'} data-testid="filtros-extra">
             <Rotulo className="hidden lg:block mb-2">Dificultad y cercanía</Rotulo>
             <div
               className="fade-bordes-x flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
@@ -321,7 +338,7 @@ export function ListaRutas() {
               ))}
             </div>
           </div>
-          <div>
+          <div className={masFiltros ? '' : 'hidden lg:block'}>
             <Rotulo className="hidden lg:block mb-2">Distancia y etiquetas</Rotulo>
             <div
               className="fade-bordes-x flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
@@ -376,6 +393,24 @@ export function ListaRutas() {
                 search
               </span>
             </div>
+            {!escritorio && (
+              <button
+                type="button"
+                onClick={() => setMasFiltros((v) => !v)}
+                aria-expanded={masFiltros}
+                data-testid="boton-filtros"
+                className={`h-11 shrink-0 px-3 rounded-md border inline-flex items-center gap-1.5 text-[12.5px] font-semibold ${
+                  filtrosActivos > 0 || cerca
+                    ? 'border-c2-morado/60 bg-c2-morado/15 text-c2-violeta'
+                    : 'border-c2-linea bg-c2-card text-text-primary'
+                }`}
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                  tune
+                </span>
+                {filtrosActivos > 0 ? `Filtros (${filtrosActivos})` : 'Filtros'}
+              </button>
+            )}
             <label className="h-11 shrink-0 rounded-md bg-c2-card border border-c2-linea flex items-center gap-1 pl-3 pr-1 text-[12.5px] text-c2-muted">
               <span className="hidden sm:inline">Ordenar:</span>
               <select
@@ -411,28 +446,69 @@ export function ListaRutas() {
                 }}
                 rutas={rutasMapa}
               />
+              {/* Portadas para elegir la ruta en el mapa sin bajar a la lista. */}
+              <div
+                className="fade-bordes-x mt-3 flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1"
+                data-testid="carrusel-mapa"
+              >
+                {rutas
+                  .filter((r) => (r.puntos?.length ?? 0) > 0)
+                  .slice(0, 20)
+                  .map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setEnMapa(r.id)}
+                      aria-pressed={enMapa === r.id}
+                      aria-label={`Mostrar ${r.nombre} en el mapa`}
+                      className={`snap-start shrink-0 w-[220px] text-left rounded-xl overflow-hidden border-2 ${
+                        enMapa === r.id ? 'border-c2-violeta' : 'border-transparent'
+                      }`}
+                    >
+                      <PortadaRuta ruta={r} className="h-[120px]">
+                        <span className="absolute left-2.5 top-2.5">
+                          <ChipDificultad d={r.dificultad} />
+                        </span>
+                        {fotoPortada(r) && (r.fotos?.length ?? 0) > 1 && (
+                          <span className="absolute right-2.5 top-2.5 h-[22px] px-2 rounded-full bg-black/60 text-white text-[10.5px] font-semibold inline-flex items-center">
+                            {r.fotos!.length} fotos
+                          </span>
+                        )}
+                        <span className="absolute inset-x-2.5 bottom-2 block">
+                          <span className="block text-[13px] font-bold text-white truncate">
+                            {r.nombre}
+                          </span>
+                          <span className="block text-[11px] text-white/80">
+                            {`${Unidades.texto(r.distanciaKm, m, 1)} ${Unidades.etiquetaDistancia(m)} · +${r.elevacionM} m`}
+                          </span>
+                        </span>
+                      </PortadaRuta>
+                    </button>
+                  ))}
+              </div>
             </div>
           )}
 
-          <div className="space-y-3">
-            {cargando && <EsqueletoLista filas={4} conImagen testId="cargando-rutas" />}
-            {!cargando && rutas.length === 0 && (
-              <p
-                className="panel-c2 bg-c2-card border border-c2-linea p-4 text-[14px] text-c2-muted"
-                data-testid="rutas-vacio"
-              >
-                {pestana === 'Guardadas'
-                  ? 'Aún no guardas rutas. Toca el marcador de una ruta para guardarla.'
-                  : pestana === 'Mis Rutas'
-                    ? 'Todavía no creaste rutas.'
-                    : 'No hay rutas que coincidan con la búsqueda.'}
-              </p>
-            )}
+          {cargando && <EsqueletoLista filas={4} conImagen testId="cargando-rutas" />}
+          {!cargando && rutas.length === 0 && (
+            <p
+              className="panel-c2 bg-c2-card border border-c2-linea p-4 text-[14px] text-c2-muted"
+              data-testid="rutas-vacio"
+            >
+              {pestana === 'Guardadas'
+                ? 'Aún no guardas rutas. Toca el marcador de una ruta para guardarla.'
+                : pestana === 'Mis Rutas'
+                  ? 'Todavía no creaste rutas.'
+                  : 'No hay rutas que coincidan con la búsqueda.'}
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2" data-testid="lista-rutas">
             {!cargando &&
               rutas.map((ruta, indice) => {
                 const guardada = guardadas.includes(ruta.id)
                 const activa = abierta === ruta.id
                 const categoria = CATEGORIAS_RUTA.find(([k]) => k === ruta.categoria)?.[1]
+                const fotos = ruta.fotos?.length ?? 0
                 return (
                   <article
                     key={ruta.id}
@@ -447,30 +523,46 @@ export function ListaRutas() {
                       to={`/rutas/${ruta.id}`}
                       data-testid="abrir-ruta"
                       onClick={(e) => {
-                        // Clic normal: modal con el detalle. Ctrl, Cmd o clic central: pagina completa.
+                        // Clic normal: vista previa. Ctrl, Cmd o clic central: pagina completa.
                         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
                         e.preventDefault()
                         setAbierta(ruta.id)
                       }}
-                      className="flex gap-3 p-3 pr-11"
+                      className="block"
                       aria-label={`Abrir ${ruta.nombre}`}
                     >
-                      <span className="relative shrink-0">
-                        <MiniMapa
-                          puntos={ruta.puntos}
-                          ancho={128}
-                          alto={92}
-                          className="w-[96px] h-[80px] sm:w-[128px] sm:h-[92px] rounded"
-                        />
-                        {categoria && (
-                          <span className="absolute left-1.5 bottom-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-c2-bg/85 text-text-primary">
-                            {categoria}
+                      <PortadaRuta ruta={ruta} className="h-[150px] sm:h-[164px]">
+                        <span className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5 pr-12">
+                          <ChipDificultad d={ruta.dificultad} />
+                          {categoria && (
+                            <span className="h-[22px] px-2 rounded-full bg-black/60 text-white text-[10.5px] font-semibold inline-flex items-center backdrop-blur-sm">
+                              {categoria}
+                            </span>
+                          )}
+                        </span>
+                        {fotos > 1 && (
+                          <span className="absolute right-3 bottom-3 h-[22px] px-2 rounded-full bg-black/60 text-white text-[10.5px] font-semibold inline-flex items-center gap-1 backdrop-blur-sm">
+                            <span
+                              aria-hidden="true"
+                              className="material-symbols-outlined text-[13px]"
+                            >
+                              photo_library
+                            </span>
+                            {fotos} fotos
                           </span>
                         )}
-                      </span>
-                      <span className="flex-1 min-w-0 flex flex-col gap-1">
+                        <span className="absolute left-3 bottom-3 right-24 block">
+                          <span className="flex items-baseline gap-2.5">
+                            <span className="cifra-c2 text-[20px] text-white">
+                              {`${Unidades.texto(ruta.distanciaKm, m, 1)} ${Unidades.etiquetaDistancia(m)}`}
+                            </span>
+                            <span className="cifra-c2 text-[16px] text-white/80">{`+${ruta.elevacionM} m`}</span>
+                          </span>
+                        </span>
+                      </PortadaRuta>
+                      <span className="flex flex-col gap-1 p-3 pt-2.5">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <h2 className="titulo-panel !text-[18px] min-w-0">{ruta.nombre}</h2>
+                          <h2 className="titulo-panel !text-[17px] min-w-0">{ruta.nombre}</h2>
                           {ruta.oficial && <InsigniaOficial />}
                         </span>
                         {extras(ruta).length > 0 ? (
@@ -489,19 +581,10 @@ export function ListaRutas() {
                           className="flex flex-wrap items-center gap-x-3 gap-y-1"
                           data-testid="metricas-ruta"
                         >
-                          <span className="cifra-c2 text-[18px] text-c2-violeta">
-                            {`${Unidades.texto(ruta.distanciaKm, m, 1)} ${Unidades.etiquetaDistancia(m)}`}
-                          </span>
-                          <span className="cifra-c2 text-[18px] text-c2-cielo">{`+${ruta.elevacionM} m`}</span>
-                          <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${colorDificultad(ruta.dificultad)}`}
-                          >
-                            {ruta.dificultad}
-                          </span>
                           <ChipSeguridad s={seguridad?.get(ruta.id)} />
-                        </span>
-                        <span className="hidden sm:block mt-0.5 max-w-[320px]">
-                          <PerfilElevacion alturas={ruta.perfilElevacion} alto={22} />
+                          <span className="flex-1 min-w-[120px] max-w-[260px]">
+                            <PerfilElevacion alturas={ruta.perfilElevacion} alto={20} />
+                          </span>
                         </span>
                       </span>
                     </Link>
@@ -525,11 +608,11 @@ export function ListaRutas() {
                         guardada ? `Quitar ${ruta.nombre} de guardadas` : `Guardar ${ruta.nombre}`
                       }
                       aria-pressed={guardada}
-                      className="absolute top-2.5 right-2.5 w-9 h-9 flex items-center justify-center text-c2-violeta hover:text-text-primary"
+                      className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white hover:text-c2-violeta"
                     >
                       <span
                         aria-hidden="true"
-                        className="material-symbols-outlined"
+                        className="material-symbols-outlined text-[20px]"
                         style={{ fontVariationSettings: guardada ? "'FILL' 1" : "'FILL' 0" }}
                       >
                         bookmark
@@ -564,7 +647,16 @@ export function ListaRutas() {
   )
 }
 
-/** Contenido del modal de una ruta: mapa, cifras que cuentan, elevacion y acciones. */
+/** Iniciales para las burbujas de corredores (no hay fotos de perfil en la consulta). */
+const iniciales = (n: string) =>
+  n
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('')
+
+/** Vista previa de una ruta: galeria de fotos con mini mapa, cifras, perfil y quien la corrio. */
 function PanelRuta({
   ruta,
   m,
@@ -581,24 +673,106 @@ function PanelRuta({
   onCorrer: () => void
 }) {
   const carreras = useActividad((s) => s.carreras)
+  const explorar = useRutas((s) => s.explorar)
   const ritmo = ritmoHistorico(carreras)
   const minutos = Math.round((ruta.distanciaKm * (ritmo ?? 390)) / 60)
+  const [fotos, setFotos] = useState<string[]>(ruta.fotos ?? [])
+  const [corredores, setCorredores] = useState<{ lista: CorredorRuta[]; total: number }>({
+    lista: [],
+    total: 0,
+  })
+  const [fotoActual, setFotoActual] = useState(0)
+  useEffect(() => {
+    let vivo = true
+    const repo = explorar()
+    setFotos(ruta.fotos ?? [])
+    setFotoActual(0)
+    void repo
+      ?.fotos(ruta.id)
+      .then((f) => vivo && f.length > 0 && setFotos(f.map((x) => x.url)))
+      .catch(() => undefined)
+    void repo
+      ?.corredores(ruta.id)
+      .then((c) => vivo && setCorredores(c))
+      .catch(() => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [ruta.id, ruta.fotos, explorar])
+  const resumen = [
+    ruta.valoracion != null
+      ? `${decimal(ruta.valoracion)} de 5 · ${ruta.resenas ?? 0} reseñas`
+      : null,
+    fotos.length > 0 ? `${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}` : null,
+  ].filter((x): x is string => x != null)
   return (
     <div data-testid="panel-ruta-elegida" className="pt-2">
-      <MiniMapa
-        puntos={ruta.puntos}
-        ancho={560}
-        alto={240}
-        grosor={4}
-        className="mov-escalon mapa-c2 w-full h-[220px] sm:h-[240px]"
-        etiqueta={`Mapa de ${ruta.nombre}`}
-      />
+      {fotos.length > 0 ? (
+        <div className="relative mov-escalon" data-testid="galeria-ruta">
+          <div
+            className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory h-[240px] sm:h-[280px]"
+            onScroll={(e) => {
+              const el = e.currentTarget
+              setFotoActual(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)))
+            }}
+          >
+            {fotos.map((url, i) => (
+              <img
+                key={url}
+                src={url}
+                alt={`Foto ${i + 1} de ${ruta.nombre}`}
+                loading={i === 0 ? 'eager' : 'lazy'}
+                className="snap-center shrink-0 w-full h-full object-cover"
+              />
+            ))}
+          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(5,8,15,0)_55%,rgba(5,8,15,0.75)_100%)]"
+          />
+          {fotos.length > 1 && (
+            <span className="absolute left-3 bottom-3 h-[24px] px-2.5 rounded-full bg-black/60 text-white text-[11px] font-semibold inline-flex items-center backdrop-blur-sm">
+              {Math.min(fotoActual, fotos.length - 1) + 1} / {fotos.length} fotos
+            </span>
+          )}
+          {(ruta.puntos?.length ?? 0) > 1 && (
+            <span className="absolute right-3 bottom-3 w-[112px] h-[80px] rounded-lg overflow-hidden border border-white/20 shadow-lg">
+              <MiniMapa
+                puntos={ruta.puntos}
+                ancho={112}
+                alto={80}
+                grosor={2.5}
+                className="w-full h-full"
+                etiqueta={`Mapa de ${ruta.nombre}`}
+              />
+            </span>
+          )}
+        </div>
+      ) : (
+        <MiniMapa
+          puntos={ruta.puntos}
+          ancho={560}
+          alto={240}
+          grosor={4}
+          className="mov-escalon mapa-c2 w-full h-[220px] sm:h-[240px]"
+          etiqueta={`Mapa de ${ruta.nombre}`}
+        />
+      )}
       <div className="p-5">
         <div className="flex items-start justify-between gap-2">
           <p className="titulo-panel !text-[24px]" aria-hidden="true">
             {ruta.nombre}
           </p>
           <ChipSeguridad s={seg} />
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <ChipDificultad d={ruta.dificultad} />
+          {ruta.oficial && <InsigniaOficial />}
+          {resumen.length > 0 && (
+            <span className="text-[12px] text-c2-muted" data-testid="resumen-ruta">
+              {resumen.join(' · ')}
+            </span>
+          )}
         </div>
         <p className="mt-1 text-[12.5px] text-c2-muted line-clamp-3">{ruta.descripcion}</p>
         <div className="grid grid-cols-3 gap-2 mt-4">
@@ -621,6 +795,27 @@ function PanelRuta({
           <div className="mt-4">
             <Rotulo className="mb-2">Perfil de elevación</Rotulo>
             <PerfilElevacion alturas={ruta.perfilElevacion} alto={56} />
+          </div>
+        )}
+        {corredores.total > 0 && (
+          <div className="mt-4" data-testid="corredores-ruta">
+            <Rotulo className="mb-2">La corrieron</Rotulo>
+            <div className="flex items-center gap-3">
+              <span className="flex -space-x-2">
+                {corredores.lista.slice(0, 5).map((c) => (
+                  <span
+                    key={c.usuarioId}
+                    title={c.nombre}
+                    className="w-8 h-8 rounded-full border-2 border-c2-card bg-c2-morado/40 text-white text-[11px] font-bold grid place-items-center"
+                  >
+                    {iniciales(c.nombre)}
+                  </span>
+                ))}
+              </span>
+              <span className="text-[12.5px] text-text-primary font-semibold">
+                {corredores.total} {corredores.total === 1 ? 'corredor' : 'corredores'}
+              </span>
+            </div>
           </div>
         )}
         {seg && (
@@ -656,85 +851,6 @@ function PanelRuta({
           </span>
         </Link>
       </div>
-    </div>
-  )
-}
-
-/** Cuatro destacadas reales: segura del dia, mejor valorada, para tu ritmo y mas llana. */
-function Destacadas({ rutas, m }: { rutas: Ruta[]; m: boolean }) {
-  const carreras = useActividad((s) => s.carreras)
-  const sugerida = useRutaSugerida(rutas, carreras)
-  const ritmo = ritmoHistorico(carreras)
-  const lista = useMemo(() => {
-    const r: { rotulo: string; icono: string; ruta: Ruta; nota: string }[] = []
-    if (sugerida?.estado === 'ok')
-      r.push({
-        rotulo: 'Ruta segura del día',
-        icono: 'verified_user',
-        ruta: sugerida.ruta,
-        nota: `${Unidades.texto(sugerida.ruta.distanciaKm, m, 1)} ${Unidades.etiquetaDistancia(m)} · elegida para hoy`,
-      })
-    const valorada = [...rutas]
-      .filter((x) => x.valoracion != null && (x.resenas ?? 0) > 0)
-      .sort((a, b) => b.valoracion! - a.valoracion!)[0]
-    if (valorada)
-      r.push({
-        rotulo: 'Mejor valorada',
-        icono: 'star',
-        ruta: valorada,
-        nota: `${decimal(valorada.valoracion!)} de 5 en ${valorada.resenas} reseñas`,
-      })
-    const objetivo = 30 * 60
-    const paso = ritmo ?? 390
-    const tuRitmo = [...rutas].sort(
-      (a, b) =>
-        Math.abs(a.distanciaKm * paso - objetivo) - Math.abs(b.distanciaKm * paso - objetivo)
-    )[0]
-    if (tuRitmo)
-      r.push({
-        rotulo: ritmo ? 'Para tu ritmo, 30 min' : 'Para 30 min a 6:30/km',
-        icono: 'bolt',
-        ruta: tuRitmo,
-        nota: `${Unidades.texto(tuRitmo.distanciaKm, m, 1)} ${Unidades.etiquetaDistancia(m)} en unos ${Math.round((tuRitmo.distanciaKm * paso) / 60)} min`,
-      })
-    const llana = [...rutas]
-      .filter((x) => x.distanciaKm >= 3)
-      .sort((a, b) => a.elevacionM / a.distanciaKm - b.elevacionM / b.distanciaKm)[0]
-    if (llana)
-      r.push({
-        rotulo: 'La más llana',
-        icono: 'landscape',
-        ruta: llana,
-        nota: `+${llana.elevacionM} m en ${Unidades.texto(llana.distanciaKm, m, 1)} ${Unidades.etiquetaDistancia(m)}`,
-      })
-    return r
-  }, [rutas, sugerida, ritmo, m])
-  if (!lista.length) return null
-  return (
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-5" data-testid="rutas-destacadas">
-      {lista.map((d) => (
-        <Link
-          key={d.rotulo}
-          to={`/rutas/${d.ruta.id}`}
-          className="panel-c2 bg-c2-card border border-c2-linea p-3.5 flex items-center gap-3 hover:border-c2-morado/50 min-w-0"
-        >
-          <span className="w-10 h-10 shrink-0 rounded-md bg-c2-s2 grid place-items-center">
-            <span
-              aria-hidden="true"
-              className="material-symbols-outlined text-[20px] text-c2-violeta"
-            >
-              {d.icono}
-            </span>
-          </span>
-          <span className="min-w-0">
-            <Rotulo className="!text-[9.5px]">{d.rotulo}</Rotulo>
-            <span className="block text-[13.5px] font-bold text-text-primary truncate">
-              {d.ruta.nombre}
-            </span>
-            <span className="block text-[11.5px] text-c2-muted truncate">{d.nota}</span>
-          </span>
-        </Link>
-      ))}
     </div>
   )
 }

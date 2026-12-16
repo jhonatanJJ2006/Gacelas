@@ -60,4 +60,18 @@ class ExplorarTest {
         r.resenar("r1", 5, " genial ")
         assertEquals("genial", (b.tablas["route_reviews"]!!.single()["comment"] as JsonPrimitive).content)
     }
+
+    @Test fun corridasPorCarrera() = runBlocking {
+        val b = FakeBackend().apply { actual = com.gacelas.data.remoto.UsuarioRemoto("u-1", "a@b.c") }
+        b.tablas["routes"] = mutableListOf(Json.parseToJsonElement("""{"id":"r1","name":"Ruta","distance_km":1,"difficulty":"Fácil"}""").jsonObject)
+        b.tablas["route_runs"] = mutableListOf(
+            Json.parseToJsonElement("""{"route_id":"r1","user_id":"u-1","activity_id":"c1"}""").jsonObject,
+            Json.parseToJsonElement("""{"route_id":"r1","user_id":"u-2","activity_id":"otra"}""").jsonObject,
+        )
+        val r = SupabaseExplorarRepository(b) { "u-1" }
+        r.refrescar()
+        assertEquals(mapOf("c1" to "r1"), r.corridas.value)
+        r.registrarCorrida("r1", "c2")
+        assertEquals("r1", r.corridas.value["c2"])
+    }
 }

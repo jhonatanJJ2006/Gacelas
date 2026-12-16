@@ -75,6 +75,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -125,19 +126,27 @@ fun PerfilScreen(onEditar: () -> Unit, onAvatar: () -> Unit, onAjustes: () -> Un
     val carreras by carrerasState()
     val ajustes by ajustesState()
     val m = ajustes.unidadesMetricas
-    val mes = remember(carreras) { Estadisticas.mes(carreras, System.currentTimeMillis()) }
-    val fecha = remember { SimpleDateFormat("d MMM, HH:mm", Locale("es", "EC")) }
     val social by com.gacelas.ui.socialState()
     val hist = remember(carreras) { EstadisticasPerfil.historico(carreras) }
     val meses = remember(carreras) { EstadisticasPerfil.kmMensual(carreras, System.currentTimeMillis()) }
-    val recs = remember(carreras) { EstadisticasPerfil.records(carreras) }
     val pendientes by com.gacelas.ui.carrerasPendientesState()
     // Primer valor de la sesion y del historial (DataStore o Supabase): esqueleto mientras tanto.
     val cont = com.gacelas.ui.contenedor()
     val sesionLista by androidx.compose.runtime.produceState(false) { runCatching { kotlinx.coroutines.withTimeoutOrNull(5_000) { cont.auth.sesion.first() } }; value = true }
     val historialListo by androidx.compose.runtime.produceState(false) { runCatching { kotlinx.coroutines.withTimeoutOrNull(5_000) { cont.carreras.carreras.first() } }; value = true }
+    // Ruta que seguiste en cada carrera (route_runs) y las rutas, para poner su foto en la tarjeta.
+    val explorar = cont.explorar
+    val sinCorridas = remember { kotlinx.coroutines.flow.MutableStateFlow(emptyMap<String, String>()) }
+    val sinRutas = remember { kotlinx.coroutines.flow.MutableStateFlow<List<com.gacelas.rutas.domain.modelo.Ruta>?>(null) }
+    val corridas by (explorar?.corridas ?: sinCorridas).collectAsState()
+    val rutas by (explorar?.rutas ?: sinRutas).collectAsState()
+    val racha = com.gacelas.ui.rachaState()
+    var verRacha by rememberSaveable { mutableStateOf(false) }
+    var verTarjeta by rememberSaveable { mutableStateOf(false) }
+    var pestana by rememberSaveable { mutableIntStateOf(0) }
     Pantalla {
         if (!sesionLista) {
+            com.gacelas.ui.components.BloqueEsqueleto(Modifier.fillMaxWidth(), alto = 176.dp, ancho = 1f, forma = RoundedCornerShape(22.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 com.gacelas.ui.components.BloqueEsqueleto(Modifier.size(80.dp), alto = 80.dp, ancho = 0.22f, forma = CircleShape)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,59 +155,44 @@ fun PerfilScreen(onEditar: () -> Unit, onAvatar: () -> Unit, onAjustes: () -> Un
                 }
             }
         } else {
-            // C2: cabecera en fila con foto, nombre en Anton cursiva y datos en una linea.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                FotoPerfil(perfil?.fotoPath, 80.dp)
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(perfil?.nombre ?: "Tu perfil", style = GType.headlineMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.testTag("perfil-nombre"))
-                    Text(
-                        listOfNotNull(perfil?.username?.let { "@$it" }, perfil?.ubicacion?.takeIf { it.isNotBlank() }).joinToString(" · "),
-                        style = GType.bodySm, color = GColors.C2Muted, maxLines = 1,
-                    )
-                    perfil?.bio?.takeIf { it.isNotBlank() }?.let { Text(it, style = GType.bodySm, color = GColors.C2Muted, maxLines = 2) }
-                    com.gacelas.ui.components.EtiquetaC2("Runcity Loja", Modifier.padding(top = 4.dp))
-                }
-                IconButton(onClick = onEditar, modifier = Modifier.align(Alignment.Top).clip(RoundedCornerShape(4.dp)).background(GColors.C2S2)) {
-                    Icon(Icons.Filled.Edit, "Editar perfil", tint = GColors.C2Violeta)
-                }
-            }
-        }
-        Contadores(carreras.size, social.seguidores, social.siguiendo)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                Modifier.weight(1f).clip(com.gacelas.ui.components.FormaBotonC2).background(GColors.C2Morado).clickable(onClick = onAvatar).padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Person, null, tint = GColors.OnPrimary, modifier = Modifier.size(18.dp))
-                Text(" Editar avatar 3D", style = GType.labelLg, color = GColors.OnPrimary)
-            }
-            Row(
-                Modifier.weight(1f).clip(com.gacelas.ui.components.FormaBotonC2).background(GColors.C2S2).clickable(onClick = onAjustes).padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Settings, null, tint = GColors.TextPrimary, modifier = Modifier.size(18.dp))
-                Text(" Configuración", style = GType.labelLg, color = GColors.TextPrimary)
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().clip(com.gacelas.ui.components.FormaBotonC2).background(GColors.C2S2).clickable(onClick = onReportes)
-                .padding(vertical = 12.dp).testTag("ir-reportes"),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.BarChart, null, tint = GColors.C2Violeta, modifier = Modifier.size(18.dp))
-            Text(" Mis reportes", style = GType.labelLg, color = GColors.TextPrimary)
+            CabeceraPerfilC3(
+                nombre = perfil?.nombre, usuario = perfil?.username, ubicacion = perfil?.ubicacion, bio = perfil?.bio, fotoPath = perfil?.fotoPath,
+                carreras = carreras, seguidores = social.seguidores, siguiendo = social.siguiendo, m = m,
+                onEditar = onEditar, onAvatar = onAvatar, onAjustes = onAjustes, onQr = { verTarjeta = true }, onReportes = onReportes,
+            )
         }
         com.gacelas.ui.AvisoCarrerasPendientes()
-        if (historialListo) ResumenPeriodoPerfil(carreras, m)
-        if (!historialListo) {
-            com.gacelas.ui.components.EsqueletoMetricas()
-            com.gacelas.ui.components.EsqueletoTarjetas(2, etiqueta = "Cargando estadísticas")
+        SemanaPerfilC3(carreras, ajustes.metaKmSemana, racha, m, onRacha = { verRacha = true })
+        if (historialListo) RecordsCarruselPerfil(carreras, m)
+        PestanasPerfil(pestana) { pestana = it }
+        when (pestana) {
+            0 -> {
+                if (historialListo) ResumenPeriodoPerfil(carreras, m)
+                else {
+                    com.gacelas.ui.components.EsqueletoMetricas()
+                    com.gacelas.ui.components.EsqueletoTarjetas(2, etiqueta = "Cargando estadísticas")
+                }
+                TarjetaRacha(racha, carreras, onClick = { verRacha = true })
+                EstadisticasHistoricas(hist, m)
+                KilometrajeMensual(meses, m)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Últimas carreras", style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
+                    if (carreras.size > 5) Text(
+                        "Ver las ${carreras.size}", style = GType.labelLg, color = GColors.C2Violeta,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { pestana = 1 }.padding(horizontal = 8.dp, vertical = 4.dp).testTag("ver-todas-carreras"),
+                    )
+                }
+                if (carreras.isEmpty()) {
+                    Tarjeta { Text("Todavía no guardas carreras. Toca el botón Correr para grabar la primera.", style = GType.bodyMd, color = GColors.TextSecondary) }
+                }
+                carreras.sortedByDescending { it.inicioMs }.take(5).forEachIndexed { indice, c ->
+                    Box(Modifier.entradaLista(indice)) { FilaCarreraC3(c, c.id in pendientes, m) { onCarrera(c.id) } }
+                }
+                com.gacelas.social.ListaLogros(carreras, onVerTodos = { pestana = 2 })
+            }
+            1 -> CarrerasPestanaC3(carreras, pendientes, m, corridas, rutas.orEmpty(), onCarrera, onComparar)
+            else -> com.gacelas.social.LogrosPestanaPerfil(carreras)
         }
-        val racha = com.gacelas.ui.rachaState()
-        var verRacha by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-        TarjetaRacha(racha, carreras, onClick = { verRacha = true })
-        var verTarjeta by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-        com.gacelas.ui.components.BotonSecundario("Mi tarjeta y QR", { verTarjeta = true }, Modifier.fillMaxWidth().testTag("perfil-tarjeta-qr"))
         if (verTarjeta) perfil?.let { p ->
             TarjetaQrDialogo(
                 p.nombre.ifBlank { p.username }, p.username,
@@ -207,51 +201,6 @@ fun PerfilScreen(onEditar: () -> Unit, onAvatar: () -> Unit, onAjustes: () -> Un
             )
         }
         if (verRacha) com.gacelas.ui.components.HojaRachaC2(racha, carreras, onCerrar = { verRacha = false }) { verRacha = false; onCorrer() }
-        com.gacelas.social.ListaLogros(carreras, onVerTodos = onLogros)
-        EstadisticasHistoricas(hist, m)
-        KilometrajeMensual(meses, m)
-        Tarjeta {
-            Text("Este mes", style = GType.titleMd, color = GColors.TextPrimary)
-            Row(Modifier.fillMaxWidth()) {
-                Metrica("${Unidades.texto(mes.km, m, 1)} ${Unidades.etiquetaDistancia(m)}", "Distancia", Modifier.weight(1f), color = GColors.Primary500)
-                Metrica(formatearHms(mes.segundos), "Tiempo", Modifier.weight(1f), color = GColors.Secondary500)
-                Metrica("${mes.desnivelM} m", "Elevación", Modifier.weight(1f))
-            }
-        }
-        Records(recs)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Actividades recientes", style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-            Text("${carreras.size} en total", style = GType.labelMd, color = GColors.TextSecondary)
-        }
-        if (carreras.isEmpty()) {
-            Tarjeta { Text("Todavía no guardas carreras. Toca el botón Correr para grabar la primera.", style = GType.bodyMd, color = GColors.TextSecondary) }
-        }
-        if (carreras.size >= 2) Text(
-            "Comparar dos carreras",
-            style = GType.labelLg, color = GColors.Primary500,
-            modifier = Modifier.clickable(onClick = onComparar).testTag("ir-comparar").padding(bottom = 8.dp),
-        )
-        carreras.take(20).forEachIndexed { indice, c ->
-            Tarjeta(Modifier.entradaLista(indice).clickable { onCarrera(c.id) }.testTag("carrera-${c.id}")) {
-                Row(verticalAlignment = Alignment.Top) {
-                    // Mini mapa con el trazo real de la carrera.
-                    if (c.puntos.size >= 2) com.gacelas.ui.components.MiniTrazoC2(c.puntos.map { it.lat to it.lng },
-                        Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)), cuadricula = false, grosor = 2.dp)
-                    if (c.puntos.size >= 2) androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(c.titulo, style = GType.labelLg, color = GColors.TextPrimary)
-                        Text(fecha.format(Date(c.inicioMs)), style = GType.bodySm, color = GColors.TextSecondary)
-                    }
-                    if (c.id in pendientes) Text("Sin subir", style = GType.bodySm, color = GColors.AvisoTexto, modifier = Modifier.padding(end = 8.dp).testTag("sin-subir-${c.id}"))
-                    if (!c.publica) Text("Privada", style = GType.bodySm, color = GColors.TextSecondary)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("${Unidades.texto(c.distanciaKm, m)} ${Unidades.etiquetaDistancia(m)}", style = GType.labelLg, color = GColors.C2Violeta)
-                    Text("${formatearRitmo(Unidades.ritmo(c.ritmoSegKm, m))} ${Unidades.etiquetaRitmo(m)}", style = GType.labelLg, color = GColors.C2Menta)
-                    Text(formatearMs(c.segundos), style = GType.labelLg, color = GColors.TextPrimary)
-                }
-            }
-        }
     }
 }
 

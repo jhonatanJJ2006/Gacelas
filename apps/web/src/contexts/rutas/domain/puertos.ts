@@ -54,4 +54,6 @@ export interface ExplorarRepository {
   /** Corredores visibles y total de personas que la han corrido. */
   corredores(id: string): Promise<{ lista: CorredorRuta[]; total: number }>
   registrarCorrida(rutaId: string, actividadId: string): Promise<void>
+  /** Rutas que siguio el usuario en sus carreras: id de carrera -> id de ruta (route_runs). */
+  misCorridas(): Promise<Record<string, string>>
 }

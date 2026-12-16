@@ -102,3 +102,29 @@ export function aplicarFiltros(rutas: Ruta[], f: FiltrosRuta): Ruta[] {
 export function ordenarPorCercania(rutas: Ruta[], cerca: Record<string, number>): Ruta[] {
   return [...rutas].sort((a, b) => (cerca[a.id] ?? Infinity) - (cerca[b.id] ?? Infinity))
 }
+
+/** Primera foto de la ruta, o null si no tiene. */
+export const fotoPortada = (r: Ruta) => r.fotos?.[0] ?? null
+
+/** Rutas con mas desnivel o dificiles, de la mas exigente a la menos. */
+export function retosDeMontana(rutas: Ruta[]) {
+  return rutas
+    .filter((r) => r.dificultad === 'Difícil' || r.elevacionM >= 300)
+    .sort((a, b) => b.elevacionM - a.elevacionM)
+}
+
+/** Las rutas que mas se acercan a 30 minutos al ritmo dado (segundos por km). */
+export function rutasDeTreintaMin(rutas: Ruta[], ritmo: number) {
+  const objetivo = 30 * 60
+  return [...rutas].sort(
+    (a, b) =>
+      Math.abs(a.distanciaKm * ritmo - objetivo) - Math.abs(b.distanciaKm * ritmo - objetivo)
+  )
+}
+
+/** Mejor valoradas primero; con empate, las que tienen fotos y mas me gusta. */
+export function rutasPopulares(rutas: Ruta[]) {
+  const nota = (r: Ruta) =>
+    (r.valoracion ?? 0) * 10 + (r.resenas ?? 0) + (r.meGusta ?? 0) + (fotoPortada(r) ? 3 : 0)
+  return [...rutas].sort((a, b) => nota(b) - nota(a))
+}
