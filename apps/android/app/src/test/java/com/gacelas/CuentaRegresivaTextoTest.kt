@@ -5,11 +5,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** La cuenta regresiva no debe recortar los numeros: alto de linea acorde al tamano y margen para la cursiva. */
+/** Tiempos, tipografia y piezas de la cuenta regresiva (paridad con la web). */
 class CuentaRegresivaTextoTest {
     @Test fun numerosYYaUsanSuTamano() {
-        assertEquals(120f, CuentaRegresivaTexto.estilo(3).fontSize.value, 0.01f)
-        assertEquals(72f, CuentaRegresivaTexto.estilo(0).fontSize.value, 0.01f)
+        assertEquals(200f, CuentaRegresivaTexto.estilo(3).fontSize.value, 0.01f)
+        assertEquals(120f, CuentaRegresivaTexto.estilo(0).fontSize.value, 0.01f)
     }
 
     @Test fun altoDeLineaHolgadoParaAnton() {
@@ -32,9 +32,26 @@ class CuentaRegresivaTextoTest {
         assertEquals(0, CuentaRegresivaTexto.numeroEn(3, 9000))
     }
 
-    @Test fun elAnilloSeVaciaCadaSegundo() {
-        assertEquals(1f, CuentaRegresivaTexto.anilloEn(3, 0), 0.001f)
-        assertEquals(0.5f, CuentaRegresivaTexto.anilloEn(3, 1500), 0.001f)
-        assertEquals(0f, CuentaRegresivaTexto.anilloEn(3, 3000), 0.001f)
+    @Test fun laBandaSubeConCadaNumeroComoEnLaWeb() {
+        assertEquals(0.58f, CuentaRegresivaTexto.bandaEn(3, 3), 0.001f)
+        assertEquals(0.50f, CuentaRegresivaTexto.bandaEn(3, 2), 0.001f)
+        assertEquals(0.42f, CuentaRegresivaTexto.bandaEn(3, 1), 0.001f)
+        assertEquals(0.58f, CuentaRegresivaTexto.bandaEn(10, 10), 0.001f)
+        assertEquals(0.42f, CuentaRegresivaTexto.bandaEn(10, 1), 0.001f)
+        assertEquals(0.50f, CuentaRegresivaTexto.bandaEn(1, 1), 0.001f)
+    }
+
+    @Test fun lasBarrasSeLlenanUnaPorSegundo() {
+        assertEquals(0, CuentaRegresivaTexto.barrasLlenas(3, 3))
+        assertEquals(2, CuentaRegresivaTexto.barrasLlenas(3, 1))
+        assertEquals(3, CuentaRegresivaTexto.barrasLlenas(3, 0))
+    }
+
+    @Test fun lasLineasDeVelocidadSonEstables() {
+        assertEquals(9, CuentaRegresivaTexto.LINEAS.size)
+        for (l in CuentaRegresivaTexto.LINEAS) {
+            assertTrue(l[0] in 0.32f..0.68f)
+            assertTrue(l[2] > 0f)
+        }
     }
 }

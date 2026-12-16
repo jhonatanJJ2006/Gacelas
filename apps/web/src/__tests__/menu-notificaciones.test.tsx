@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useAvisos } from '../contexts/avisos/api'
 import { destinoNotificacion } from '../contexts/avisos/domain/destino'
 import { MenuNotificaciones } from '../contexts/avisos/ui/MenuNotificaciones'
-import { BURBUJAS_CUENTA } from '../contexts/actividad/ui/CuentaRegresiva'
 
 describe('MenuNotificaciones (desplegable)', () => {
   beforeEach(() => {
@@ -68,13 +67,5 @@ describe('MenuNotificaciones (desplegable)', () => {
         leida: false,
       })
     ).toBe('/perfil')
-  })
-
-  it('las burbujas de la cuenta regresiva son estables entre renders', () => {
-    expect(BURBUJAS_CUENTA.length).toBeGreaterThan(10)
-    for (const b of BURBUJAS_CUENTA) {
-      expect(b.x).toBeGreaterThanOrEqual(0)
-      expect(b.x).toBeLessThanOrEqual(100)
-    }
   })
 })

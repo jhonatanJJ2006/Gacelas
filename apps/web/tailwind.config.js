@@ -190,6 +190,36 @@ export default {
         full: '9999px',
         c2: '4px',
       },
+      // Cuenta regresiva previa a la carrera (CuentaRegresiva.tsx). Usan translate/scale sueltos
+      // (no transform) para no pisar la cursiva y el desfase que ponen las clases skew/translate.
+      keyframes: {
+        'cr-capa': { from: { opacity: '0' }, to: { opacity: '1' } },
+        'cr-entrar': {
+          from: { opacity: '0', translate: '22% 0', scale: '1.18', filter: 'blur(8px)' },
+          to: { opacity: '1', translate: '0 0', scale: '1', filter: 'blur(0)' },
+        },
+        'cr-salir': {
+          from: { opacity: '0.6', translate: '0 0', scale: '1', filter: 'blur(0)' },
+          to: { opacity: '0', translate: '-85% 0', scale: '0.62', filter: 'blur(12px)' },
+        },
+        'cr-linea': {
+          '0%': { opacity: '0', translate: '70px 0' },
+          '30%': { opacity: '1' },
+          '100%': { opacity: '0', translate: '-90px 0' },
+        },
+        'cr-ya': {
+          '0%': { opacity: '0', scale: '1.6' },
+          '60%': { opacity: '1', scale: '0.96' },
+          '100%': { opacity: '1', scale: '1' },
+        },
+      },
+      animation: {
+        'cr-capa': 'cr-capa 240ms cubic-bezier(0.2,0,0,1) both',
+        'cr-entrar': 'cr-entrar 420ms cubic-bezier(0.2,0,0,1) both',
+        'cr-salir': 'cr-salir 460ms cubic-bezier(0.4,0,1,1) both',
+        'cr-linea': 'cr-linea 700ms cubic-bezier(0.2,0,0,1) both',
+        'cr-ya': 'cr-ya 380ms cubic-bezier(0.2,0,0,1) both',
+      },
     },
   },
   plugins: [],
