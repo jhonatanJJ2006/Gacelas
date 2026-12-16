@@ -54,6 +54,8 @@ data class Carrera(
     val desnivelM: Int = 0,
     val parciales: List<Parcial> = emptyList(),
     val puntos: List<PuntoGps> = emptyList(),
+    /** Como se sintio al terminar: 1 muy mal a 5 genial. null si no lo dijo. */
+    val sensacion: Int? = null,
 ) {
     val distancia: Distancia get() = Distancia(distanciaKm)
     val ritmo: Ritmo? get() = Ritmo.promedio(segundos, distancia)

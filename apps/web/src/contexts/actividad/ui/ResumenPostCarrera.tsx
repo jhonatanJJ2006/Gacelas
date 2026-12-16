@@ -1,6 +1,6 @@
 import { EstadoVacio } from '../../../shared/ui/Portada'
 import { CifraTexto, Confeti } from '../../../shared/ui/Animaciones'
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { nuevoRecord } from '../../../shared/kernel/estadisticas'
 import { rachaTrasCarrera } from '../../../shared/kernel/rachas'
@@ -13,12 +13,11 @@ import {
 } from '../../../shared/lib/compartir'
 import { formatearMs, formatearRitmo, Unidades } from '../../../shared/lib/geo'
 import { CompartirDialogo } from '../../../shared/ui/CompartirDialogo'
-import { MapaGoogle } from '../../../shared/ui/MapaGoogle'
-import { TrazadoRuta } from '../../../shared/ui/TrazadoRuta'
 import { useIdentidad } from '../../identidad/api'
 import {
   desnivelPositivo,
   ETIQUETAS_RUTA,
+  fotoPortada,
   perfilElevacion,
   trazoParaRuta,
   useRutas,
@@ -28,17 +27,33 @@ import { useActividad } from '../application/estado'
 import { carreraATcx, nombreTcx } from '../domain/analisis'
 import { carreraAGpx, nombreGpx } from '../domain/gpx'
 import { caloriasEstimadas } from '../domain/metricas'
+import { elevacion, kilometros } from '../domain/resumen'
 import { ritmoPromedio, tituloPorHora } from '../domain/runTracker'
 import { descargarTexto } from './descargar'
-import { GraficoElevacion, GraficoRitmo } from './GraficosCarrera'
 import { CelebracionRacha } from './Racha'
+import {
+  DetalleKm,
+  ElegirSensacion,
+  LeyendaRitmo,
+  type Logro,
+  LogrosHoy,
+  MapaResumen,
+  PerfilAltura,
+  TablaParciales,
+} from './ResumenPiezas'
 import { BotonRacha } from './VistaRacha'
+
+/** El bucket post-images acepta hasta 5 MB y estos formatos (migracion 018). */
+const FOTO_MAX_BYTES = 5 * 1024 * 1024
+const FOTO_TIPOS = ['image/jpeg', 'image/png', 'image/webp']
 
 export function ResumenPostCarrera() {
   const navigate = useNavigate()
   const e = useCarrera()
   const ajustes = useIdentidad((s) => s.ajustes)
+  const sesion = useIdentidad((s) => s.sesion)
   const guardarCarrera = useActividad((s) => s.guardarCarrera)
+  const subirFotoCarrera = useActividad((s) => s.subirFotoCarrera)
   const carreras = useActividad((s) => s.carreras)
   const [racha] = useState(() =>
     rachaTrasCarrera(carreras, { inicioMs: Date.now() }, ajustes.metaSemanal)
@@ -46,33 +61,22 @@ export function ResumenPostCarrera() {
   const m = ajustes.unidadesMetricas
   const [compartiendo, setCompartiendo] = useState(false)
   const [datosCompartir, setDatosCompartir] = useState<DatosCompartir | null>(null)
-  const abrirCompartir = () => {
-    setDatosCompartir({
-      tipo: 'carrera',
-      titulo: titulo.trim() || tituloPorHora(e.inicioMs),
-      // Privacidad: oculta los puntos dentro de 300 m de la salida y llegada.
-      puntos: recortarExtremos(e.puntos),
-      distanciaKm: e.distanciaKm,
-      segundos: e.segundos,
-      ritmoSegKm: ritmoPromedio(e),
-      desnivelM: e.desnivelM,
-      rachaDias: racha.despues.diaria,
-      enlace: SITIO,
-      fechaMs: fechaPlantillaMs(e.inicioMs, Date.now() - (e.segundos || 0) * 1000),
-      recordLabel: record?.etiqueta ?? null,
-      handle: sesion?.username?.trim()
-        ? `@${sesion.username.trim().replace(/^@+/, '')}`
-        : HANDLE_RUNCITY,
-    })
-    setCompartiendo(true)
-  }
   const [titulo, setTitulo] = useState('')
   const [nota, setNota] = useState('')
   const [publica, setPublica] = useState(ajustes.visibilidad !== 'privado')
+  const [sensacion, setSensacion] = useState<number | null>(null)
+  const [foto, setFoto] = useState<File | null>(null)
+  const [vistaFoto, setVistaFoto] = useState<string | null>(null)
+  const [errorFoto, setErrorFoto] = useState<string | null>(null)
+  const [kmElegido, setKmElegido] = useState<number | null>(null)
   const [guardando, setGuardando] = useState(false)
-  const sesion = useIdentidad((s) => s.sesion)
   const rutasSociales = useRutas((s) => s.rutasSociales)
   const publicarRuta = useRutas((s) => s.publicarRuta)
+  // Al guardar se deja de elegir la ruta activa: se lee una vez para la portada.
+  const [rutaSeguida] = useState(() => {
+    const { rutaActivaId, rutas } = useRutas.getState()
+    return rutaActivaId ? (rutas.find((r) => r.id === rutaActivaId) ?? null) : null
+  })
   const [comoRuta, setComoRuta] = useState(false)
   const [dificultad, setDificultad] = useState<'Fácil' | 'Moderado' | 'Difícil'>('Moderado')
   const [etiquetas, setEtiquetas] = useState<string[]>([])
@@ -88,7 +92,17 @@ export function ResumenPostCarrera() {
         })
       : null
   )
-  const alturas = e.puntos.map((p) => p.altitudM).filter((a): a is number => a != null)
+  const kms = useMemo(() => kilometros(e.parciales, e.puntos), [e.parciales, e.puntos])
+  const relieve = useMemo(() => elevacion(e.puntos), [e.puntos])
+  const ritmoMedio = ritmoPromedio(e)
+  const kmVisto = kms.find((k) => k.numero === kmElegido) ?? null
+
+  useEffect(() => {
+    if (!foto || typeof URL.createObjectURL !== 'function') return
+    const url = URL.createObjectURL(foto)
+    setVistaFoto(url)
+    return () => URL.revokeObjectURL(url)
+  }, [foto])
 
   // Tras guardar o descartar se vuelve a Inicio; al reiniciar la carrera no se pinta el resumen vacio.
   if (saliendo.current) return null
@@ -113,9 +127,43 @@ export function ResumenPostCarrera() {
       </div>
     )
 
+  const tituloFinal = titulo.trim() || tituloPorHora(e.inicioMs)
+
+  const abrirCompartir = () => {
+    setDatosCompartir({
+      tipo: 'carrera',
+      titulo: tituloFinal,
+      // Privacidad: oculta los puntos dentro de 300 m de la salida y llegada.
+      puntos: recortarExtremos(e.puntos),
+      distanciaKm: e.distanciaKm,
+      segundos: e.segundos,
+      ritmoSegKm: ritmoMedio,
+      desnivelM: e.desnivelM,
+      rachaDias: racha.despues.diaria,
+      enlace: SITIO,
+      fechaMs: fechaPlantillaMs(e.inicioMs, Date.now() - (e.segundos || 0) * 1000),
+      recordLabel: record?.etiqueta ?? null,
+      handle: sesion?.username?.trim()
+        ? `@${sesion.username.trim().replace(/^@+/, '')}`
+        : HANDLE_RUNCITY,
+    })
+    setCompartiendo(true)
+  }
+
+  const elegirFoto = (archivo: File | null) => {
+    setErrorFoto(null)
+    if (!archivo) return
+    if (!FOTO_TIPOS.includes(archivo.type)) return setErrorFoto('Elige una foto JPG, PNG o WebP.')
+    if (archivo.size > FOTO_MAX_BYTES) return setErrorFoto('La foto pesa más de 5 MB.')
+    setFoto(archivo)
+  }
+
   const guardar = async () => {
     setGuardando(true)
-    const carrera = tracker.aCarreraGuardada(titulo, nota, publica)
+    const carrera = {
+      ...tracker.aCarreraGuardada(titulo, nota, publica),
+      ...(sensacion != null ? { sensacion } : {}),
+    }
     await guardarCarrera(carrera)
     if (comoRuta && puedeSerRuta) {
       try {
@@ -123,7 +171,7 @@ export function ResumenPostCarrera() {
         const perfil = await perfilElevacion(trazo).catch(() => [])
         await publicarRuta({
           perfilElevacion: perfil,
-          nombre: (titulo.trim() || tituloPorHora(e.inicioMs)).slice(0, 80),
+          nombre: tituloFinal.slice(0, 80),
           descripcion: nota.trim(),
           dificultad,
           etiquetas,
@@ -137,8 +185,16 @@ export function ResumenPostCarrera() {
         return
       }
     }
+    const fotoSubida = foto ? await subirFotoCarrera(carrera.id, foto) : true
     saliendo.current = true
-    navigate('/inicio', { replace: true, state: { aviso: 'Carrera guardada en tu perfil' } })
+    navigate('/inicio', {
+      replace: true,
+      state: {
+        aviso: fotoSubida
+          ? 'Carrera guardada en tu perfil'
+          : 'Carrera guardada. La foto no se pudo subir: necesitas sesión y conexión.',
+      },
+    })
     tracker.reiniciar()
   }
 
@@ -148,301 +204,436 @@ export function ResumenPostCarrera() {
     descartarCarrera()
   }
 
+  const descargarGpx = () =>
+    descargarTexto(
+      nombreGpx(tituloFinal),
+      carreraAGpx({ titulo: tituloFinal, inicioMs: e.inicioMs, puntos: e.puntos }),
+      'application/gpx+xml'
+    )
+  const descargarTcx = () =>
+    descargarTexto(
+      nombreTcx(tituloFinal, e.inicioMs),
+      carreraATcx({
+        titulo: tituloFinal,
+        inicioMs: e.inicioMs,
+        segundos: e.segundos,
+        distanciaKm: e.distanciaKm,
+        puntos: e.puntos,
+      }),
+      'application/vnd.garmin.tcx+xml'
+    )
+
+  const faltan = racha.despues.metaSemanal - racha.despues.carrerasSemana
+  const kcal = caloriasEstimadas(e.distanciaKm, ajustes.pesoKg ?? undefined)
+  const logros: Logro[] = [
+    ...(record
+      ? [
+          {
+            clave: 'record',
+            icono: 'military_tech',
+            titulo: `Récord ${record.etiqueta}`,
+            cifra: record.segundos != null ? formatearMs(record.segundos) : 'Nuevo',
+            detalle: 'Tu mejor marca',
+            fondo: 'bg-gradient-to-br from-[#7B21CA] to-[#BE185D]',
+          },
+        ]
+      : []),
+    {
+      clave: 'racha',
+      icono: 'local_fire_department',
+      titulo: 'Racha',
+      cifra: `${racha.despues.diaria} ${racha.despues.diaria === 1 ? 'día' : 'días'}`,
+      detalle: racha.despues.diaria > racha.antes.diaria ? 'Sumaste un día' : 'Sigue así',
+      fondo: 'bg-gradient-to-br from-[#F59E0B] to-[#EA580C]',
+    },
+    {
+      clave: 'meta',
+      icono: 'flag',
+      titulo: 'Meta semanal',
+      cifra: `${racha.despues.carrerasSemana}/${racha.despues.metaSemanal}`,
+      detalle:
+        faltan <= 0
+          ? 'Meta cumplida'
+          : faltan === 1
+            ? 'Te falta 1 carrera'
+            : `Te faltan ${faltan} carreras`,
+      fondo: 'bg-gradient-to-br from-[#1257A5] to-[#7B21CA]',
+      progreso: racha.despues.metaSemanal
+        ? racha.despues.carrerasSemana / racha.despues.metaSemanal
+        : 0,
+    },
+    {
+      clave: 'energia',
+      icono: 'bolt',
+      titulo: 'Energía',
+      cifra: `${kcal}`,
+      detalle: 'kcal estimadas',
+      fondo: 'bg-gradient-to-br from-[#09714F] to-[#1257A5]',
+    },
+  ]
+  const portada = rutaSeguida ? fotoPortada(rutaSeguida) : null
+  const lugar = sesion?.ubicacion?.trim()
+  const metaRecienCumplida =
+    racha.despues.carrerasSemana >= racha.despues.metaSemanal &&
+    racha.antes.carrerasSemana < racha.despues.metaSemanal
+
   return (
-    <div className="w-full min-h-screen bg-surface flex flex-col">
-      <header className="px-margin py-4">
-        <button
-          onClick={descartar}
-          aria-label="Cerrar sin guardar"
-          className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors"
-        >
-          <span className="material-symbols-outlined">close</span>
-        </button>
-      </header>
-
-      <main className="lg:w-full lg:max-w-5xl lg:mx-auto flex-1 px-6 pb-8 overflow-auto">
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary-600/20 to-surface-container border border-border-subtle p-6 mb-4 text-center">
+    <div className="w-full min-h-screen bg-c2-bg flex flex-col">
+      <main className="w-full max-w-2xl mx-auto flex-1 pb-36">
+        {/* Llegada: el mapa ocupa la pantalla y las cifras van encima. */}
+        <section className="relative h-[62vh] min-h-[420px] max-h-[640px] overflow-hidden">
+          <div className="absolute inset-0" data-testid="resumen-mapa">
+            <MapaResumen puntos={e.puntos} kms={kms} kmElegido={kmElegido} />
+          </div>
           <Confeti activo={Boolean(record)} />
-          <div className="mov-pop w-20 h-20 rounded-full border-4 border-primary bg-surface-container flex items-center justify-center mx-auto mb-3">
-            <span className="material-symbols-outlined text-[40px] text-primary">
-              {record ? 'military_tech' : 'check_circle'}
-            </span>
-          </div>
-          <h1 className="font-headline-lg text-headline-lg text-text-primary">
-            ¡Excelente zancada, gacela!
-          </h1>
-          <p className="font-body-md text-body-md text-text-secondary">Carrera completada</p>
-          {record && (
-            <p className="mt-1 text-primary font-semibold" data-testid="nuevo-record">
-              Nuevo récord personal en {record.etiqueta}
-            </p>
-          )}
-          <p className="mt-3 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-container text-body-sm text-text-secondary">
-            <span className="material-symbols-outlined text-[16px]">location_on</span>
-            {new Date(e.inicioMs || Date.now()).toLocaleString('es-EC', {
-              weekday: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}{' '}
-            • Loja, Ecuador
-          </p>
-        </section>
-
-        <CelebracionRacha antes={racha.antes} despues={racha.despues} />
-        <div className="flex justify-center mb-4">
-          <BotonRacha conTexto testId="abrir-racha-resumen" />
-        </div>
-
-        <section className="rounded-3xl bg-surface-container border border-border-subtle overflow-hidden mb-4">
-          <div className="h-48 relative">
-            <MapaGoogle
-              puntos={e.puntos}
-              className="w-full h-full"
-              alternativa={<TrazadoRuta puntos={e.puntos} className="w-full h-full" />}
-            />
-            {alturas.length > 1 && (
-              <span className="absolute bottom-2 left-2 px-2 py-1 rounded-lg bg-black/60 text-on-primary text-label-sm">
-                {Math.round(Math.min(...alturas))} m - {Math.round(Math.max(...alturas))} m
-              </span>
-            )}
-          </div>
-        </section>
-
-        <section className="rounded-3xl bg-surface-container border border-border-subtle p-5 mb-3">
-          <div className="text-label-md text-text-secondary uppercase tracking-wider">
-            Distancia total
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span
-              className="font-metric-huge text-[48px] text-text-primary leading-none"
-              data-testid="resumen-distancia"
-            >
-              <CifraTexto texto={Unidades.texto(e.distanciaKm, m)} />
-            </span>
-            <span className="text-primary font-semibold">{m ? 'Kilómetros' : 'Millas'}</span>
-          </div>
-        </section>
-
-        <div className="grid grid-cols-2 gap-3 mb-6">
-          {(
-            [
-              [
-                'Tiempo',
-                formatearMs(e.segundos),
-                'Tiempo en movimiento',
-                'resumen-tiempo',
-                'text-text-primary',
-              ],
-              [
-                'Ritmo medio',
-                formatearRitmo(Unidades.ritmo(ritmoPromedio(e), m)),
-                Unidades.etiquetaRitmo(m),
-                undefined,
-                'text-primary',
-              ],
-              [
-                'Desnivel (+)',
-                `+${Math.round(e.desnivelM)} m`,
-                'Subida acumulada',
-                undefined,
-                'text-success',
-              ],
-              [
-                'Calorías',
-                `${caloriasEstimadas(e.distanciaKm)}`,
-                'kcal estimadas',
-                undefined,
-                'text-text-primary',
-              ],
-            ] as const
-          ).map(([t, v, d, id, c]) => (
-            <div
-              key={t}
-              className="rounded-2xl bg-surface-container border border-border-subtle p-4"
-            >
-              <div className="text-label-md text-text-secondary uppercase">{t}</div>
-              <div className={`font-headline-lg text-headline-lg ${c}`} data-testid={id}>
-                {t === 'Calorías' || t === 'Desnivel (+)' ? <CifraTexto texto={v} /> : v}
-              </div>
-              <div className="text-body-sm text-text-secondary">{d}</div>
-            </div>
-          ))}
-          <div className="col-span-2 rounded-2xl bg-surface-container border border-border-subtle p-4 flex justify-between">
-            <span className="text-text-secondary">Parciales</span>
-            <span className="text-text-primary font-semibold">{e.parciales.length}</span>
-          </div>
-        </div>
-
-        <div className="space-y-3 mb-6">
-          <GraficoRitmo parciales={e.parciales} />
-          <GraficoElevacion puntos={e.puntos} />
-          {e.puntos.length > 0 && (
+          <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-c2-bg via-c2-bg/85 to-transparent pointer-events-none" />
+          <header className="absolute top-0 inset-x-0 px-4 pt-4 flex items-center justify-between">
             <button
-              type="button"
-              data-testid="descargar-tcx"
-              onClick={() =>
-                descargarTexto(
-                  nombreTcx(titulo.trim() || tituloPorHora(e.inicioMs), e.inicioMs),
-                  carreraATcx({
-                    titulo: titulo.trim() || tituloPorHora(e.inicioMs),
-                    inicioMs: e.inicioMs,
-                    segundos: e.segundos,
-                    distanciaKm: e.distanciaKm,
-                    puntos: e.puntos,
-                  }),
-                  'application/vnd.garmin.tcx+xml'
-                )
-              }
-              className="w-full h-12 rounded-xl border border-border-subtle text-text-primary font-semibold"
+              onClick={descartar}
+              aria-label="Cerrar sin guardar"
+              className="w-11 h-11 rounded-full bg-black/45 backdrop-blur flex items-center justify-center text-white"
             >
-              Descargar TCX
+              <span className="material-symbols-outlined">close</span>
             </button>
-          )}
-        </div>
-
-        <div className="space-y-3">
-          <input
-            type="text"
-            aria-label="Título de la carrera"
-            value={titulo}
-            onChange={(ev) => setTitulo(ev.target.value)}
-            placeholder={tituloPorHora(e.inicioMs)}
-            className="w-full h-12 px-4 bg-surface-container border border-border-subtle rounded-xl text-text-primary placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary-600"
-          />
-          <textarea
-            aria-label="Notas"
-            value={nota}
-            onChange={(ev) => setNota(ev.target.value)}
-            placeholder="¿Cómo te fue?"
-            rows={3}
-            className="w-full px-4 py-3 bg-surface-container border border-border-subtle rounded-xl text-text-primary placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary-600 resize-none"
-          />
-          <label className="flex items-center justify-between px-4 py-3 bg-surface-container border border-border-subtle rounded-xl cursor-pointer">
-            <span className="font-body-md text-body-md text-text-primary">Hacer pública</span>
-            <input
-              type="checkbox"
-              checked={publica}
-              onChange={(ev) => setPublica(ev.target.checked)}
-              className="w-5 h-5 accent-primary-600"
-            />
-          </label>
-          {puedeSerRuta && (
-            <div className="bg-surface-container border border-border-subtle rounded-xl">
-              <label className="flex items-center justify-between px-4 py-3 cursor-pointer">
-                <span className="font-body-md text-body-md text-text-primary">
-                  Publicar también como ruta
+            {e.puntos.length > 1 && <LeyendaRitmo />}
+          </header>
+          <div className="absolute inset-x-0 bottom-0 px-6 pb-4">
+            <div className="flex flex-wrap gap-2 mb-2">
+              {record && (
+                <span
+                  className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-c2-violeta text-c2-sobre-violeta text-[12px] font-bold"
+                  data-testid="nuevo-record"
+                >
+                  <span className="material-symbols-outlined text-[16px]">military_tech</span>
+                  Nuevo récord personal en {record.etiqueta}
                 </span>
-                <input
-                  type="checkbox"
-                  checked={comoRuta}
-                  data-testid="publicar-ruta"
-                  onChange={(ev) => setComoRuta(ev.target.checked)}
-                  className="w-5 h-5 accent-primary-600"
-                />
-              </label>
-              {comoRuta && (
-                <div className="px-4 pb-4 space-y-3">
-                  <p className="text-xs text-text-secondary">
-                    Se publica el trazo completo (simplificado). Si sales de casa, mejor no la
-                    publiques.
-                  </p>
-                  <div role="radiogroup" aria-label="Dificultad de la ruta" className="flex gap-2">
-                    {(['Fácil', 'Moderado', 'Difícil'] as const).map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        role="radio"
-                        aria-checked={dificultad === d}
-                        onClick={() => setDificultad(d)}
-                        className={`flex-1 min-h-[40px] rounded-full text-sm font-semibold ${
-                          dificultad === d
-                            ? 'bg-primary-600 text-on-primary'
-                            : 'bg-surface text-text-secondary'
-                        }`}
-                      >
-                        {d}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap gap-2" role="group" aria-label="Etiquetas">
-                    {Object.entries(ETIQUETAS_RUTA).map(([k, v]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        aria-pressed={etiquetas.includes(k)}
-                        onClick={() =>
-                          setEtiquetas((x) =>
-                            x.includes(k) ? x.filter((y) => y !== k) : [...x, k]
-                          )
-                        }
-                        className={`min-h-[36px] px-3 rounded-full text-sm ${
-                          etiquetas.includes(k)
-                            ? 'bg-secondary-600 text-on-primary'
-                            : 'bg-surface text-text-secondary'
-                        }`}
-                      >
-                        #{v}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              )}
+              {metaRecienCumplida && (
+                <span className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-c2-menta text-c2-sobre-menta text-[12px] font-bold">
+                  <span className="material-symbols-outlined text-[16px]">flag</span>
+                  Meta semanal cumplida
+                </span>
               )}
             </div>
-          )}
-          {errorRuta && (
-            <p role="alert" className="text-sm text-peligro-texto">
-              {errorRuta}
+            <p className="text-[12px] uppercase tracking-[0.18em] text-c2-menta font-semibold">
+              Carrera completada
             </p>
-          )}
+            <h1 className="font-display text-[34px] leading-[1.05] text-text-primary uppercase">
+              {tituloFinal}
+            </h1>
+            <p className="text-[13px] text-text-secondary mt-1">
+              {new Date(e.inicioMs || Date.now()).toLocaleString('es-EC', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+              {lugar ? ` · ${lugar}` : ''}
+            </p>
+            <dl className="grid grid-cols-[1.3fr_1fr_1fr] gap-3 mt-4 items-end">
+              <div>
+                <dt className="text-[11px] uppercase tracking-wider text-text-secondary">
+                  Distancia
+                </dt>
+                <dd className="flex items-baseline gap-1">
+                  <span
+                    className="font-metric-huge text-[56px] leading-none text-text-primary"
+                    data-testid="resumen-distancia"
+                  >
+                    <CifraTexto texto={Unidades.texto(e.distanciaKm, m)} />
+                  </span>
+                  <span className="text-c2-violeta font-semibold">{m ? 'km' : 'mi'}</span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] uppercase tracking-wider text-text-secondary">Ritmo</dt>
+                <dd className="font-display text-[26px] leading-none text-text-primary">
+                  {formatearRitmo(Unidades.ritmo(ritmoMedio, m))}
+                  <span className="block text-[11px] font-sans text-text-secondary mt-1">
+                    {Unidades.etiquetaRitmo(m)}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] uppercase tracking-wider text-text-secondary">Tiempo</dt>
+                <dd
+                  className="font-display text-[26px] leading-none text-text-primary"
+                  data-testid="resumen-tiempo"
+                >
+                  {formatearMs(e.segundos)}
+                  <span className="block text-[11px] font-sans text-text-secondary mt-1">
+                    en movimiento
+                  </span>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        <div className="px-6">
+          <CelebracionRacha antes={racha.antes} despues={racha.despues} />
         </div>
 
-        <div className="mt-8 space-y-3">
-          <button
-            onClick={guardar}
-            disabled={guardando}
-            className="w-full h-14 bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-on-primary font-bold text-base rounded-xl flex items-center justify-center gap-2 shadow-[0_8px_20px_-4px_rgba(123,31,162,0.35)] transition disabled:opacity-60"
-          >
-            <span className="material-symbols-outlined text-[20px]">save</span>
-            <span>Guardar carrera</span>
-          </button>
-          {e.puntos.length > 0 && (
-            <button
-              type="button"
-              data-testid="descargar-gpx"
-              onClick={() =>
-                descargarTexto(
-                  nombreGpx(titulo.trim() || tituloPorHora(e.inicioMs)),
-                  carreraAGpx({
-                    titulo: titulo.trim() || tituloPorHora(e.inicioMs),
-                    inicioMs: e.inicioMs,
-                    puntos: e.puntos,
-                  }),
-                  'application/gpx+xml'
-                )
-              }
-              className="w-full h-14 bg-surface-container border border-border-subtle text-text-primary font-bold rounded-xl"
-            >
-              Descargar GPX
-            </button>
+        <div className="mt-4">
+          <LogrosHoy logros={logros} />
+          <div className="flex justify-center mt-3">
+            <BotonRacha conTexto testId="abrir-racha-resumen" />
+          </div>
+        </div>
+
+        <div className="px-6 mt-5 space-y-4">
+          {kmVisto && <DetalleKm km={kmVisto} mediaSegKm={ritmoMedio} metricas={m} />}
+          <TablaParciales kms={kms} kmElegido={kmElegido} onElegir={setKmElegido} metricas={m} />
+          {relieve && (
+            <PerfilAltura
+              puntos={e.puntos}
+              kms={kms}
+              resumen={relieve}
+              kmElegido={kmElegido}
+              onElegir={setKmElegido}
+            />
           )}
+
+          {/* Cuentalo: foto, como se sintio, titulo y notas. */}
+          <section
+            className="rounded-3xl bg-c2-card border border-c2-linea p-4 space-y-4"
+            data-testid="resumen-cuentalo"
+          >
+            <h2 className="font-title-md text-title-md text-text-primary">Cuéntalo</h2>
+            <div className={`grid gap-3 ${portada ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {portada && (
+                <figure
+                  className="relative h-36 rounded-2xl overflow-hidden"
+                  data-testid="resumen-ruta-seguida"
+                >
+                  <img
+                    src={portada}
+                    alt=""
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
+                  <figcaption className="absolute left-2 bottom-2 right-2 px-2 py-1 rounded-full bg-black/55 backdrop-blur text-white text-[11px] font-semibold truncate">
+                    Ruta que seguiste · {rutaSeguida?.nombre}
+                  </figcaption>
+                </figure>
+              )}
+              <label
+                className="relative h-36 rounded-2xl border-2 border-dashed border-c2-linea bg-c2-s2 flex flex-col items-center justify-center gap-1 cursor-pointer overflow-hidden text-text-secondary hover:text-text-primary"
+                data-testid="resumen-foto"
+              >
+                {vistaFoto ? (
+                  <img
+                    src={vistaFoto}
+                    alt="Foto de la carrera"
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-[30px]">add_a_photo</span>
+                    <span className="text-[13px] font-semibold px-2 truncate max-w-full">
+                      {foto ? foto.name : 'Añade una foto'}
+                    </span>
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept={FOTO_TIPOS.join(',')}
+                  aria-label="Foto de la carrera"
+                  className="sr-only"
+                  onChange={(ev) => elegirFoto(ev.target.files?.[0] ?? null)}
+                />
+              </label>
+            </div>
+            {foto && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFoto(null)
+                  setVistaFoto(null)
+                }}
+                className="text-[13px] text-text-secondary underline"
+              >
+                Quitar la foto
+              </button>
+            )}
+            {errorFoto && (
+              <p role="alert" className="text-sm text-peligro-texto">
+                {errorFoto}
+              </p>
+            )}
+            <ElegirSensacion valor={sensacion} onCambiar={setSensacion} />
+            <input
+              type="text"
+              aria-label="Título de la carrera"
+              value={titulo}
+              onChange={(ev) => setTitulo(ev.target.value)}
+              placeholder={tituloPorHora(e.inicioMs)}
+              className="w-full h-12 px-4 bg-c2-s2 border border-c2-linea rounded-xl text-text-primary placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary-600"
+            />
+            <textarea
+              aria-label="Notas"
+              value={nota}
+              onChange={(ev) => setNota(ev.target.value)}
+              placeholder="¿Cómo te fue?"
+              rows={3}
+              className="w-full px-4 py-3 bg-c2-s2 border border-c2-linea rounded-xl text-text-primary placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary-600 resize-none"
+            />
+            <label className="flex items-center justify-between px-4 py-3 bg-c2-s2 rounded-xl cursor-pointer">
+              <span>
+                <span className="block font-body-md text-body-md text-text-primary">
+                  Pública en Comunidad
+                </span>
+                <span className="block text-[12px] text-text-secondary">
+                  Tus amigos la verán en el feed
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={publica}
+                onChange={(ev) => setPublica(ev.target.checked)}
+                className="w-5 h-5 accent-primary-600"
+              />
+            </label>
+            {puedeSerRuta && (
+              <div className="bg-c2-s2 rounded-xl">
+                <label className="flex items-center justify-between px-4 py-3 cursor-pointer">
+                  <span className="font-body-md text-body-md text-text-primary">
+                    Publicar también como ruta
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={comoRuta}
+                    data-testid="publicar-ruta"
+                    onChange={(ev) => setComoRuta(ev.target.checked)}
+                    className="w-5 h-5 accent-primary-600"
+                  />
+                </label>
+                {comoRuta && (
+                  <div className="px-4 pb-4 space-y-3">
+                    <p className="text-xs text-text-secondary">
+                      Se publica el trazo completo (simplificado). Si sales de casa, mejor no la
+                      publiques.
+                    </p>
+                    <div
+                      role="radiogroup"
+                      aria-label="Dificultad de la ruta"
+                      className="flex gap-2"
+                    >
+                      {(['Fácil', 'Moderado', 'Difícil'] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          role="radio"
+                          aria-checked={dificultad === d}
+                          onClick={() => setDificultad(d)}
+                          className={`flex-1 min-h-[40px] rounded-full text-sm font-semibold ${
+                            dificultad === d
+                              ? 'bg-primary-600 text-on-primary'
+                              : 'bg-c2-card text-text-secondary'
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Etiquetas">
+                      {Object.entries(ETIQUETAS_RUTA).map(([k, v]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          aria-pressed={etiquetas.includes(k)}
+                          onClick={() =>
+                            setEtiquetas((x) =>
+                              x.includes(k) ? x.filter((y) => y !== k) : [...x, k]
+                            )
+                          }
+                          className={`min-h-[36px] px-3 rounded-full text-sm ${
+                            etiquetas.includes(k)
+                              ? 'bg-secondary-600 text-on-primary'
+                              : 'bg-c2-card text-text-secondary'
+                          }`}
+                        >
+                          #{v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            {errorRuta && (
+              <p role="alert" className="text-sm text-peligro-texto">
+                {errorRuta}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {e.puntos.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="descargar-gpx"
+                    onClick={descargarGpx}
+                    className="h-10 px-4 rounded-full bg-c2-s2 text-text-primary text-[13px] font-semibold inline-flex items-center gap-1"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                      download
+                    </span>
+                    GPX
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="descargar-tcx"
+                    onClick={descargarTcx}
+                    className="h-10 px-4 rounded-full bg-c2-s2 text-text-primary text-[13px] font-semibold inline-flex items-center gap-1"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                      download
+                    </span>
+                    TCX
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={descartar}
+                className="h-10 px-4 rounded-full border border-c2-linea text-text-secondary text-[13px] font-semibold ml-auto"
+              >
+                Descartar
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      {/* Una sola barra para guardar, siempre a mano. */}
+      <div
+        className="fixed bottom-0 inset-x-0 z-30 bg-c2-bg/90 backdrop-blur border-t border-c2-linea px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        data-testid="barra-guardar"
+      >
+        <div className="max-w-2xl mx-auto flex gap-3">
           {e.segundos > 0 && (
             <button
               onClick={abrirCompartir}
               data-testid="compartir-carrera"
-              className="w-full h-14 bg-primary-600 text-on-primary font-bold rounded-xl flex items-center justify-center gap-2 shadow-lg"
+              aria-label="Compartir historia"
+              className="w-14 h-14 shrink-0 rounded-2xl bg-c2-s2 text-text-primary flex items-center justify-center"
             >
-              <span className="material-symbols-outlined text-[20px]">share</span>
-              Compartir historia
+              <span className="material-symbols-outlined">ios_share</span>
             </button>
           )}
           <button
-            onClick={descartar}
-            className="w-full h-12 bg-transparent hover:bg-surface-container border border-border-subtle text-text-secondary font-medium text-sm rounded-xl flex items-center justify-center transition"
+            onClick={guardar}
+            disabled={guardando}
+            className="flex-1 h-14 bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-on-primary rounded-2xl flex flex-col items-center justify-center shadow-[0_8px_20px_-4px_rgba(123,31,162,0.45)] transition disabled:opacity-60"
           >
-            Descartar
+            <span className="font-bold text-base leading-tight">Guardar carrera</span>
+            {publica && (
+              <span className="text-[11px] opacity-85 leading-tight">y publicar en Comunidad</span>
+            )}
           </button>
         </div>
-      </main>
+      </div>
       {compartiendo && datosCompartir && (
         <CompartirDialogo datos={datosCompartir} onCerrar={() => setCompartiendo(false)} />
       )}
