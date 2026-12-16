@@ -31,6 +31,8 @@ export interface EstadoActividad {
   rachaServidor: Racha | null
   refrescarRacha(): Promise<void>
   guardarCarrera(c: CarreraGuardada): Promise<void>
+  /** Sube la foto del resumen. false si no se pudo (sin sesion, sin red o sin backend). */
+  subirFotoCarrera(id: string, archivo: File): Promise<boolean>
   eliminarCarrera(id: string): Promise<void>
 }
 
@@ -41,6 +43,10 @@ export const useActividad = create<EstadoActividad>((set, get) => ({
     set({ carreras: await repos.carreras.guardar(c) })
     await enlaces.alGuardarCarrera(c)
     await get().refrescarRacha()
+  },
+  async subirFotoCarrera(id, archivo) {
+    if (!repos.carreras.subirFoto) return false
+    return repos.carreras.subirFoto(id, archivo).catch(() => false)
   },
   async eliminarCarrera(id) {
     set({ carreras: await repos.carreras.eliminar(id) })

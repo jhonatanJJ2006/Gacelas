@@ -24,6 +24,11 @@ export interface CarrerasRepository {
   listar(): Promise<CarreraGuardada[]>
   guardar(c: CarreraGuardada): Promise<CarreraGuardada[]>
   eliminar(id: string): Promise<CarreraGuardada[]>
+  /**
+   * Sube la foto de una carrera ya guardada (la del resumen al terminar). Devuelve false si
+   * la carrera aun no esta en la nube (sin sesion o sin red) y la foto no se pudo subir.
+   */
+  subirFoto?(id: string, archivo: File): Promise<boolean>
 }
 
 export interface RachasRepository {

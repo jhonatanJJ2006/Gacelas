@@ -2,7 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 type Fila = Record<string, unknown>
-type Resultado = { data: unknown; error: { message: string } | null }
+type Resultado = { data: unknown; error: { message: string; code?: string } | null }
 
 export interface FakeSupabase {
   cliente: SupabaseClient
@@ -13,6 +13,10 @@ export interface FakeSupabase {
   confirmarCorreo: boolean
   llamadas: string[]
   oauth: Fila | null
+  /** Archivos subidos a Storage, por "bucket/ruta". */
+  archivos: Record<string, { tipo?: string }>
+  /** Columnas que el servidor aun no conoce, por tabla (simula una migracion sin aplicar). */
+  sinColumnas: Record<string, string[]>
 }
 
 const CLAVES: Record<string, string[]> = {
@@ -33,6 +37,8 @@ export function crearFakeSupabase(): FakeSupabase {
     confirmarCorreo: false,
     llamadas: [],
     oauth: null,
+    archivos: {},
+    sinColumnas: {},
     cliente: null as unknown as SupabaseClient,
   }
   let n = 0
@@ -54,6 +60,15 @@ export function crearFakeSupabase(): FakeSupabase {
     const ejecutar = (): Resultado => {
       f.llamadas.push(`${op}:${t}`)
       if (f.sinRed) return { data: null, error: errRed }
+      const falta = (f.sinColumnas[t] ?? []).find((c) => datos.some((d) => c in d))
+      if ((op === 'insert' || op === 'upsert') && falta)
+        return {
+          data: null,
+          error: {
+            code: 'PGRST204',
+            message: `Could not find the '${falta}' column of '${t}' in the schema cache`,
+          },
+        }
       let filas: Fila[] = []
       if (op === 'select') filas = tabla(t).filter(coincide)
       else if (op === 'insert' || op === 'upsert') {
@@ -230,6 +245,22 @@ export function crearFakeSupabase(): FakeSupabase {
     },
   }
 
-  f.cliente = { from: consulta, auth } as unknown as SupabaseClient
+  const storage = {
+    from(bucket: string) {
+      return {
+        async upload(ruta: string, _a: unknown, o?: { contentType?: string }) {
+          f.llamadas.push(`upload:${bucket}`)
+          if (f.sinRed) return { data: null, error: errRed }
+          f.archivos[`${bucket}/${ruta}`] = { tipo: o?.contentType }
+          return { data: { path: ruta }, error: null }
+        },
+        getPublicUrl(ruta: string) {
+          return { data: { publicUrl: `https://fake/${bucket}/${ruta}` } }
+        },
+      }
+    },
+  }
+
+  f.cliente = { from: consulta, auth, storage } as unknown as SupabaseClient
   return f
 }

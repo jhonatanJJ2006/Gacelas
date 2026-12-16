@@ -149,6 +149,50 @@ describe('SupabaseCarrerasRepository', () => {
     expect(fake.tablas.activities).toHaveLength(1)
     expect(JSON.parse(localStorage.getItem('gacelas:carreras-pendientes')!)).toHaveLength(0)
   })
+
+  it('guarda la sensacion y la vuelve a leer', async () => {
+    await registrarYEntrar()
+    await repos.carreras.guardar({ ...carrera('s'), sensacion: 4 })
+    expect(fake.tablas.activities[0]).toMatchObject({ client_id: 's', feeling: 4 })
+    localStorage.clear()
+    expect((await repos.carreras.listar())[0].sensacion).toBe(4)
+  })
+
+  it('sin respuesta no manda la sensacion', async () => {
+    await registrarYEntrar()
+    await repos.carreras.guardar(carrera('n'))
+    expect(fake.tablas.activities[0]).not.toHaveProperty('feeling')
+  })
+
+  it('si el servidor aun no tiene la columna, guarda la carrera sin la sensacion', async () => {
+    await registrarYEntrar()
+    fake.sinColumnas.activities = ['feeling']
+    await repos.carreras.guardar({ ...carrera('v'), sensacion: 2 })
+    expect(fake.tablas.activities).toHaveLength(1)
+    expect(fake.tablas.activities[0]).not.toHaveProperty('feeling')
+    expect(JSON.parse(localStorage.getItem('gacelas:carreras-pendientes')!)).toHaveLength(0)
+  })
+
+  it('sube la foto del resumen a post_images con el id del servidor', async () => {
+    await registrarYEntrar()
+    await repos.carreras.guardar(carrera('f'))
+    const foto = new File(['x'], 'meta.png', { type: 'image/png' })
+    expect(await repos.carreras.subirFoto!('f', foto)).toBe(true)
+    const idServidor = fake.tablas.activities[0].id
+    expect(fake.tablas.post_images[0]).toMatchObject({ activity_id: idServidor, position: 0 })
+    expect(String(fake.tablas.post_images[0].path)).toMatch(/^post-images\/.+\.png$/)
+    expect(Object.keys(fake.archivos)).toHaveLength(1)
+  })
+
+  it('no sube la foto si la carrera sigue en la cola', async () => {
+    await registrarYEntrar()
+    fake.sinRed = true
+    await repos.carreras.guardar(carrera('g'))
+    fake.sinRed = false
+    const foto = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+    expect(await repos.carreras.subirFoto!('g', foto)).toBe(false)
+    expect(fake.tablas.post_images ?? []).toHaveLength(0)
+  })
 })
 
 describe('Rutas, ajustes y eventos', () => {

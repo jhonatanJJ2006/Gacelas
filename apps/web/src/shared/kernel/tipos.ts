@@ -21,6 +21,8 @@ export interface CarreraGuardada {
   desnivelM: number
   parciales: Parcial[]
   puntos: PuntoGps[]
+  /** Como se sintio al terminar, de 1 (muy mal) a 5 (genial). Sin respuesta, no esta. */
+  sensacion?: number
 }
 
 export interface Perfil {
