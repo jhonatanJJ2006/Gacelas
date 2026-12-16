@@ -18,6 +18,7 @@ import type { Evento } from '../../mocks/data'
 import { inicioDia, ritmoPorSemana } from '../../shared/kernel/estadisticas'
 import { formatearRitmo, Unidades } from '../../shared/lib/geo'
 import { EsqueletoEscena3D } from '../../shared/ui/Esqueletos'
+import { useEsEscritorio } from '../../shared/lib/useEsEscritorio'
 import { Hoja } from '../../shared/ui/Hoja'
 import { BotonNotificaciones, ChipClima, iconoClima } from '../BarraSuperior'
 import { useEnVivo, useEventosVisibles, useSeguridadDeRutas, useSeguridadZona } from '../datosApp'
@@ -74,6 +75,7 @@ const VIDRIO =
   'bg-[rgba(11,8,19,0.55)] backdrop-blur-md border border-white/10 text-white shadow-[0_6px_18px_rgba(0,0,0,0.25)]'
 
 function EscenaInicio({ onClima, eventos }: { onClima: () => void; eventos: number }) {
+  const escritorio = useEsEscritorio()
   const sesion = useIdentidad((s) => s.sesion)
   const m = useIdentidad((s) => s.ajustes.unidadesMetricas)
   const abrirBusqueda = useBusqueda((s) => s.abrir)
@@ -103,15 +105,18 @@ function EscenaInicio({ onClima, eventos }: { onClima: () => void; eventos: numb
         className="absolute inset-x-0 bottom-0 h-64 bg-[linear-gradient(0deg,#0B0813_0%,rgba(11,8,19,0.75)_45%,transparent_100%)]"
       />
       <div className="absolute left-1/2 -translate-x-1/2 bottom-24 w-[78%] h-[360px]">
-        <Suspense fallback={<EsqueletoEscena3D texto="Cargando avatar" />}>
-          <Runner3D
-            animation="Idle"
-            autoRotate
-            giroArrastre
-            cameraPosition={[0, 1.1, 4.6]}
-            target={[0, 0.85, 0]}
-          />
-        </Suspense>
+        {/* En escritorio el corredor lo pinta el Hero: aquí solo se monta en móvil. */}
+        {!escritorio && (
+          <Suspense fallback={<EsqueletoEscena3D texto="Cargando avatar" />}>
+            <Runner3D
+              animation="Idle"
+              autoRotate
+              giroArrastre
+              cameraPosition={[0, 1.1, 4.6]}
+              target={[0, 0.85, 0]}
+            />
+          </Suspense>
+        )}
       </div>
 
       <div className="absolute inset-x-0 top-0 px-4 pt-[max(env(safe-area-inset-top),12px)]">

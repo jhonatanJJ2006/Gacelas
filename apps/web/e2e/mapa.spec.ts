@@ -43,8 +43,8 @@ test.describe('Pantallas de mapa en 390x844', () => {
     expect(caja.y).toBeLessThan(80)
     await volver.click()
     await expect(page).toHaveURL(/\/inicio$/)
-    // La carrera sigue activa: Correr lleva de vuelta a la carrera en curso.
-    await page.getByRole('link', { name: 'Correr', exact: true }).click()
+    // La carrera sigue activa: el botón Correr de la barra inferior lleva de vuelta a la carrera en curso.
+    await page.getByLabel('Correr', { exact: true }).click()
     await expect(page).toHaveURL(/\/correr\/en-curso/)
     await responderCompartirEnVivo(page)
   })

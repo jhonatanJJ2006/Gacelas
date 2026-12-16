@@ -10,6 +10,7 @@ import { nivelCorredor } from '../../shared/kernel/nivel'
 import { formatearRitmo, Unidades } from '../../shared/lib/geo'
 import { AvisoNavegacion } from '../../shared/ui/AvisoNavegacion'
 import { EsqueletoEscena3D } from '../../shared/ui/Esqueletos'
+import { useEsEscritorio } from '../../shared/lib/useEsEscritorio'
 import { Cifra, Progreso } from '../../shared/ui/Visual'
 import { useEventosVisibles, useSondeoEnVivo } from '../datosApp'
 import { useMetaSemanal } from '../ShellEscritorio'
@@ -70,6 +71,7 @@ export function Inicio() {
 
 /** Hero: lo que falta para la meta semanal, mejor hora, acciones y cifras reales. */
 function Hero({ className = '' }: { className?: string }) {
+  const escritorio = useEsEscritorio()
   const carreras = useActividad((s) => s.carreras)
   const m = useIdentidad((s) => s.ajustes.unidadesMetricas)
   const metaCarreras = useIdentidad((s) => s.ajustes.metaSemanal) ?? 3
@@ -125,15 +127,18 @@ function Hero({ className = '' }: { className?: string }) {
           className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(115deg,transparent_0_38px,rgba(192,132,252,0.05)_38px_40px)]"
         />
         <div className="absolute right-0 bottom-0 top-6 w-[44%] lg:w-[34%] ancho:w-[30%] pointer-events-auto">
-          <Suspense fallback={<EsqueletoEscena3D texto="Cargando avatar" />}>
-            <Runner3D
-              animation="Idle"
-              autoRotate
-              giroArrastre
-              cameraPosition={[0, 1.1, 4.6]}
-              target={[0, 0.85, 0]}
-            />
-          </Suspense>
+          {/* En móvil el corredor lo pinta InicioMovil: aquí solo se monta en escritorio. */}
+          {escritorio && (
+            <Suspense fallback={<EsqueletoEscena3D texto="Cargando avatar" />}>
+              <Runner3D
+                animation="Idle"
+                autoRotate
+                giroArrastre
+                cameraPosition={[0, 1.1, 4.6]}
+                target={[0, 0.85, 0]}
+              />
+            </Suspense>
+          )}
         </div>
         <div className="relative pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto p-5 lg:p-7 max-w-[100%] lg:max-w-[68%] ancho:max-w-[70%]">
           <div className="hidden lg:flex flex-wrap gap-1.5 mb-4">{chips()}</div>
