@@ -65,6 +65,34 @@ fun trazoSeleccionado(puntos: List<LatLng>, color: Color = NARANJA): List<TrazoM
     TrazoMapa(puntos, color, 5f),
 )
 
+/** Inclinacion de la camara 3D que sigue al corredor: se ve la calle sin que el horizonte se coma media pantalla. */
+const val INCLINACION_3D = 50.0
+
+/** Metros por punto de pantalla en MapLibre (teselas de 512) a una latitud y zoom. */
+internal fun metrosPorDp(lat: Double, zoom: Double): Double = 78_271.517 * kotlin.math.cos(Math.toRadians(lat)) / Math.pow(2.0, zoom)
+
+/**
+ * Linea punteada entre [a] y [b] (p. ej. del corredor al inicio de la ruta), hecha de tramos cortos.
+ * Como mucho 120 tramos: en distancias largas los tramos se alargan.
+ */
+fun trazoPunteado(a: LatLng, b: LatLng, color: Color, anchoDp: Float = 4f, tramoM: Double = 7.0): List<TrazoMapa> {
+    val total = a.distanceTo(b)
+    if (total < 1.0) return emptyList()
+    val paso = maxOf(tramoM * 2, total / 120.0)
+    val lleno = paso / 2
+    return generateSequence(0.0) { it + paso }.takeWhile { it < total }.map { d ->
+        val t1 = d / total
+        val t2 = minOf(d + lleno, total) / total
+        TrazoMapa(
+            listOf(
+                LatLng(a.latitude + (b.latitude - a.latitude) * t1, a.longitude + (b.longitude - a.longitude) * t1),
+                LatLng(a.latitude + (b.latitude - a.latitude) * t2, a.longitude + (b.longitude - a.longitude) * t2),
+            ),
+            color, anchoDp,
+        )
+    }.toList()
+}
+
 /** Pines de inicio (verde) y meta (oscuro) de una ruta. */
 fun pinesRuta(puntos: List<LatLng>): List<CirculoMapa> = listOf(
     CirculoMapa(puntos.first(), 7f, Color(0xFF10B981), bordeDp = 2.5f),
@@ -100,6 +128,20 @@ fun MapaGacelas(
     corredorVisible: Boolean = true,
     /** Espacio (px) que tapan botones o paneles sobre el mapa; la ruta se encuadra entera en la franja libre. Por defecto, 80 px de aire. */
     paddingEncuadre: com.gacelas.mapa.PaddingPx = com.gacelas.mapa.PaddingPx.todos(80f),
+    /**
+     * Donde esta el corredor ahora (posicion filtrada). Mueve el punto y la camara aunque la lectura
+     * no sume distancia; sin ella se usa el ultimo punto del recorrido.
+     */
+    posicion: LatLng? = null,
+    /** Precision del GPS en metros: el halo del punto se dibuja a escala. */
+    precisionM: Float? = null,
+    /** Curso y velocidad que mide el propio GPS; mas fieles que los calculados entre puntos. */
+    rumboGpsVivo: Float? = null,
+    velocidadVivoMs: Double? = null,
+    /** Marca el inicio de [plan] con su pin verde. */
+    inicioPlan: Boolean = false,
+    /** Linea punteada del corredor al inicio de la ruta (fase "ir al inicio"). */
+    lineaAlInicio: List<LatLng> = emptyList(),
     alternativa: @Composable () -> Unit,
 ) {
     if (!Mapas.configurado() || LocalInspectionMode.current) {
@@ -114,13 +156,17 @@ fun MapaGacelas(
     var gestos by remember { mutableStateOf(0) }
     LaunchedEffect(gestos) { if (gestos > 0) { kotlinx.coroutines.delay(MapaCompacto.SEGUIR_DE_NUEVO_MS); siguiendo = true } }
     var rumboCamara by remember { mutableFloatStateOf(0f) }
+    var zoomCamara by remember { mutableFloatStateOf(zoom) }
     var pantalla by remember { mutableStateOf<Offset?>(null) }
-    val ultimo = puntos.lastOrNull()
+    val ultimo = posicion ?: puntos.lastOrNull()
     val ultimoActual by rememberUpdatedState(ultimo)
-    val velocidadMs = ritmoSegKm?.takeIf { it in 1..1800 }?.let { 1000.0 / it } ?: 0.0
-    // Rumbo: sensor de orientacion quieto o lento, GPS (ultimos 15 m) al correr, mezcla gradual (Rumbo.combinar).
-    val rumboGps = remember(puntos.size) { MapaMat.rumboReciente(puntos) }
-    val rumboSensor by rumboSensorState(seguir && modo3d, ultimo?.latitude, ultimo?.longitude)
+    val velocidadMs = velocidadVivoMs ?: ritmoSegKm?.takeIf { it in 1..1800 }?.let { 1000.0 / it } ?: 0.0
+    // Rumbo: sensor de orientacion quieto o lento, GPS al correr, mezcla gradual (Rumbo.combinar).
+    // El curso del propio GPS es mas fiel que el calculado con los ultimos 15 m.
+    val rumboRecorrido = remember(puntos.size) { MapaMat.rumboReciente(puntos) }
+    val rumboGps = rumboGpsVivo ?: rumboRecorrido
+    // La brujula tambien en 2D: la flecha del punto muestra hacia donde mira el telefono.
+    val rumboSensor by rumboSensorState(seguir, ultimo?.latitude, ultimo?.longitude)
     val rumboCombinado = Rumbo.combinar(rumboSensor, rumboGps, velocidadMs)
     var rumbo by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(rumboCombinado) { if (Rumbo.cambioRelevante(rumbo, rumboCombinado)) rumbo = rumboCombinado }
@@ -141,7 +187,7 @@ fun MapaGacelas(
         gestos = 0
         runCatching {
             val actual = m.cameraPosition
-            val b = CameraPosition.Builder(actual).tilt(if (modo3d) 60.0 else 0.0)
+            val b = CameraPosition.Builder(actual).tilt(if (modo3d) INCLINACION_3D else 0.0)
             if (!modo3d) b.bearing(0.0)
             if (ultimo == null) m.animateCamera(CameraUpdateFactory.newCameraPosition(b.build()), 600)
         }
@@ -168,7 +214,7 @@ fun MapaGacelas(
                     // Punto GPS nuevo (1 por segundo): animacion lineal de 1 s hasta el siguiente (avance continuo). Solo giro: 500 ms.
                     val nuevoPunto = ultimo != ultimoAnimado
                     ultimoAnimado = ultimo
-                    m.easeCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(centro).zoom(z).tilt(60.0).bearing(r).padding(0.0, arriba, 0.0, 0.0).build()), if (nuevoPunto) MapaCompacto.ANIMACION_PUNTO_MS else 500, !nuevoPunto)
+                    m.easeCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(centro).zoom(z).tilt(INCLINACION_3D).bearing(r).padding(0.0, arriba, 0.0, 0.0).build()), if (nuevoPunto) MapaCompacto.ANIMACION_PUNTO_MS else 500, !nuevoPunto)
                 }
                 seguir -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(ultimo).zoom(zoom.toDouble()).tilt(0.0).bearing(0.0).build()), 900)
                 // Ruta entera (un punto: centrada con el zoom pedido), animada y dentro de la franja libre.
@@ -181,6 +227,7 @@ fun MapaGacelas(
     }
 
     val trazos = buildList {
+        if (lineaAlInicio.size >= 2) addAll(trazoPunteado(lineaAlInicio.first(), lineaAlInicio.last(), Color(0xFF68DBA9)))
         if (plan.size >= 2) {
             add(TrazoMapa(plan, NARANJA, 22f, 0.22f))
             add(TrazoMapa(plan, Color(0xFFFFD2B3), 6f, 0.55f))
@@ -192,10 +239,19 @@ fun MapaGacelas(
     }
     val circulos = buildList {
         if (puntos.size >= 2 && !seguir) addAll(pinesRuta(puntos))
+        if (inicioPlan && plan.size >= 2) add(CirculoMapa(plan.first(), 8f, Color(0xFF10B981), bordeDp = 3f))
         if (seguir && !con3d && ultimo != null) {
-            add(CirculoMapa(ultimo, 16f, NARANJA.copy(alpha = 0.18f), NARANJA.copy(alpha = 0.35f), 1f))
-            add(CirculoMapa(ultimo, 6f, NARANJA, bordeDp = 2.5f))
+            // Halo a escala de la precision del GPS (entre 16 y 80 dp).
+            val halo = precisionM?.let { (it / metrosPorDp(ultimo.latitude, zoomCamara.toDouble())).toFloat().coerceIn(16f, 80f) } ?: 16f
+            add(CirculoMapa(ultimo, halo, NARANJA.copy(alpha = 0.15f), NARANJA.copy(alpha = 0.4f), 1f))
+            // Sin proyeccion aun, el punto se dibuja en el mapa; luego lo dibuja PuntoConFlecha.
+            if (pantalla == null) add(CirculoMapa(ultimo, 7f, NARANJA, bordeDp = 3f))
         }
+    }
+    // La proyeccion del punto tambien cambia si llega una posicion nueva con la camara quieta.
+    LaunchedEffect(mapa, ultimo) {
+        val m = mapa ?: return@LaunchedEffect
+        pantalla = ultimo?.let { runCatching { m.projection.toScreenLocation(it) }.getOrNull()?.let { p -> Offset(p.x, p.y) } }
     }
 
     Box(modifier.onSizeChanged { altoPx = it.height }) {
@@ -209,6 +265,7 @@ fun MapaGacelas(
             alGesto = { if (seguir) { siguiendo = false; gestos++ } },
             alMoverCamara = { m ->
                 rumboCamara = m.cameraPosition.bearing.toFloat()
+                zoomCamara = m.cameraPosition.zoom.toFloat()
                 pantalla = ultimoActual?.let { m.projection.toScreenLocation(it).let { p -> Offset(p.x, p.y) } }
             },
             alListo = { mapa = it },
@@ -230,6 +287,15 @@ fun MapaGacelas(
                     Runner3D(MapaMat.clipPorRitmo(ritmoSegKm), camara = Position(0f, 1.1f, -3.6f), rumboRelativo = Rumbo.relativo(haciaDonde, rumboCamara))
                 }
             }
+        }
+        if (seguir && !con3d && ultimo != null) pantalla?.let { px ->
+            // "Estas aqui" en 2D: punto con una flecha pegada (sin cola) hacia donde mira el corredor.
+            val densidad = LocalDensity.current
+            val ladoPx = with(densidad) { PuntoFlecha.LADO.toPx() }
+            PuntoConFlecha(
+                rumbo?.let { it - rumboCamara },
+                Modifier.offset { IntOffset((px.x - ladoPx / 2).toInt(), (px.y - ladoPx / 2).toInt()) }.size(PuntoFlecha.LADO),
+            )
         }
         if (controlesPropios != null) controlesPropios(
             { siguiendo = true; gestos = 0 },

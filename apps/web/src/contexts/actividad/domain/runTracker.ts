@@ -1,4 +1,11 @@
-import { distanciaPuntos, formatearHms, type PuntoGps } from '../../../shared/lib/geo'
+import {
+  distanciaPuntos,
+  formatearHms,
+  type LecturaGps,
+  type PosicionVivo,
+  type PuntoGps,
+} from '../../../shared/lib/geo'
+import { FiltroGps } from '../../../shared/lib/filtroGps'
 import type { CarreraGuardada, Parcial } from '../../../shared/kernel/tipos'
 
 export type FaseCarrera = 'inactiva' | 'corriendo' | 'pausada' | 'terminada'
@@ -13,6 +20,8 @@ export interface EstadoCarrera {
   parciales: Parcial[]
   ultimaPrecisionM: number | null
   ritmoActualSegKm: number | null
+  /** Posicion filtrada para el punto y la camara del mapa; se mueve aunque el punto no cuente. */
+  posicion: PosicionVivo | null
 }
 
 export const ESTADO_INICIAL: EstadoCarrera = {
@@ -25,6 +34,7 @@ export const ESTADO_INICIAL: EstadoCarrera = {
   parciales: [],
   ultimaPrecisionM: null,
   ritmoActualSegKm: null,
+  posicion: null,
 }
 
 export const estaActiva = (e: EstadoCarrera) => e.fase === 'corriendo' || e.fase === 'pausada'
@@ -36,6 +46,17 @@ export const tiempoTexto = (e: EstadoCarrera) => formatearHms(e.segundos)
 export const PRECISION_MAX_M = 35
 /** Saltos menores se consideran ruido del GPS. */
 export const MOVIMIENTO_MIN_M = 2
+/**
+ * Con senal regular el ruido crece: el salto minimo es esta fraccion de la precision. Asi, quieto
+ * con GPS de +-15 m, el temblor del punto no suma metros.
+ */
+export const FACTOR_RUIDO = 0.4
+/** El primer punto de la carrera debe ser bueno: si no, se dibuja una cola falsa al inicio. */
+export const PRECISION_INICIO_M = 20
+/** Si en este tiempo no llega un primer punto tan bueno, se acepta uno dentro de PRECISION_MAX_M. */
+export const ESPERA_INICIO_MS = 15_000
+/** Lecturas peores no mueven ni el punto del mapa. */
+export const PRECISION_VISTA_M = 60
 /** Velocidad maxima creible para una persona corriendo (m/s). */
 export const VELOCIDAD_MAX_MS = 12
 const VENTANA_RITMO_MS = 30_000
@@ -50,6 +71,7 @@ export class RunTracker {
   private desdeMs: number | null = null
   private ultimoValido: PuntoGps | null = null
   private segundosUltimoParcial = 0
+  private filtro = new FiltroGps()
   private oyentes = new Set<(e: EstadoCarrera) => void>()
 
   private reloj: () => number
@@ -85,6 +107,7 @@ export class RunTracker {
     this.acumuladoMs = 0
     this.ultimoValido = null
     this.segundosUltimoParcial = 0
+    this.filtro.reiniciar()
     this.desdeMs = this.reloj()
     this.set({ ...ESTADO_INICIAL, fase: 'corriendo', inicioMs: this.ahora() })
   }
@@ -117,23 +140,60 @@ export class RunTracker {
     if (seg !== this.estadoActual.segundos) this.set({ segundos: seg })
   }
 
-  registrarPunto(p: PuntoGps) {
-    if (this.estadoActual.fase !== 'corriendo') return
+  /** Posicion filtrada para el mapa con la lectura nueva (o la anterior si la lectura es mala). */
+  private posicionCon(l: LecturaGps): PosicionVivo | null {
+    if (l.precisionM > PRECISION_VISTA_M) return this.estadoActual.posicion
+    const f = this.filtro.procesar(l)
+    return {
+      lat: f.lat,
+      lng: f.lng,
+      tiempoMs: l.tiempoMs,
+      precisionM: l.precisionM,
+      velocidadMs: l.velocidadMs ?? null,
+      rumboGps: l.rumboGps ?? null,
+    }
+  }
+
+  registrarPunto(l: LecturaGps) {
+    if (!estaActiva(this.estadoActual)) return
+    const posicion = this.posicionCon(l)
+    // En pausa el punto del mapa sigue al corredor, pero no se suma nada.
+    if (this.estadoActual.fase !== 'corriendo') {
+      if (posicion !== this.estadoActual.posicion) this.set({ posicion })
+      return
+    }
+    // Solo los campos del punto se guardan en la carrera.
+    const p: PuntoGps = {
+      lat: l.lat,
+      lng: l.lng,
+      tiempoMs: l.tiempoMs,
+      precisionM: l.precisionM,
+      altitudM: l.altitudM,
+    }
     this.actualizarTiempo()
     if (p.precisionM > PRECISION_MAX_M) {
-      this.set({ ultimaPrecisionM: p.precisionM })
+      this.set({ ultimaPrecisionM: p.precisionM, posicion })
       return
     }
     const previo = this.ultimoValido
     if (!previo) {
+      if (p.precisionM > PRECISION_INICIO_M && this.ms() < ESPERA_INICIO_MS) {
+        this.set({ ultimaPrecisionM: p.precisionM, posicion })
+        return
+      }
       this.ultimoValido = p
-      this.set({ puntos: [...this.estadoActual.puntos, p], ultimaPrecisionM: p.precisionM })
+      this.set({
+        puntos: [...this.estadoActual.puntos, p],
+        ultimaPrecisionM: p.precisionM,
+        posicion,
+      })
       return
     }
     const d = distanciaPuntos(previo, p)
     const dt = Math.max(1, p.tiempoMs - previo.tiempoMs) / 1000
-    if (d < MOVIMIENTO_MIN_M || d / dt > VELOCIDAD_MAX_MS) {
-      this.set({ ultimaPrecisionM: p.precisionM })
+    const minimo = Math.max(MOVIMIENTO_MIN_M, p.precisionM * FACTOR_RUIDO)
+    if (d < minimo || d / dt > VELOCIDAD_MAX_MS) {
+      this.set({ ultimaPrecisionM: p.precisionM, posicion })
       return
     }
     this.ultimoValido = p
@@ -163,6 +223,7 @@ export class RunTracker {
       parciales,
       ultimaPrecisionM: p.precisionM,
       ritmoActualSegKm: ritmoVentana(puntos),
+      posicion,
     })
   }
 
@@ -199,6 +260,7 @@ export class RunTracker {
     this.desdeMs = null
     this.ultimoValido = null
     this.segundosUltimoParcial = 0
+    this.filtro.reiniciar()
     this.set(ESTADO_INICIAL)
   }
 

@@ -57,6 +57,10 @@ fun CarreraEnCursoC4(onCerrar: () -> Unit, onFinalizar: () -> Unit) {
                 estado.puntos.aLatLng(), Modifier.fillMaxSize(), seguir = true, zoom = 17f, modo3d = vista3d,
                 ritmoSegKm = estado.ritmoActualSegKm, adelanteM = 60.0, rutaMagenta = true, avisoArriba = 210.dp,
                 controlesPropios = controles, corredorVisible = !panelAbierto,
+                posicion = estado.posicion?.let { org.maplibre.android.geometry.LatLng(it.lat, it.lng) },
+                precisionM = estado.posicion?.precisionM,
+                rumboGpsVivo = estado.posicion?.rumboGps,
+                velocidadVivoMs = estado.posicion?.velocidadMs,
             ) { }
             // Sin mapa configurado se ve el trazo, pero con los mismos controles al costado.
             else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {

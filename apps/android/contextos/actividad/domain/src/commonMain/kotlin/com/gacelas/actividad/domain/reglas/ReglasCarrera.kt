@@ -34,14 +34,31 @@ object ReglasGps {
     const val VELOCIDAD_MAX_MS = 12.0
     /** Sin avance valido durante este tiempo se considera que estas quieto. */
     const val PARADO_MS = 6_000L
+    /**
+     * Con senal regular el ruido crece: el salto minimo es esta fraccion de la precision. Asi, quieto
+     * con GPS de +-15 m, el temblor del punto no suma metros.
+     */
+    const val FACTOR_RUIDO = 0.4
+    /** El primer punto de la carrera debe ser bueno: si no, se dibuja una cola falsa al inicio. */
+    const val PRECISION_INICIO_M = 20f
+    /** Si en este tiempo no llega un primer punto tan bueno, se acepta uno dentro de PRECISION_MAX_M. */
+    const val ESPERA_INICIO_MS = 15_000L
+    /** Lecturas peores no mueven ni el punto del mapa. */
+    const val PRECISION_VISTA_M = 60f
 
     fun impreciso(p: PuntoGps) = p.precisionM > PRECISION_MAX_M
 
     /** True si el avance de [previo] a [p] es ruido (muy corto) o imposible (demasiado rapido). */
     fun descartar(previo: PuntoGps, p: PuntoGps, metros: Double = Geo.haversineM(previo, p)): Boolean {
         val dt = (p.tiempoMs - previo.tiempoMs).coerceAtLeast(1L) / 1000.0
-        return metros < MOVIMIENTO_MIN_M || metros / dt > VELOCIDAD_MAX_MS
+        return metros < movimientoMinimo(p) || metros / dt > VELOCIDAD_MAX_MS
     }
+
+    /** Salto minimo que cuenta como avance con la precision de [p]. */
+    fun movimientoMinimo(p: PuntoGps): Double = maxOf(MOVIMIENTO_MIN_M, p.precisionM * FACTOR_RUIDO)
+
+    /** El primer punto debe ser preciso, salvo que tras [ESPERA_INICIO_MS] no haya llegado ninguno asi. */
+    fun primerPuntoValido(p: PuntoGps, msDesdeInicio: Long) = p.precisionM <= PRECISION_INICIO_M || msDesdeInicio >= ESPERA_INICIO_MS
 
     fun parado(previo: PuntoGps, p: PuntoGps) = p.tiempoMs - previo.tiempoMs >= PARADO_MS
 

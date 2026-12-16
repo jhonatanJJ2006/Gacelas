@@ -7,6 +7,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /** Indicacion de navegacion sobre la ruta elegida. */
 data class Indicacion(
@@ -20,6 +21,16 @@ data class Indicacion(
     val llegada: Boolean,
     /** Distancia de la posicion a la ruta: si es grande, el corredor se salio. */
     val desvioM: Double,
+)
+
+/** Indicaciones para llegar al inicio de la ruta desde donde esta el corredor. */
+data class CaminoAlInicio(
+    val distanciaM: Double,
+    /** Rumbo hacia el inicio en grados desde el norte. */
+    val rumbo: Double,
+    /** Minutos caminando a 5 km/h. */
+    val minutosCaminando: Int,
+    val llegaste: Boolean,
 )
 
 /**
@@ -41,6 +52,21 @@ object Guia {
     fun longitudM(trazo: List<Pair<Double, Double>>): Double = trazo.zipWithNext { a, b -> distanciaM(a, b) }.sum()
 
     private fun rumbo(a: Pair<Double, Double>, b: Pair<Double, Double>): Double = xy(a, b).let { grados(atan2(it.first, it.second)) }
+
+    /** Rumbo de [a] hacia [b] en grados desde el norte (0..360). */
+    fun rumboHacia(a: Pair<Double, Double>, b: Pair<Double, Double>): Double = (rumbo(a, b) + 360.0) % 360.0
+
+    /** Como llegar al inicio de la ruta: distancia, rumbo y minutos a pie (en linea recta, sin red). */
+    fun caminoAlInicio(trazo: List<Pair<Double, Double>>, posicion: Pair<Double, Double>): CaminoAlInicio? {
+        val inicio = trazo.firstOrNull() ?: return null
+        val d = distanciaM(posicion, inicio)
+        return CaminoAlInicio(d, rumboHacia(posicion, inicio), (d / 83.0).roundToInt().coerceAtLeast(1), d <= LLEGADA_M)
+    }
+
+    private val PUNTOS_CARDINALES = listOf("norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste")
+
+    /** "hacia el noreste": para decir hacia donde caminar sin un servicio de direcciones. */
+    fun haciaDonde(rumbo: Double): String = "hacia el " + PUNTOS_CARDINALES[(((rumbo % 360.0) + 360.0) % 360.0 / 45.0).roundToInt() % 8]
 
     /** Giro con signo en grados (-180..180]: positivo a la derecha. */
     fun giro(a: Pair<Double, Double>, b: Pair<Double, Double>, c: Pair<Double, Double>): Double {

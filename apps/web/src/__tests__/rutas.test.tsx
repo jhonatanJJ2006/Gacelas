@@ -58,14 +58,22 @@ describe('rutas', () => {
       screen.getByRole('button', { name: /Ruta Universitaria Directa/, pressed: false })
     )
     await userEvent.click(screen.getByRole('button', { name: /comenzar navegación/i }))
-    expect(await screen.findByText(/siguiente giro en/i)).toBeInTheDocument()
+    // Primero lleva al inicio de la ruta, sin grabar.
+    expect(
+      await screen.findByRole('heading', { name: 'Ir al inicio de la ruta' })
+    ).toBeInTheDocument()
     expect(screen.getByText('Ruta Universitaria Directa')).toBeInTheDocument()
     expect(gps.geo.watchPosition).toHaveBeenCalled()
-    expect(screen.getByTestId('giro-metros')).toHaveTextContent('500 metros')
-    act(() => {
-      for (let i = 0; i <= 10; i++) gps.emitir(-4 + i * 0.0001, -79.2, 1000 + i * 4000)
-    })
-    expect(screen.getByTestId('giro-metros')).toHaveTextContent('389 metros')
+    expect(tracker.estado.fase).toBe('inactiva')
+    // A unos 880 m al sur del inicio: indica la distancia y hacia donde caminar.
+    act(() => gps.emitir(-3.9826, -79.2017, 1000))
+    expect(screen.getByTestId('distancia-inicio')).toHaveTextContent('880 m')
+    expect(screen.getByText('Camina hacia el norte hasta el inicio')).toBeInTheDocument()
+    // Al llegar al inicio la carrera empieza sola y guia hasta el primer giro.
+    act(() => gps.emitir(-3.9746, -79.2017, 2000))
+    expect(await screen.findByText('Gira a la izquierda')).toBeInTheDocument()
+    expect(screen.getByTestId('giro-metros')).toHaveTextContent('1,6 km')
+    expect(tracker.estado.fase).toBe('corriendo')
     await userEvent.click(screen.getByRole('button', { name: 'Carrera' }))
     expect(screen.getByRole('button', { name: 'Carrera' })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(screen.getByRole('button', { name: /ver cronómetro/i }))
