@@ -298,10 +298,18 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
     var precio by remember { mutableStateOf(inicial.precio?.let { kmTexto(it) } ?: "") }
     var moneda by remember { mutableStateOf(inicial.moneda) }
     var instrucciones by remember { mutableStateOf(inicial.pagoInstrucciones) }
+    var banco by remember { mutableStateOf(inicial.pagoBanco) }
+    var tipoCuenta by remember { mutableStateOf(inicial.pagoTipoCuenta) }
+    var numeroCuenta by remember { mutableStateOf(inicial.pagoNumeroCuenta) }
+    var titular by remember { mutableStateOf(inicial.pagoTitular) }
+    var identificacion by remember { mutableStateOf(inicial.pagoIdentificacion) }
     var intentado by remember { mutableStateOf(false) }
     val evento = inicial.copy(
         esPagado = pagado, precio = if (pagado) numero(precio) else null, moneda = moneda.trim().uppercase().ifBlank { "USD" },
         pagoInstrucciones = if (pagado) instrucciones else "",
+        pagoBanco = if (pagado) banco else "", pagoTipoCuenta = if (pagado) tipoCuenta else "",
+        pagoNumeroCuenta = if (pagado) numeroCuenta else "", pagoTitular = if (pagado) titular else "",
+        pagoIdentificacion = if (pagado) identificacion else "",
         titulo = titulo, descripcion = descripcion, lugar = lugar,
         iniciaEn = inicio.trim().ifBlank { null }?.let { if (it.length == 16) "${it}:00-05:00" else it },
         distanciaKm = numero(distancia) ?: if (distancia.isBlank()) 0.0 else -1.0,
@@ -332,7 +340,22 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
             }
             ErrorCampo(e, "precio")
             ErrorCampo(e, "moneda")
-            CampoTexto("Instrucciones de pago", instrucciones, { instrucciones = it.take(1000) }, lineas = 3, placeholder = "Banco, número de cuenta y a nombre de quién")
+            Text("Cuenta para transferir", style = GType.labelLg, color = Esc.Texto)
+            CampoTexto("Banco", banco, { banco = it.take(80) }, placeholder = "Banco de Loja")
+            ErrorCampo(e, "banco")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("admin-tipo-cuenta")) {
+                Text("Tipo", style = GType.bodyMd, color = Esc.Texto, modifier = Modifier.weight(1f))
+                listOf("ahorros" to "Ahorros", "corriente" to "Corriente").forEach { (k, t) ->
+                    androidx.compose.material3.FilterChip(tipoCuenta == k, { tipoCuenta = if (tipoCuenta == k) "" else k }, { Text(t) })
+                }
+            }
+            CampoTexto("Número de cuenta", numeroCuenta, { numeroCuenta = it.take(30) }, tipo = KeyboardType.Number)
+            ErrorCampo(e, "numeroCuenta")
+            CampoTexto("A nombre de", titular, { titular = it.take(120) })
+            ErrorCampo(e, "titular")
+            CampoTexto("Cédula o RUC", identificacion, { identificacion = it.take(13) }, tipo = KeyboardType.Number)
+            ErrorCampo(e, "identificacion")
+            CampoTexto("Notas para pagar (opcional)", instrucciones, { instrucciones = it.take(1000) }, lineas = 2, placeholder = "Por ejemplo: pon tu nombre en la descripción")
             ErrorCampo(e, "instrucciones")
         }
     }

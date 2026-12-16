@@ -33,6 +33,8 @@ class EventosViewModel(private val repo: EventosRepository) : ViewModel() {
     fun pestana(p: PestanaEventos) { _pestana.value = p }
     fun visibles(eventos: List<Evento>, inscritos: Set<String>, ahora: Long = ahoraMs()) = filtrarEventos(eventos, _pestana.value, inscritos, ahora)
     fun alternarInscripcion(id: String) { viewModelScope.launch { repo.alternarInscripcion(id) } }
+    /** Inscribe y espera la respuesta (la hoja de inscripcion muestra el pase al terminar). */
+    suspend fun inscribir(id: String) { repo.alternarInscripcion(id) }
     /** Crea el evento y muestra "Mis eventos". */
     fun crear(evento: Evento) {
         viewModelScope.launch { repo.crear(evento) }
