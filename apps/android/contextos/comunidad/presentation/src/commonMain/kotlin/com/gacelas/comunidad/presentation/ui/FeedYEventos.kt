@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -84,6 +85,22 @@ fun FeedContenido(
     inscritoClub: Boolean = false,
     onAsistir: () -> Unit = {},
     onEventoClub: () -> Unit = {},
+    /** Quien corre ahora (historias, "salieron hoy" y el mapa en vivo de la semana). */
+    enVivo: List<com.gacelas.comunidad.domain.modelo.SesionEnVivo> = emptyList(),
+    /** Rutas oficiales y de la comunidad para reconocer la ruta de cada carrera. */
+    rutas: List<com.gacelas.comunidad.domain.reglas.RutaReferencia> = emptyList(),
+    /** Primera foto de una ruta (id); null si no tiene. */
+    fotoRuta: suspend (String) -> String? = { null },
+    /** Clubes y los ids de los tuyos (pestana Clubes). */
+    clubes: List<com.gacelas.comunidad.domain.modelo.Club> = emptyList(),
+    misClubes: Set<String> = emptySet(),
+    /** Proximos encuentros con tu inscripcion (pestana Clubes). */
+    eventos: List<Evento> = emptyList(),
+    inscritos: Set<String> = emptySet(),
+    onAsistirEvento: (Evento) -> Unit = {},
+    onEvento: (String) -> Unit = {},
+    onClub: (String) -> Unit = {},
+    onNotificaciones: (() -> Unit)? = null,
 ) {
     val ajustes by vm.ajustes.collectAsState()
     val m = ajustes.unidadesMetricas
@@ -94,15 +111,24 @@ fun FeedContenido(
     val lista by vm.publicaciones.collectAsState()
     val primeraCarga by vm.primeraCarga.collectAsState()
     val italica = androidx.compose.ui.text.font.FontStyle.Italic
-    val negra = androidx.compose.ui.text.font.FontWeight.Black
-    // Feed C2 (frame Movil / Comunidad / Feed): cabecera centrada, pestanas, compositor y posts estilo X a todo el ancho.
+    var enClubes by rememberSaveable { mutableStateOf(false) }
+    val todas by vm.todas.collectAsState()
+    val semana by vm.semana.collectAsState()
+    val ahora = remember(todas) { com.gacelas.shared.ahoraMs() }
+    val hoy = remember(todas, enVivo) { com.gacelas.comunidad.domain.reglas.ComunidadSemana.salieronHoy(todas, enVivo.map { it.nombre }, ahora) }
+    val paraTi = filtro == FiltroFeed.Todos && !enClubes
+    val publicar = { vm.filtro(FiltroFeed.Mias); enClubes = false; onAviso("Tus carreras se publican al guardarlas. Desde el menú de cada una puedes agregar fotos.") }
+    // Comunidad C2 (rediseño de diciembre de 2026): cabecera con "salieron hoy", pestanas en pildora,
+    // historias, el encuentro de tu club arriba, carreras con mapa por ritmo y la semana en Loja.
     Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo).verticalScroll(rememberScrollState()).testTag("feed-c2")) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            AvatarLetra("Tú", 34.dp)
-            Text(
-                "COMUNIDAD", style = GType.headlineMd.copy(fontStyle = italica, fontWeight = negra), color = GColors.TextPrimary,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
-            )
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("COMUNIDAD", style = GType.headlineLg.copy(fontStyle = italica), color = GColors.TextPrimary)
+                Text(
+                    "Loja · " + (if (hoy == 1) "1 corredor salió hoy" else "$hoy corredores salieron hoy"),
+                    style = GType.bodySm, color = GColors.C2Muted, modifier = Modifier.testTag("salieron-hoy"),
+                )
+            }
             Box {
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).background(GColors.C2Card).clickable { menuFiltro = true }.testTag("boton-buscar-feed"),
@@ -110,206 +136,220 @@ fun FeedContenido(
                 ) { Icon(Icons.Filled.Search, "Buscar y filtrar", tint = GColors.TextPrimary, modifier = Modifier.size(20.dp)) }
                 DropdownMenu(expanded = menuFiltro, onDismissRequest = { menuFiltro = false }) {
                     FiltroFeed.entries.forEach { f ->
-                        DropdownMenuItem(text = { Text(f.etiqueta) }, onClick = { vm.filtro(f); menuFiltro = false })
+                        DropdownMenuItem(text = { Text(f.etiqueta) }, onClick = { vm.filtro(f); enClubes = false; menuFiltro = false })
                     }
                     DropdownMenuItem(text = { Text("Corredores en vivo") }, onClick = { menuFiltro = false; onEnVivo() })
                     DropdownMenuItem(text = { Text("Eventos") }, onClick = { menuFiltro = false; onEventos() })
                     DropdownMenuItem(text = { Text("Actualizar") }, onClick = { menuFiltro = false; vm.refrescar() })
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            @Composable
-            fun Segmento(texto: String, activo: Boolean, onClick: () -> Unit) {
-                Column(Modifier.weight(1f).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.height(40.dp), contentAlignment = Alignment.Center) {
-                        Text(texto.uppercase(), style = GType.labelLg.copy(fontStyle = italica, fontWeight = negra), color = if (activo) GColors.TextPrimary else GColors.C2Muted)
-                    }
-                    Box(Modifier.fillMaxWidth().height(if (activo) 3.dp else 1.dp).background(if (activo) GColors.C2Violeta else GColors.C2Linea))
-                }
-            }
-            Segmento("Para ti", filtro == FiltroFeed.Todos) { vm.filtro(FiltroFeed.Todos) }
-            Segmento("Siguiendo", filtro == FiltroFeed.Siguiendo) { vm.filtro(FiltroFeed.Siguiendo) }
-            if (onClubes != null) Segmento("Clubes", false, onClubes) else Segmento("Eventos", false, onEventos)
-        }
-        // Compositor: las carreras se publican al guardarlas; aqui se explica y se abre el filtro de las propias.
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("compositor-feed")) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AvatarLetra("Tú", 36.dp)
-                Spacer(Modifier.width(12.dp))
-                Text("¿Cómo te fue hoy?", style = GType.bodyLg, color = GColors.C2Muted, modifier = Modifier.weight(1f))
-            }
-            Row(Modifier.fillMaxWidth().padding(start = 48.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Image, "Foto", tint = GColors.C2Violeta, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(18.dp))
-                Icon(Icons.AutoMirrored.Filled.DirectionsRun, "Carrera", tint = GColors.C2Violeta, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(18.dp))
-                Icon(Icons.Filled.Map, "Ruta", tint = GColors.C2Violeta, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "PUBLICAR", style = GType.labelLg.copy(fontStyle = italica, fontWeight = negra), color = GColors.TextPrimary,
-                    modifier = Modifier.clip(com.gacelas.ui.components.FormaBotonC2).background(androidx.compose.ui.graphics.Color(0xFF7B1FA2))
-                        .clickable { vm.filtro(FiltroFeed.Mias); onAviso("Tus carreras se publican al guardarlas. Desde el menú de cada una puedes agregar fotos.") }
-                        .padding(horizontal = 18.dp, vertical = 9.dp).testTag("boton-publicar"),
-                )
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(GColors.C2Linea))
-        if (filtro == FiltroFeed.Comunidad || filtro == FiltroFeed.Mias) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Pastilla(filtro.etiqueta, true, { vm.filtro(FiltroFeed.Todos) }) }
-        }
-        if (primeraCarga) Box(Modifier.padding(16.dp)) { com.gacelas.ui.components.EsqueletoTarjetas(3, etiqueta = "Cargando publicaciones", conImagen = true) }
-        else if (lista.isEmpty()) {
-            val sugeridos by vm.sugeridos.collectAsState()
-            val publicar = { vm.filtro(FiltroFeed.Mias); onAviso("Tus carreras se publican al guardarlas. Desde el menú de cada una puedes agregar fotos.") }
-            when (filtro) {
-                FiltroFeed.Siguiendo -> {
-                    com.gacelas.ui.components.EstadoVacioC2(
-                        Icons.Filled.PersonAdd, "Aún no sigues a nadie",
-                        "Sigue a otros corredores de Loja para ver aquí sus carreras, rutas y fotos.",
-                        accion = "Descubrir corredores".takeIf { sugeridos.isEmpty() }, onAccion = { vm.filtro(FiltroFeed.Todos) },
-                        iconoAccion = Icons.Filled.Search, tag = "vacio-siguiendo",
-                    )
-                    if (sugeridos.isNotEmpty()) Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Corredores para seguir", style = GType.titleMd, color = GColors.TextPrimary)
-                        sugeridos.forEach { (id, nombre) ->
-                            val sigo = id in siguiendo
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(GColors.C2Card).padding(12.dp).testTag("sugerido-$id"),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AvatarLetra(nombre, 40.dp)
-                                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                    Text(nombre, style = GType.labelLg, color = GColors.TextPrimary, maxLines = 1)
-                                    Text(handle(nombre), style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
-                                }
-                                com.gacelas.ui.components.BotonChipC2(if (sigo) "Siguiendo" else "Seguir", { vm.alternarSeguir(id) }, activo = sigo)
-                            }
-                        }
-                    }
-                }
-                FiltroFeed.Mias -> com.gacelas.ui.components.EstadoVacioC2(
-                    Icons.AutoMirrored.Filled.DirectionsRun, "Aún no tienes carreras públicas",
-                    "Cuando guardes una carrera aparecerá aquí con su ruta, sus datos y tus fotos.", tag = "vacio-mias",
-                )
-                else -> com.gacelas.ui.components.EstadoVacioC2(
-                    Icons.Filled.Image, "Haz la primera publicación",
-                    "Todavía nadie ha compartido nada. Sal a correr y comparte tu ruta con la comunidad.",
-                    accion = "Publicar", onAccion = publicar, tag = "vacio-feed",
-                )
-            }
-        }
-        val kms = remember(lista) { lista.groupBy { if (it.propia) "yo" else it.autorId ?: it.autor }.mapValues { (_, l) -> l.sumOf { it.distanciaKm } } }
-        (if (primeraCarga) emptyList() else lista).forEachIndexed { indice, p ->
-            if (indice == 1 && eventoClub != null) Box(Modifier.padding(16.dp)) { TarjetaClub(eventoClub, inscritoClub, onAsistir, onEventoClub) }
-            val gusta = if (p.remota) p.meGusta else p.id in ajustes.likes
-            val likes = if (p.remota) p.likesBase else p.likesBase + if (gusta) 1 else 0
-            val locales = if (p.remota) emptyList() else ajustes.comentarios[p.id].orEmpty()
-            var menu by remember { mutableStateOf(false) }
-            val texto = "${p.titulo}: ${Unidades.texto(p.distanciaKm, m)} ${Unidades.etiquetaDistancia(m)} en ${formatearMs(p.segundos)} con Runcity"
-            val hilo = p.ultimoComentario != null
-            // Publicacion estilo Instagram: cabecera con avatar, media a todo el ancho (doble toque = me gusta),
-            // acciones debajo, me gusta en negrita y el pie con el autor y el titulo.
-            var corazon by remember { mutableStateOf(0) }
-            Column(Modifier.entradaLista(indice).fillMaxWidth().padding(bottom = 14.dp).testTag("post-c2")) {
-                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFA855F7), androidx.compose.ui.graphics.Color(0xFFEC4899)))).padding(2.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.clip(CircleShape).background(GColors.C2Bg).padding(2.dp)) { AvatarLetra(p.autor, 32.dp) }
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(p.autor, style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                            Spacer(Modifier.width(6.dp))
-                            InsigniaNivel(nivelCorredor(p.autorKm ?: kms[if (p.propia) "yo" else p.autorId ?: p.autor] ?: 0.0))
-                        }
-                        Text((p.usuario?.let { "@" + it } ?: handle(p.autor)) + " · " + p.cuando, style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
-                    }
-                        Box {
-                            Icon(Icons.Filled.MoreHoriz, "Más opciones", tint = GColors.C2Muted, modifier = Modifier.size(18.dp).clickable { menu = true })
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                p.autorId?.let { autor ->
-                                    val sigo = autor in siguiendo
-                                    DropdownMenuItem(text = { Text(if (sigo) "Dejar de seguir" else "Seguir a ${p.autor}") }, onClick = {
-                                        menu = false
-                                        vm.alternarSeguir(autor)
-                                        if (!sigo) com.gacelas.ui.components.AvisosC2.mostrar("Ahora sigues a ${p.autor}", error = false)
-                                    })
-                                }
-                                DropdownMenuItem(text = { Text("Compartir") }, onClick = { menu = false; onCompartir(texto) })
-                                if (p.propia && p.remota && onAgregarFotos != null) {
-                                    DropdownMenuItem(text = { Text("Agregar fotos") }, onClick = { menu = false; onAgregarFotos(p.id) })
-                                }
-                                DropdownMenuItem(text = { Text("Ocultar publicación") }, onClick = {
-                                    menu = false
-                                    vm.ocultar(p.id)
-                                    onAviso("Publicación oculta")
-                                })
-                                if (!p.propia && onReportar != null) {
-                                    DropdownMenuItem(text = { Text("Reportar publicación", color = GColors.C2Peligro) }, onClick = { menu = false; onReportar(p.id) })
-                                }
-                            }
-                        }
-                }
+            if (onNotificaciones != null) {
+                Spacer(Modifier.width(8.dp))
                 Box(
-                    Modifier.fillMaxWidth().pointerInput(p.id, gusta) {
-                        detectTapGestures(onDoubleTap = {
-                            corazon++
-                            if (!gusta) vm.alternarLike(p.id, onAviso)
-                        })
-                    }.testTag("media-doble-toque"),
-                ) {
-                    if (p.distanciaKm > 0 || p.imagenes.isNotEmpty()) MediaPost(p, imagen)
-                    else Box(Modifier.fillMaxWidth().aspectRatio(1.25f).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF2A0F45), androidx.compose.ui.graphics.Color(0xFF7B1FA2)))).padding(24.dp), contentAlignment = Alignment.Center) {
-                        Text(p.titulo, style = GType.headlineSm.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = GColors.TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    }
-                    CorazonDobleToque(corazon, Modifier.align(Alignment.Center))
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    @Composable
-                    fun Accion(icono: androidx.compose.ui.graphics.vector.ImageVector, desc: String, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick).testTag(tag), contentAlignment = Alignment.Center) {
-                            Icon(icono, desc, tint = color, modifier = Modifier.size(26.dp))
+                    Modifier.size(40.dp).clip(CircleShape).background(GColors.C2Card).clickable(onClick = onNotificaciones).testTag("boton-notificaciones-feed"),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Notifications, "Notificaciones", tint = GColors.TextPrimary, modifier = Modifier.size(20.dp)) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @Composable
+            fun Pildora(texto: String, activo: Boolean, onClick: () -> Unit) {
+                Text(
+                    texto, style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                    color = if (activo) GColors.SobreColor else GColors.TextPrimary,
+                    modifier = Modifier.clip(CircleShape).background(if (activo) GColors.C2Violeta else GColors.C2Card)
+                        .then(if (activo) Modifier else Modifier.border(1.dp, GColors.C2Linea, CircleShape))
+                        .clickable(onClick = onClick).semantics { selected = activo }
+                        .padding(horizontal = 16.dp, vertical = 8.dp).testTag("pestana-" + texto.lowercase().replace(" ", "-")),
+                )
+            }
+            Pildora("Para ti", paraTi) { enClubes = false; vm.filtro(FiltroFeed.Todos) }
+            Pildora("Siguiendo", filtro == FiltroFeed.Siguiendo && !enClubes) { enClubes = false; vm.filtro(FiltroFeed.Siguiendo) }
+            Pildora("Clubes", enClubes) { enClubes = true }
+        }
+        if (enClubes) {
+            PestanaClubes(
+                clubes, misClubes, eventos.filter { !it.yaPaso() }, inscritos, onAsistirEvento, onEvento, onClub,
+                onDescubrir = onClubes, onEventos = onEventos,
+            )
+        } else {
+            HistoriasComunidad(enVivo, remember(todas) { todas.filter { !it.propia }.map { it.autor } }, publicar, onEnVivo)
+            if (paraTi && eventoClub != null) TarjetaEncuentro(eventoClub, inscritoClub, onAsistir, onEventoClub, Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(GColors.C2Linea))
+            if (filtro == FiltroFeed.Comunidad || filtro == FiltroFeed.Mias) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Pastilla(filtro.etiqueta, true, { vm.filtro(FiltroFeed.Todos) }) }
+            }
+            if (primeraCarga) Box(Modifier.padding(16.dp)) { com.gacelas.ui.components.EsqueletoTarjetas(3, etiqueta = "Cargando publicaciones", conImagen = true) }
+            else if (lista.isEmpty()) {
+                val sugeridos by vm.sugeridos.collectAsState()
+                when (filtro) {
+                    FiltroFeed.Siguiendo -> {
+                        com.gacelas.ui.components.EstadoVacioC2(
+                            Icons.Filled.PersonAdd, "Aún no sigues a nadie",
+                            "Sigue a otros corredores de Loja para ver aquí sus carreras, rutas y fotos.",
+                            accion = "Descubrir corredores".takeIf { sugeridos.isEmpty() }, onAccion = { vm.filtro(FiltroFeed.Todos) },
+                            iconoAccion = Icons.Filled.Search, tag = "vacio-siguiendo",
+                        )
+                        if (sugeridos.isNotEmpty()) Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Corredores para seguir", style = GType.titleMd, color = GColors.TextPrimary)
+                            sugeridos.forEach { (id, nombre) ->
+                                val sigo = id in siguiendo
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(GColors.C2Card).padding(12.dp).testTag("sugerido-$id"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    AvatarLetra(nombre, 40.dp)
+                                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                        Text(nombre, style = GType.labelLg, color = GColors.TextPrimary, maxLines = 1)
+                                        Text(handle(nombre), style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
+                                    }
+                                    com.gacelas.ui.components.BotonChipC2(if (sigo) "Siguiendo" else "Seguir", { vm.alternarSeguir(id) }, activo = sigo)
+                                }
+                            }
                         }
                     }
-                    Accion(if (gusta) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (gusta) "Quitar me gusta" else "Me gusta", if (gusta) androidx.compose.ui.graphics.Color(0xFFEC4899) else GColors.TextPrimary, "accion-like") { vm.alternarLike(p.id, onAviso) }
-                    Accion(Icons.AutoMirrored.Outlined.Chat, "Comentar", GColors.TextPrimary, "accion-comentar") { comentando = p }
-                    Accion(Icons.Filled.Repeat, if (p.compartida) "Dejar de compartir" else "Compartir en mi perfil", if (p.compartida) GColors.C2Menta else GColors.TextPrimary, "accion-repost") { vm.alternarCompartida(p.id, onAviso) }
-                    Spacer(Modifier.weight(1f))
-                    Accion(Icons.Filled.IosShare, "Compartir", GColors.TextPrimary, "accion-compartir") { onCompartir(texto) }
+                    FiltroFeed.Mias -> com.gacelas.ui.components.EstadoVacioC2(
+                        Icons.AutoMirrored.Filled.DirectionsRun, "Aún no tienes carreras públicas",
+                        "Cuando guardes una carrera aparecerá aquí con su ruta, sus datos y tus fotos.", tag = "vacio-mias",
+                    )
+                    else -> com.gacelas.ui.components.EstadoVacioC2(
+                        Icons.Filled.Image, "Haz la primera publicación",
+                        "Todavía nadie ha compartido nada. Sal a correr y comparte tu ruta con la comunidad.",
+                        accion = "Publicar", onAccion = publicar, tag = "vacio-feed",
+                    )
                 }
-                Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    if (likes > 0) Text(if (likes == 1) "1 me gusta" else likes.toString() + " me gusta", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, modifier = Modifier.testTag("post-likes"))
-                    Text(
-                        androidx.compose.ui.text.buildAnnotatedString {
-                            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(p.usuario ?: handle(p.autor).removePrefix("@")) }
-                            append("  " + p.titulo)
-                        },
-                        style = GType.bodyMd, color = GColors.TextPrimary,
-                    )
-                    if (p.distanciaKm > 0) Text(
-                        listOf(
-                            Unidades.texto(p.distanciaKm, m, 1) + " " + Unidades.etiquetaDistancia(m),
-                            formatearRitmo(Unidades.ritmo(p.ritmoSegKm, m)), formatearMs(p.segundos), "+" + p.desnivelM + " m",
-                        ).joinToString("  ·  "),
-                        style = GType.labelLg, color = GColors.C2Violeta, modifier = Modifier.testTag("metricas-post"),
-                    )
-                    val totalComentarios = p.comentariosBase + locales.size
-                    if (totalComentarios > 1) Text("Ver los " + totalComentarios + " comentarios", style = GType.bodyMd, color = GColors.C2Muted, modifier = Modifier.clickable { comentando = p }.testTag("ver-comentarios"))
-                    p.ultimoComentario?.let { (autor, cuerpo) ->
+            }
+            // La semana en Loja: tabla completa, tu puesto y corredores que aun no sigues.
+            val posicion = remember(semana) { com.gacelas.comunidad.domain.reglas.ComunidadSemana.posicion(semana) }
+            val zona = remember(todas, siguiendo) {
+                val desde = com.gacelas.actividad.domain.reglas.Estadisticas.inicioSemana(ahora)
+                todas.filter { !it.propia && it.autorId != null && it.autorId !in siguiendo }.groupBy { it.autorId!! }
+                    .map { (id, l) -> CorredorZona(id, l.first().autor, l.filter { it.inicioMs >= desde }.sumOf { it.distanciaKm }) }
+                    .sortedByDescending { it.km }.take(8)
+            }
+            val rutaDe = remember(lista, rutas) { lista.associate { it.id to com.gacelas.comunidad.domain.reglas.ComunidadSemana.rutaDeCarrera(it.puntos, it.distanciaKm, rutas) } }
+            val bloqueSemana: @Composable () -> Unit = {
+                BloqueSemana(enVivo, semana, posicion, zona, siguiendo, { c ->
+                    vm.alternarSeguir(c.id)
+                    if (c.id !in siguiendo) com.gacelas.ui.components.AvisosC2.mostrar("Ahora sigues a ${c.nombre}", error = false)
+                }, onEnVivo)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(GColors.C2Linea))
+            }
+            val kms = remember(lista) { lista.groupBy { if (it.propia) "yo" else it.autorId ?: it.autor }.mapValues { (_, l) -> l.sumOf { it.distanciaKm } } }
+            (if (primeraCarga) emptyList() else lista).forEachIndexed { indice, p ->
+                if (indice == 2 && paraTi) bloqueSemana()
+                val gusta = if (p.remota) p.meGusta else p.id in ajustes.likes
+                val likes = if (p.remota) p.likesBase else p.likesBase + if (gusta) 1 else 0
+                val locales = if (p.remota) emptyList() else ajustes.comentarios[p.id].orEmpty()
+                var menu by remember { mutableStateOf(false) }
+                val texto = "${p.titulo}: ${Unidades.texto(p.distanciaKm, m)} ${Unidades.etiquetaDistancia(m)} en ${formatearMs(p.segundos)} con Runcity"
+                val hilo = p.ultimoComentario != null
+                // Publicacion estilo Instagram: cabecera con avatar, media a todo el ancho (doble toque = me gusta),
+                // acciones debajo, me gusta en negrita y el pie con el autor y el titulo.
+                var corazon by remember { mutableStateOf(0) }
+                Column(Modifier.entradaLista(indice).fillMaxWidth().padding(bottom = 14.dp).testTag("post-c2")) {
+                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFA855F7), androidx.compose.ui.graphics.Color(0xFFEC4899)))).padding(2.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.clip(CircleShape).background(GColors.C2Bg).padding(2.dp)) { AvatarLetra(p.autor, 32.dp) }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(p.autor, style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                                Spacer(Modifier.width(6.dp))
+                                InsigniaNivel(nivelCorredor(p.autorKm ?: kms[if (p.propia) "yo" else p.autorId ?: p.autor] ?: 0.0))
+                            }
+                            Text((p.usuario?.let { "@" + it } ?: handle(p.autor)) + " · " + p.cuando, style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
+                        }
+                            Box {
+                                Icon(Icons.Filled.MoreHoriz, "Más opciones", tint = GColors.C2Muted, modifier = Modifier.size(18.dp).clickable { menu = true })
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    p.autorId?.let { autor ->
+                                        val sigo = autor in siguiendo
+                                        DropdownMenuItem(text = { Text(if (sigo) "Dejar de seguir" else "Seguir a ${p.autor}") }, onClick = {
+                                            menu = false
+                                            vm.alternarSeguir(autor)
+                                            if (!sigo) com.gacelas.ui.components.AvisosC2.mostrar("Ahora sigues a ${p.autor}", error = false)
+                                        })
+                                    }
+                                    DropdownMenuItem(text = { Text("Compartir") }, onClick = { menu = false; onCompartir(texto) })
+                                    if (p.propia && p.remota && onAgregarFotos != null) {
+                                        DropdownMenuItem(text = { Text("Agregar fotos") }, onClick = { menu = false; onAgregarFotos(p.id) })
+                                    }
+                                    DropdownMenuItem(text = { Text("Ocultar publicación") }, onClick = {
+                                        menu = false
+                                        vm.ocultar(p.id)
+                                        onAviso("Publicación oculta")
+                                    })
+                                    if (!p.propia && onReportar != null) {
+                                        DropdownMenuItem(text = { Text("Reportar publicación", color = GColors.C2Peligro) }, onClick = { menu = false; onReportar(p.id) })
+                                    }
+                                }
+                            }
+                    }
+                    Box(
+                        Modifier.fillMaxWidth().pointerInput(p.id, gusta) {
+                            detectTapGestures(onDoubleTap = {
+                                corazon++
+                                if (!gusta) vm.alternarLike(p.id, onAviso)
+                            })
+                        }.testTag("media-doble-toque"),
+                    ) {
+                        if (p.imagenes.isEmpty() && p.distanciaKm > 0) MediaCarrera(p, m, rutaDe[p.id], fotoRuta)
+                        else if (p.distanciaKm > 0 || p.imagenes.isNotEmpty()) MediaPost(p, imagen)
+                        else Box(Modifier.fillMaxWidth().aspectRatio(1.25f).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF2A0F45), androidx.compose.ui.graphics.Color(0xFF7B1FA2)))).padding(24.dp), contentAlignment = Alignment.Center) {
+                            Text(p.titulo, style = GType.headlineSm.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = GColors.TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                        CorazonDobleToque(corazon, Modifier.align(Alignment.Center))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        @Composable
+                        fun Accion(icono: androidx.compose.ui.graphics.vector.ImageVector, desc: String, color: androidx.compose.ui.graphics.Color, tag: String, cuenta: Int = 0, onClick: () -> Unit) {
+                            Row(Modifier.height(44.dp).clip(CircleShape).clickable(onClick = onClick).padding(horizontal = 9.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icono, desc, tint = color, modifier = Modifier.size(26.dp))
+                                if (cuenta > 0) Text(cuenta.toString(), style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = GColors.TextPrimary, modifier = Modifier.padding(start = 5.dp).clearAndSetSemantics {})
+                            }
+                        }
+                        Accion(if (gusta) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (gusta) "Quitar me gusta" else "Me gusta", if (gusta) androidx.compose.ui.graphics.Color(0xFFEC4899) else GColors.TextPrimary, "accion-like", likes) { vm.alternarLike(p.id, onAviso) }
+                        Accion(Icons.AutoMirrored.Outlined.Chat, "Comentar", GColors.TextPrimary, "accion-comentar", p.comentariosBase + locales.size) { comentando = p }
+                        Accion(Icons.Filled.Repeat, if (p.compartida) "Dejar de compartir" else "Compartir en mi perfil", if (p.compartida) GColors.C2Menta else GColors.TextPrimary, "accion-repost") { vm.alternarCompartida(p.id, onAviso) }
+                        Spacer(Modifier.weight(1f))
+                        Accion(Icons.Filled.IosShare, "Compartir", GColors.TextPrimary, "accion-compartir") { onCompartir(texto) }
+                    }
+                    Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (likes > 0) Text(if (likes == 1) "1 me gusta" else likes.toString() + " me gusta", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, modifier = Modifier.testTag("post-likes"))
                         Text(
                             androidx.compose.ui.text.buildAnnotatedString {
-                                withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(autor) }
-                                append("  " + cuerpo)
+                                withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(p.usuario ?: handle(p.autor).removePrefix("@")) }
+                                append("  " + p.titulo)
                             },
-                            style = GType.bodyMd, color = GColors.TextPrimary, maxLines = 2, modifier = Modifier.clickable { comentando = p },
+                            style = GType.bodyMd, color = GColors.TextPrimary,
                         )
+                        if (p.distanciaKm > 0 && p.imagenes.isNotEmpty()) Text(
+                            listOf(
+                                Unidades.texto(p.distanciaKm, m, 1) + " " + Unidades.etiquetaDistancia(m),
+                                formatearRitmo(Unidades.ritmo(p.ritmoSegKm, m)), formatearMs(p.segundos), "+" + p.desnivelM + " m",
+                            ).joinToString("  ·  "),
+                            style = GType.labelLg, color = GColors.C2Violeta, modifier = Modifier.testTag("metricas-post"),
+                        )
+                        val totalComentarios = p.comentariosBase + locales.size
+                        if (totalComentarios > 1) Text("Ver los " + totalComentarios + " comentarios", style = GType.bodyMd, color = GColors.C2Muted, modifier = Modifier.clickable { comentando = p }.testTag("ver-comentarios"))
+                        p.ultimoComentario?.let { (autor, cuerpo) ->
+                            Text(
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(autor) }
+                                    append("  " + cuerpo)
+                                },
+                                style = GType.bodyMd, color = GColors.TextPrimary, maxLines = 2, modifier = Modifier.clickable { comentando = p },
+                            )
+                        }
+                        locales.takeLast(2).forEach { Text("Tú  " + it, style = GType.bodyMd, color = GColors.TextSecondary) }
+                        if (totalComentarios == 0) Text("Añade un comentario...", style = GType.bodyMd, color = GColors.C2Muted, modifier = Modifier.clickable { comentando = p })
                     }
-                    locales.takeLast(2).forEach { Text("Tú  " + it, style = GType.bodyMd, color = GColors.TextSecondary) }
-                    if (totalComentarios == 0) Text("Añade un comentario...", style = GType.bodyMd, color = GColors.C2Muted, modifier = Modifier.clickable { comentando = p })
                 }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(GColors.C2Linea))
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(GColors.C2Linea))
+            if (paraTi && !primeraCarga && lista.size <= 2) bloqueSemana()
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -734,36 +774,6 @@ private fun MediaPost(p: Publicacion, imagen: @Composable (String, Modifier) -> 
         }
     }
 }
-
-/** Comunicado del club con el proximo encuentro y boton Asistire (event_rsvps). */
-@Composable
-private fun TarjetaClub(e: Evento, inscrito: Boolean, onAsistir: () -> Unit, onAbrir: () -> Unit) {
-    Tarjeta {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(GColors.Primary), contentAlignment = Alignment.Center) {
-                Text("RC", style = GType.labelLg, color = GColors.OnPrimary)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("Runcity Loja", style = GType.labelLg, color = GColors.TextPrimary)
-                Text("Comunicado oficial", style = GType.bodySm, color = GColors.TextSecondary)
-            }
-        }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(GColors.SurfaceLow).clickable(onClick = onAbrir).padding(12.dp)) {
-            Text(e.titulo, style = GType.titleMd, color = GColors.TextPrimary)
-            Text(e.descripcion, style = GType.bodySm, color = GColors.TextSecondary)
-            Text("${e.fecha}, ${e.hora}${if (e.ubicacion.isNotBlank()) " · ${e.ubicacion}" else ""}", style = GType.labelMd, color = GColors.Primary400)
-        }
-        Row(
-            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (inscrito) GColors.Secondary else GColors.Primary).clickable(onClick = onAsistir),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(if (inscrito) Icons.Filled.CheckCircle else Icons.Filled.EventAvailable, null, tint = GColors.OnPrimary, modifier = Modifier.size(18.dp))
-            Text(" ${if (inscrito) "Asistiré" else "Asistir"} (${e.participantes + if (inscrito) 1 else 0} confirmados)", style = GType.labelLg, color = GColors.OnPrimary)
-        }
-    }
-}
-
 
 /** Corazon que aparece y se desvanece al dar doble toque en la foto. */
 @Composable

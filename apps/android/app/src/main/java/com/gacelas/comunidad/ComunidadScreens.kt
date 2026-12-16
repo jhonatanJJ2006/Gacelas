@@ -31,7 +31,10 @@ import kotlinx.coroutines.flow.combine
 // el contenedor, los avisos (Toast) y el menu de compartir de Android.
 
 @Composable
-fun FeedScreen(onEventos: () -> Unit, onEnVivo: () -> Unit = {}, onClubes: (() -> Unit)? = null, onEvento: (String) -> Unit = { onEventos() }) {
+fun FeedScreen(
+    onEventos: () -> Unit, onEnVivo: () -> Unit = {}, onClubes: (() -> Unit)? = null, onEvento: (String) -> Unit = { onEventos() },
+    onClub: (String) -> Unit = {}, onNotificaciones: (() -> Unit)? = null,
+) {
     val alcance = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
     val c = contenedor()
@@ -56,6 +59,22 @@ fun FeedScreen(onEventos: () -> Unit, onEnVivo: () -> Unit = {}, onClubes: (() -
     val club = (if (c.feed != null) creados else eventos).filter { !it.yaPaso() }.minByOrNull { it.inicioMs ?: Long.MAX_VALUE }
     var reportando by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     reportando?.let { id -> com.gacelas.social.ModalReporte(id, c.social) { reportando = null } }
+    // Datos del rediseño: quien corre ahora, rutas para reconocer la de cada carrera y tus clubes.
+    val vivoVm = viewModel { c.listaEnVivoViewModel() }
+    val sesiones by vivoVm.sesiones.collectAsState()
+    val enVivo = remember(sesiones) { sesiones.orEmpty().filter { it.finMs == null } }
+    val flujoRutas = remember(c) { c.explorar?.rutas ?: kotlinx.coroutines.flow.MutableStateFlow(null) }
+    val remotas by flujoRutas.collectAsState()
+    val rutas = remember(remotas) {
+        com.gacelas.rutas.domain.modelo.RutasLoja.conOficiales(remotas.orEmpty()).map { r ->
+            com.gacelas.comunidad.domain.reglas.RutaReferencia(r.id, r.nombre, r.distanciaKm, r.oficial, r.puntos.map { (la, ln) -> com.gacelas.comunidad.domain.modelo.Coordenada(la, ln) })
+        }
+    }
+    val fotos = remember { mutableMapOf<String, String?>() }
+    val datosClubes by produceState<Pair<List<com.gacelas.comunidad.domain.modelo.Club>, Set<String>>?>(null, c.clubes) {
+        value = runCatching { c.clubes?.listar() }.getOrNull()
+    }
+    val proximos = remember(eventos, creados) { (if (c.feed != null) creados else eventos).filter { !it.yaPaso() }.sortedBy { it.inicioMs ?: Long.MAX_VALUE } }
     FeedContenido(
         vm, onEventos, onEnVivo, onCompartir = { context.compartir(it) }, onAviso = { context.aviso(it) }, onClubes = onClubes.takeIf { c.clubes != null },
         imagen = { url, mod -> FotoFeed(url, mod) },
@@ -68,6 +87,20 @@ fun FeedScreen(onEventos: () -> Unit, onEnVivo: () -> Unit = {}, onClubes: (() -
         inscritoClub = club?.id in inscritos,
         onAsistir = { club?.let { e -> alcance.launch { c.eventos.alternarInscripcion(e.id) } } },
         onEventoClub = { club?.let { onEvento(it.id) } },
+        enVivo = enVivo,
+        rutas = rutas,
+        fotoRuta = { id ->
+            if (id in fotos) fotos[id]
+            else c.explorar?.let { ex -> runCatching { ex.fotos(id).firstOrNull() }.getOrNull() }.also { fotos[id] = it }
+        },
+        clubes = datosClubes?.first.orEmpty(),
+        misClubes = datosClubes?.second.orEmpty(),
+        eventos = proximos,
+        inscritos = inscritos,
+        onAsistirEvento = { e -> alcance.launch { c.eventos.alternarInscripcion(e.id) } },
+        onEvento = onEvento,
+        onClub = onClub,
+        onNotificaciones = onNotificaciones,
     )
 }
 
