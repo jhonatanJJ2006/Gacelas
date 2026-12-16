@@ -243,3 +243,46 @@ export function retoMes(carreras: CarreraGuardada[], ahoraMs: number): RetoMes {
     diasRestantes: ultimo - a.getDate(),
   }
 }
+
+/**
+ * Ritmo medio (s/km) de cada una de las ultimas `semanas` semanas, de la mas antigua a la actual.
+ * Igual que ritmoPorSemana de Android (InicioTablero): solo carreras de mas de 0,2 km; null si
+ * esa semana no tiene datos.
+ */
+export function ritmoPorSemana(
+  carreras: CarreraGuardada[],
+  ahoraMs: number,
+  semanas = 8
+): (number | null)[] {
+  const actual = inicioSemana(ahoraMs)
+  const inicios: number[] = []
+  for (let i = semanas - 1; i >= 0; i--) {
+    const d = new Date(actual)
+    d.setDate(d.getDate() - 7 * i)
+    inicios.push(d.getTime())
+  }
+  return inicios.map((desde, i) => {
+    const hasta = inicios[i + 1] ?? desde + 7 * DIA_MS
+    let km = 0
+    let seg = 0
+    for (const c of carreras) {
+      if (c.inicioMs < desde || c.inicioMs >= hasta || c.distanciaKm <= 0.2 || c.segundos <= 0)
+        continue
+      km += c.distanciaKm
+      seg += c.segundos
+    }
+    return km > 0 ? Math.round(seg / km) : null
+  })
+}
+
+/** Carreras de cada dia (lunes a domingo) de la semana que contiene `ms`. */
+export function carrerasPorDiaSemana(carreras: CarreraGuardada[], ms: number): CarreraGuardada[][] {
+  const desde = inicioSemana(ms)
+  const hasta = desde + 7 * DIA_MS + 3_600_000
+  const dias: CarreraGuardada[][] = Array.from({ length: 7 }, () => [])
+  for (const c of carreras)
+    if (c.inicioMs >= desde && c.inicioMs < hasta && inicioSemana(c.inicioMs) === desde)
+      dias[diaSemana(c.inicioMs)]!.push(c)
+  for (const d of dias) d.sort((a, b) => a.inicioMs - b.inicioMs)
+  return dias
+}

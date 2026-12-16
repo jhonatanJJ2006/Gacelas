@@ -38,7 +38,7 @@ test('Inicio muestra el avatar 3D tambien sin red', async ({ page, context }) =>
 
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByTestId('inicio-escenario')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('inicio-escena')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByTestId('runner3d')).toHaveAttribute('data-listo', '1', { timeout: 30_000 })
   await expect
     .poll(() =>
