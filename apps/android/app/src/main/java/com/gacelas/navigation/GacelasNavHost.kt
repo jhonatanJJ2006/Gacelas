@@ -172,7 +172,7 @@ private fun NavGraphBuilder.principalGraph(nav: NavHostController) {
             onComunidad = { nav.irAPestana(Destinos.COMUNIDAD) }, onRutas = { nav.irAPestana(Destinos.RUTAS) }, onRuta = { nav.ir(Destinos.detalleRuta(it)) },
             onBuscar = { nav.ir(Destinos.BUSCADOR_RUTAS) }, onNotificaciones = { nav.ir(Destinos.NOTIFICACIONES) },
             onProgreso = { nav.irAPestana(Destinos.PERFIL) }, onMapaVivo = { nav.ir(Destinos.MAPA_VIVO) },
-            onSemana = { nav.ir(Destinos.SEMANA) }, onClima = { nav.ir(Destinos.CLIMA) }, onSeguridad = { nav.ir(Destinos.MAPA_SEGURIDAD) },
+            onSemana = { nav.ir(Destinos.SEMANA) }, onPasos = { nav.ir(Destinos.PASOS) }, onClima = { nav.ir(Destinos.CLIMA) }, onSeguridad = { nav.ir(Destinos.MAPA_SEGURIDAD) },
             onClubes = { nav.ir(Destinos.CLUBES) },
         )
     }
@@ -298,6 +298,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
     composable(Destinos.TERMINOS) { com.gacelas.legal.DocumentoLegalScreen(terminos = true, onAtras = { nav.atras() }) }
     composable(Destinos.POLITICA_PRIVACIDAD) { com.gacelas.legal.DocumentoLegalScreen(terminos = false, onAtras = { nav.atras() }) }
     composable(Destinos.SEMANA) { com.gacelas.inicio.SemanaScreen(onAtras = { nav.atras() }, onCorrer = { nav.ir(Destinos.CORRER) }, onCarrera = { nav.ir(Destinos.detalleCarrera(it)) }) }
+    composable(Destinos.PASOS) { com.gacelas.inicio.PasosScreen(onAtras = { nav.atras() }) }
     composable(Destinos.CLIMA) { com.gacelas.inicio.ClimaScreen(onAtras = { nav.atras() }, onRuta = { nav.ir(Destinos.detalleRuta(it)) }) }
     composable(Destinos.MAPA_SEGURIDAD) { com.gacelas.seguridad.MapaSeguridadScreen(onAtras = { nav.atras() }) }
     composable(Destinos.MAPA_VIVO) { com.gacelas.vivo.MapaVivoScreen(onAtras = { nav.atras() }, onPrivacidad = { nav.ir(Destinos.PRIVACIDAD) }) }

@@ -15,6 +15,7 @@ object Destinos {
     const val PERFIL = "perfil"
 
     const val SEMANA = "inicio/semana"
+    const val PASOS = "inicio/pasos"
     const val CLIMA = "inicio/clima"
     const val MAPA_SEGURIDAD = "inicio/seguridad"
 
@@ -77,7 +78,7 @@ object Destinos {
         CORRER, CARRERA_EN_CURSO, CRONOMETRO, RESUMEN,
         BUSCADOR_RUTAS, NAVEGACION, DETALLE_EVENTO, EN_VIVO, DETALLE_EN_VIVO, DETALLE_RUTA, CREAR_RUTA, CLUBES, DETALLE_CLUB, EVENTO_EN_VIVO,
         EDITAR_PERFIL, AVATAR, LOGROS,
-        SEMANA, CLIMA, MAPA_SEGURIDAD,
+        SEMANA, PASOS, CLIMA, MAPA_SEGURIDAD,
         AJUSTES, PRIVACIDAD, CONFIG_NOTIFICACIONES, NOTIFICACIONES, BRUJULA, MAPAS_OFFLINE,
         MAPA_VIVO, TERMINOS, POLITICA_PRIVACIDAD,
     )

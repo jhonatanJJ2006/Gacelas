@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,13 +53,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gacelas.actividad.domain.reglas.Racha
@@ -74,7 +68,6 @@ import com.gacelas.seguridad.domain.ResumenZona
 import com.gacelas.shared.decimalEs
 import com.gacelas.tracking.Unidades
 import com.gacelas.tracking.formatearRitmo
-import com.gacelas.ui.components.AnilloC2
 import com.gacelas.ui.components.BotonVidrio
 import com.gacelas.ui.components.ChipVidrio
 import com.gacelas.ui.components.CifraTablero
@@ -88,7 +81,6 @@ import com.gacelas.ui.components.spAcotado
 import com.gacelas.ui.components.vidrioC2
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
-import com.gacelas.ui.theme.SpaceGrotesk
 import kotlinx.coroutines.launch
 
 /**
@@ -145,6 +137,11 @@ fun InicioTablero(
     onEventos: (() -> Unit)? = null,
     /** Eventos proximos conocidos (con servidor o creados); null si no se sabe. */
     eventosProximos: Int? = null,
+    /** Pasos del dia (sensor del telefono); null oculta el widget (sin sensor o en pruebas). */
+    pasos: PasosInicio? = null,
+    /** Pide el permiso de actividad fisica cuando el widget de pasos lo necesita. */
+    onActivarPasos: () -> Unit = {},
+    onPasos: () -> Unit = {},
 ) {
     val scroll = rememberScrollState()
     val alcance = rememberCoroutineScope()
@@ -217,13 +214,15 @@ fun InicioTablero(
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Entrada escalonada de los widgets, igual que las listas del resto de la app (MovimientoC2).
             avisoPendientes()
-            Box(Modifier.entradaEscalonada(4)) {
-                ResumenPulsoC2(
-                    decimalEs(Unidades.distancia(semana.km, m)), Unidades.etiquetaDistancia(m), metaKm, semana.carreras, racha.diaria,
-                    onCorrer = onCorrer, onRutas = onRutas, onEventos = onEventos, onClubes = onClubes, onSemana = onSemana,
-                )
-            }
-            Box(Modifier.entradaEscalonada(4)) { WidgetSemana(semana, hoy, m, metaKm, kmPorDia, onSemana) }
+            // Resumen compacto: la semana y los pasos de hoy en una sola fila; cada tarjeta abre su detalle.
+            FilaResumenInicio(
+                km = decimalEs(Unidades.distancia(semana.km, m)), unidad = Unidades.etiquetaDistancia(m), metaKm = metaKm, kmSemana = semana.km,
+                carreras = semana.carreras,
+                diasCorridos = semana.diasCorridos + kmPorDia.indices.filter { (kmPorDia.getOrNull(it) ?: 0.0) > 0 },
+                hoy = hoy, onSemana = onSemana, pasos = pasos, onPasos = onPasos, onActivarPasos = onActivarPasos,
+                modifier = Modifier.entradaEscalonada(4),
+            )
+            Box(Modifier.entradaEscalonada(4)) { AccesosInicio(onCorrer = onCorrer, onRutas = onRutas, onEventos = onEventos, onClubes = onClubes) }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).entradaEscalonada(5), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WidgetC2("Racha", Modifier.weight(1f).fillMaxHeight(), onClick = onRacha, tag = "widget-racha", descripcion = "Ver tu racha") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -336,51 +335,6 @@ private fun TarjetaRutaDelDia(ruta: Ruta?, nota: String?, seguridad: String?, m:
     }
 }
 
-@Composable
-private fun WidgetSemana(semana: ResumenSemana, hoy: Int, m: Boolean, metaKm: Int?, kmPorDia: List<Double>, onProgreso: () -> Unit) {
-    val km = Unidades.distancia(semana.km, m)
-    WidgetC2("Esta semana", Modifier.fillMaxWidth(), onClick = onProgreso, tag = "widget-semana", descripcion = "Ver tu progreso semanal") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (metaKm != null && metaKm > 0) {
-                val p = (semana.km / metaKm).toFloat().coerceIn(0f, 1f)
-                AnilloC2(p, tamano = 96.dp, grosor = 11.dp) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(com.gacelas.ui.movimiento.textoContado("${(p * 100).toInt()}%"), style = androidx.compose.ui.text.TextStyle(fontFamily = SpaceGrotesk, fontSize = 22.sp), color = GColors.TextPrimary)
-                        Text("de $metaKm ${Unidades.etiquetaDistancia(m)}", style = GType.bodySm.copy(fontSize = 9.5.sp), color = GColors.TextPrimary.copy(alpha = 0.6f), maxLines = 1)
-                    }
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CifraTablero(decimalEs(km), Unidades.etiquetaDistancia(m), tamano = 44, tag = "semana-km")
-                val falta = metaKm?.let { it - semana.km }
-                Text(
-                    buildAnnotatedString {
-                        when {
-                            falta == null -> append("${semana.carreras} carrera${if (semana.carreras == 1) "" else "s"} esta semana")
-                            falta <= 0 -> withStyle(SpanStyle(color = GColors.C2Menta, fontWeight = FontWeight.Bold)) { append("Meta semanal cumplida") }
-                            else -> { append("Te faltan "); withStyle(SpanStyle(color = GColors.TextPrimary, fontWeight = FontWeight.Bold)) { append("${decimalEs(Unidades.distancia(falta, m))} ${Unidades.etiquetaDistancia(m)}") }; append(" para tu meta.") }
-                        }
-                    }, style = GType.bodySm.copy(fontSize = 11.5.sp), color = GColors.TextPrimary.copy(alpha = 0.7f),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("L", "M", "X", "J", "V", "S", "D").forEachIndexed { i, d ->
-                        val corrido = i in semana.diasCorridos || (kmPorDia.getOrNull(i) ?: 0.0) > 0
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            val forma = RoundedCornerShape(6.dp)
-                            Box(
-                                Modifier.fillMaxWidth().aspectRatio(1.15f).clip(forma)
-                                    .background(if (corrido) GradienteC2 else Brush.linearGradient(listOf(GColors.TextPrimary.copy(alpha = 0.08f), GColors.TextPrimary.copy(alpha = 0.08f))))
-                                    .then(if (i == hoy && !corrido) Modifier.border(1.5.dp, GColors.C2Violeta, forma) else Modifier)
-                                    .semantics { contentDescription = "$d ${if (corrido) "corrido" else "sin carrera"}" },
-                            )
-                            Text(d, style = GType.labelMd.copy(fontSize = 9.sp), color = GColors.TextPrimary.copy(alpha = 0.55f))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun WidgetClima(horas: List<HoraClima>, onCorrer: () -> Unit, modifier: Modifier) {
@@ -504,51 +458,14 @@ private fun mesTexto(aaaaMm: String): String {
 }
 
 
-/**
- * Tarjeta resumen de alto contraste (referencia: tablero Pulso y la app bancaria del pin): fondo negro con
- * un resplandor violeta, el total de la semana en grande, dos datos y accesos circulares debajo.
- */
+/** Accesos circulares de Inicio (Rutas, Eventos, Clubes y Correr), debajo de la fila de resumen. */
 @Composable
-private fun ResumenPulsoC2(
-    km: String, unidad: String, metaKm: Number?, carreras: Int, racha: Int,
-    onCorrer: () -> Unit, onRutas: () -> Unit, onEventos: (() -> Unit)?, onClubes: () -> Unit, onSemana: () -> Unit,
-) {
-    val forma = RoundedCornerShape(26.dp)
-    Column(Modifier.fillMaxWidth().testTag("inicio-resumen-pulso"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(
-            Modifier.fillMaxWidth().clip(forma)
-                .background(Brush.linearGradient(listOf(Color(0xFF14091F), Color(0xFF2A0F45), Color(0xFF7B1FA2)), start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(900f, 700f)))
-                .border(1.dp, Color(0x55C084FC), forma)
-                .clickable(role = Role.Button, onClickLabel = "Ver tu semana", onClick = onSemana)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("TOTAL ESTA SEMANA", style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = Color.White.copy(alpha = 0.72f))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(km, style = GType.headlineLg.copy(fontWeight = FontWeight.Black), color = Color.White, modifier = Modifier.testTag("resumen-km"))
-                Text(" " + unidad, style = GType.titleMd, color = Color(0xFFE9D5FF), modifier = Modifier.padding(bottom = 4.dp))
-            }
-            Text(
-                if (metaKm != null && metaKm.toDouble() > 0) "Meta de la semana: " + decimalEs(metaKm.toDouble()) + " " + unidad else "Sigue sumando kilómetros",
-                style = GType.bodySm, color = Color.White.copy(alpha = 0.7f),
-            )
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(carreras.toString() to (if (carreras == 1) "Carrera" else "Carreras"), racha.toString() to (if (racha == 1) "Día de racha" else "Días de racha")).forEach { (v, e) ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0x400B0813)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp)).padding(12.dp),
-                    ) {
-                        Text(v, style = GType.titleMd.copy(fontWeight = FontWeight.Black), color = Color.White)
-                        Text(e, style = GType.labelMd, color = Color.White.copy(alpha = 0.72f))
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            AccesoCircular(Icons.Filled.Map, "Rutas", onRutas, "acceso-rutas")
-            if (onEventos != null) AccesoCircular(Icons.Filled.Event, "Eventos", onEventos, "acceso-eventos")
-            AccesoCircular(Icons.Filled.Groups, "Clubes", onClubes, "acceso-clubes")
-            AccesoCircular(Icons.Filled.LocalFireDepartment, "Correr", onCorrer, "acceso-correr", destacado = true)
-        }
+private fun AccesosInicio(onCorrer: () -> Unit, onRutas: () -> Unit, onEventos: (() -> Unit)?, onClubes: () -> Unit) {
+    Row(Modifier.fillMaxWidth().testTag("inicio-accesos"), horizontalArrangement = Arrangement.SpaceEvenly) {
+        AccesoCircular(Icons.Filled.Map, "Rutas", onRutas, "acceso-rutas")
+        if (onEventos != null) AccesoCircular(Icons.Filled.Event, "Eventos", onEventos, "acceso-eventos")
+        AccesoCircular(Icons.Filled.Groups, "Clubes", onClubes, "acceso-clubes")
+        AccesoCircular(Icons.Filled.LocalFireDepartment, "Correr", onCorrer, "acceso-correr", destacado = true)
     }
 }
 
