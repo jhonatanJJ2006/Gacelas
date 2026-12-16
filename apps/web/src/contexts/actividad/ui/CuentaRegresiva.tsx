@@ -36,7 +36,8 @@ export const LINEAS_VELOCIDAD = Array.from({ length: 9 }, (_, i) => {
 /** Esquinas cortadas de la marca (arriba a la izquierda y abajo a la derecha). */
 const CORTE =
   '[clip-path:polygon(14px_0,100%_0,100%_calc(100%-14px),calc(100%-14px)_100%,0_100%,0_14px)]'
-const NUMERO = 'font-display leading-none whitespace-nowrap -skew-x-[11deg] text-[clamp(150px,44vw,280px)]'
+const NUMERO =
+  'font-display leading-none whitespace-nowrap -skew-x-[11deg] text-[clamp(150px,44vw,280px)]'
 
 /**
  * Cuenta regresiva previa a la carrera (3, 2, 1, ¡YA!). Pantalla completa oscura con las rayas de
