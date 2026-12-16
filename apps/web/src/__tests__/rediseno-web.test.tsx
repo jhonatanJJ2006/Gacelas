@@ -159,7 +159,7 @@ describe('piezas del rediseno', () => {
     expect(screen.queryByRole('combobox', { name: 'Buscar' })).not.toBeInTheDocument()
   })
 
-  it('Perfil: el periodo filtra las cifras y Actividades pagina de 10 en 10', async () => {
+  it('Perfil: el periodo filtra las cifras y Carreras pagina de 10 en 10', async () => {
     const dia = 86_400_000
     const carreras = Array.from({ length: 12 }, (_, i) =>
       carreraPrueba({
@@ -176,7 +176,7 @@ describe('piezas del rediseno', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Todo' }))
     expect(cifras).toHaveTextContent('12 carreras, desde el inicio')
     expect(screen.getAllByTestId('carrera-guardada')).toHaveLength(5)
-    await userEvent.click(screen.getByRole('tab', { name: /Actividades/ }))
+    await userEvent.click(screen.getByRole('tab', { name: /Carreras/ }))
     expect(screen.getAllByTestId('carrera-guardada')).toHaveLength(10)
     expect(screen.getByText('Página 1 de 2')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))

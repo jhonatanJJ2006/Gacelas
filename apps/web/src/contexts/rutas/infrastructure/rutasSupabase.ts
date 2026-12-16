@@ -270,4 +270,18 @@ export class SupabaseExplorarRepository implements ExplorarRepository {
       .from('route_runs')
       .insert({ route_id: rutaId, user_id: user.id, activity_id: actividadId })
   }
+
+  async misCorridas() {
+    const user = await usuario(this.sb)
+    if (!user) return {}
+    const { data, error } = await this.sb
+      .from('route_runs')
+      .select('activity_id, route_id')
+      .eq('user_id', user.id)
+    if (error) throw error
+    const mapa: Record<string, string> = {}
+    for (const f of (data ?? []) as { activity_id: string | null; route_id: string }[])
+      if (f.activity_id) mapa[f.activity_id] = f.route_id
+    return mapa
+  }
 }

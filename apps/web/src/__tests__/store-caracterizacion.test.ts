@@ -113,6 +113,7 @@ function conBackend(sesion: Perfil | null = perfil('ana@x.ec')) {
       subirFoto: vi.fn(async () => {}),
       corredores: vi.fn(async () => ({ lista: [], total: 0 })),
       registrarCorrida: vi.fn(async () => {}),
+      misCorridas: vi.fn(async () => ({ c0: 'r1' })),
     },
   }
   return { r, cambiarSesion: (p: Perfil | null) => alCambiar?.(p) }
@@ -204,6 +205,7 @@ describe('caracterizacion del estado de la app', () => {
     estado().elegirRutaActiva('r9')
     await estado().guardarCarrera(carrera('c1'))
     expect(r.explorar.registrarCorrida).toHaveBeenCalledWith('r9', 'c1')
+    expect(estado().corridasRuta).toMatchObject({ c1: 'r9' })
     expect(estado().rutaActivaId).toBeNull()
     expect(estado().rachaServidor).toEqual(racha(5, 3))
     expect(estado().carreras.map((c) => c.id)).toEqual(['c1'])

@@ -51,6 +51,8 @@ export interface EstadoRutas {
   elegirRutaActiva(id: string | null): void
   /** Registra la carrera como corrida de la ruta activa y la deja de elegir. */
   registrarCorridaActiva(carreraId: string): Promise<void>
+  /** Ruta que siguio cada carrera del usuario: id de carrera -> id de ruta. */
+  corridasRuta: Record<string, string>
   /** Repositorio de rutas (fotos, corredores); undefined sin servidor. */
   explorar(): ExplorarRepository | undefined
 }
@@ -62,14 +64,17 @@ export const useRutas = create<EstadoRutas>((set, get) => ({
   rutasSociales: false,
   cargandoRutas: false,
   rutaActivaId: null,
+  corridasRuta: {},
   elegirRutaActiva: (id) => set({ rutaActivaId: id }),
   explorar: () => repos.explorar,
   async refrescarRutas() {
     if (!repos.explorar) return set({ rutas: conOficiales(rutasMock), rutasSociales: false })
     if (!get().rutasSociales) set({ cargandoRutas: true })
-    const [rutas, rutasMeGusta] = await Promise.all([
+    const conSesion = !!enlaces.sesion()
+    const [rutas, rutasMeGusta, corridas] = await Promise.all([
       repos.explorar.listar().catch(() => null),
-      enlaces.sesion() ? repos.explorar.meGusta().catch(() => []) : Promise.resolve([]),
+      conSesion ? repos.explorar.meGusta().catch(() => []) : Promise.resolve([]),
+      conSesion ? repos.explorar.misCorridas().catch(() => null) : Promise.resolve(null),
     ])
     // Sin rutas en el servidor (o sin red) se muestran las de ejemplo.
     set({
@@ -77,6 +82,7 @@ export const useRutas = create<EstadoRutas>((set, get) => ({
       rutasMeGusta,
       rutasSociales: rutas !== null,
       cargandoRutas: false,
+      ...(corridas ? { corridasRuta: { ...get().corridasRuta, ...corridas } } : {}),
     })
   },
   async alternarMeGustaRuta(id) {
@@ -114,7 +120,7 @@ export const useRutas = create<EstadoRutas>((set, get) => ({
   async registrarCorridaActiva(carreraId) {
     const ruta = get().rutaActivaId
     if (!ruta) return
-    set({ rutaActivaId: null })
+    set((s) => ({ rutaActivaId: null, corridasRuta: { ...s.corridasRuta, [carreraId]: ruta } }))
     await repos.explorar?.registrarCorrida(ruta, carreraId).catch(() => undefined)
   },
   async alternarRutaGuardada(id) {

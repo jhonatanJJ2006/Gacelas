@@ -76,6 +76,8 @@ class SupabaseExplorarRepository(
     override val rutas: StateFlow<List<Ruta>?> = _rutas
     private val _meGusta = MutableStateFlow<Set<String>>(emptySet())
     override val meGusta: StateFlow<Set<String>> = _meGusta
+    private val _corridas = MutableStateFlow<Map<String, String>>(emptyMap())
+    override val corridas: StateFlow<Map<String, String>> = _corridas
 
     override suspend fun refrescar() {
         val yo = uid()
@@ -96,6 +98,11 @@ class SupabaseExplorarRepository(
         }
         if (yo != null) runCatching { backend.select("route_likes", mapOf("user_id" to yo)) }
             .onSuccess { f -> _meGusta.value = f.mapNotNull { it.texto("route_id") }.toSet() }
+        // Que ruta siguio cada carrera (la tarjeta del Perfil muestra la foto de esa ruta).
+        if (yo != null) runCatching { backend.select("route_runs", mapOf("user_id" to yo)) }
+            .onSuccess { f ->
+                _corridas.value = _corridas.value + f.mapNotNull { o -> o.texto("activity_id")?.let { a -> o.texto("route_id")?.let { a to it } } }
+            }
     }
 
     override suspend fun cercanas(lat: Double, lng: Double): Map<String, Double> = runCatching {
@@ -175,6 +182,7 @@ class SupabaseExplorarRepository(
     }.getOrDefault(emptyList<Pair<String, Int>>() to 0)
 
     override suspend fun registrarCorrida(rutaId: String, actividadId: String) {
+        _corridas.value = _corridas.value + (actividadId to rutaId)
         val yo = uid() ?: return
         runCatching { backend.insert("route_runs", listOf(JsonObject(mapOf("route_id" to JsonPrimitive(rutaId), "user_id" to JsonPrimitive(yo), "activity_id" to JsonPrimitive(actividadId))))) }
             .onFailure { offline?.let { it.encolar(OperacionRuta("corrida", rutaId, actividadId = actividadId)); alEncolar() } }
