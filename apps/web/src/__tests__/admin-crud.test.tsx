@@ -34,6 +34,34 @@ describe('CRUD del panel: validacion', () => {
     ).toBe(true)
   })
 
+  it('evento pagado: cuenta para transferir en campos separados', () => {
+    const base = { title: 'Nocturna', es_pagado: true, precio: 12 }
+    expect(sinErrores(validarEvento(base))).toBe(true)
+    const mal = validarEvento({
+      ...base,
+      pago_numero_cuenta: 'abc',
+      pago_identificacion: '123',
+    })
+    expect(mal.pago_numero_cuenta).toBeTruthy()
+    expect(mal.pago_identificacion).toBeTruthy()
+    expect(
+      sinErrores(
+        validarEvento({
+          ...base,
+          pago_banco: 'Banco de Loja',
+          pago_tipo_cuenta: 'ahorros',
+          pago_numero_cuenta: '2900 123 456',
+          pago_titular: 'Runcity',
+          pago_identificacion: '1190012345001',
+        })
+      )
+    ).toBe(true)
+    // En un evento gratis la cuenta no se valida: se borra al guardar.
+    expect(
+      sinErrores(validarEvento({ title: 'Nocturna', es_pagado: false, pago_identificacion: '1' }))
+    ).toBe(true)
+  })
+
   it('ruta, club y perfil siguen las restricciones de la base', () => {
     expect(
       validarRuta({ name: 'Jipiro', distance_km: 0, difficulty: 'Fácil' }).distance_km

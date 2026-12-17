@@ -99,6 +99,7 @@ fun ComunidadIos(ruta: String, navegar: (String) -> Unit, atras: () -> Unit, onC
             EventosContenido(
                 vm, eventos, inscritos, conClubes = c.clubes != null, clubId = clubId,
                 onEvento = { navegar(Destinos.detalleEvento(it)) }, onClubes = { navegar(Destinos.CLUBES) }, onAviso = AvisoIos::mostrar,
+                onCompartir = ::compartirIos,
             )
         }
         ruta == Destinos.NOTIFICACIONES -> {

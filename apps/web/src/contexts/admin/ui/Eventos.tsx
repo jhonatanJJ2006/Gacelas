@@ -541,6 +541,11 @@ function TarjetaEvento({
         <FechaSobreFoto iso={e.starts_at} />
       </span>
       <span className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
+        {e.is_official && (
+          <ChipApp color="violeta" sobreFoto>
+            Gacelas oficial
+          </ChipApp>
+        )}
         <ChipApp color={estado.color} sobreFoto>
           {estado.texto}
         </ChipApp>

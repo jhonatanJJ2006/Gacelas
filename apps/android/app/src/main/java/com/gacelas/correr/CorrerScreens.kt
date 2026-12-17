@@ -8,6 +8,7 @@ import com.gacelas.ui.movimiento.entradaEscalonada
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.filled.Layers
@@ -106,7 +107,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.widthIn
@@ -265,13 +268,6 @@ fun CorrerScreen(onCerrar: () -> Unit, onEmpezar: () -> Unit, onRuta: (String) -
             }
         }
     }
-    val senal = when {
-        !permiso -> "Permiso de ubicación pendiente"
-        precision == null -> "Buscando señal GPS..."
-        precision!! <= 10f -> "Señal fuerte (±${precision!!.toInt()} m)"
-        precision!! <= 30f -> "Señal media (±${precision!!.toInt()} m)"
-        else -> "Señal débil (±${precision!!.toInt()} m)"
-    }
     val ajustesCorrer by ajustesState()
     var cuenta by remember { mutableStateOf<Int?>(null) }
     val consentimientos = contenedor().consentimientos
@@ -291,16 +287,10 @@ fun CorrerScreen(onCerrar: () -> Unit, onEmpezar: () -> Unit, onRuta: (String) -
             scopeGps.launch { consentimientos.registrar(com.gacelas.legal.TipoConsentimiento.GpsCarrera, true); iniciar() }
         },
     )
-    // Al terminar la cuenta la capa sigue visible hasta que entra la carrera: antes se quitaba primero
-    // (cuenta = null) y durante la transicion asomaba un cuadro de "¿Listo para correr?". [arrancada]
-    // evita arrancar dos veces si se toca "Empezar ya" justo cuando la cuenta llega a cero.
+    // [arrancada] evita arrancar dos veces si se toca "Empezar ya" justo cuando la cuenta llega a cero.
     var arrancada by remember { mutableStateOf(false) }
-    cuenta?.let { total ->
-        CuentaRegresivaC2(total, onTerminar = {
-            if (!arrancada) { arrancada = true; empezarCarrera(context, tracker); onEmpezar() }
-        })
-        return
-    }
+    // Centro del boton Empezar en coordenadas de la raiz: de ahi nace el circulo que abre la cuenta.
+    var origenCuenta by remember { mutableStateOf<Offset?>(null) }
     val pedirPermisoOEmpezar = {
         if (!permiso) {
             launcher.launch(permisosCarrera())
@@ -317,36 +307,38 @@ fun CorrerScreen(onCerrar: () -> Unit, onEmpezar: () -> Unit, onRuta: (String) -
         }
         Unit
     }
-    var listo by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val pedirUbicacion = com.gacelas.ui.rememberPedirUbicacion { u ->
         permiso = true
         posicion = u
     }
-    if (!listo) {
+    // La cuenta se dibuja encima de la pantalla (no la reemplaza): asi el circulo que sale del boton
+    // la va descubriendo, y al terminar sigue tapando todo hasta que entra la carrera.
+    Box(Modifier.fillMaxSize()) {
         ListoParaCorrer(
-            permiso = permiso, senal = senal, precision = precision, notificaciones = notificaciones,
-            onActivarNotificaciones = activarNotificaciones, onCerrar = onCerrar, onGps = pedirUbicacion,
-            onContinuar = { if (permiso) listo = true else pedirUbicacion() },
+            permiso = permiso, precision = precision, posicion = posicion, notificaciones = notificaciones,
+            onActivarNotificaciones = activarNotificaciones, onCerrar = onCerrar,
+            onEmpezar = { origen -> origenCuenta = origen; pedirPermisoOEmpezar() },
+            onUbicacion = pedirUbicacion, onRuta = onRuta, onPrivacidad = onPrivacidad,
         )
-        return
+        cuenta?.let { total ->
+            CuentaRegresivaC2(total, origen = origenCuenta, onTerminar = {
+                if (!arrancada) { arrancada = true; empezarCarrera(context, tracker); onEmpezar() }
+            })
+        }
     }
-    androidx.activity.compose.BackHandler { listo = false }
-    PreCarrera(
-        permiso = permiso, precision = precision, posicion = posicion, notificaciones = notificaciones,
-        onActivarNotificaciones = activarNotificaciones, onCerrar = onCerrar, onEmpezar = pedirPermisoOEmpezar,
-        onPermiso = { launcher.launch(permisosCarrera()) }, onRuta = onRuta, onPrivacidad = onPrivacidad,
-    )
 }
 
 /**
- * Correr, pre-carrera (rediseno movil): mapa a pantalla completa con la posicion y la ruta segura del
- * dia, y una hoja inferior pegada al borde con la ruta, el objetivo, el estado de Voz, En vivo y SOS, y
- * el boton EMPEZAR. Todo sale de datos reales: ajustes, historial y la ruta sugerida.
+ * Antes de correr: una sola pantalla con el estado del GPS, los tres modos (Ruta del dia, Objetivo y
+ * Libre) con su detalle debajo, Voz, En vivo y SOS, el efecto sobre la meta semanal, la cuenta
+ * regresiva y EMPEZAR. Reemplaza el paso "Listo para correr" y el mapa con la hoja de modos. Usa el
+ * fondo de la cuenta 3 2 1 (rayas finas y banda diagonal) para que el paso a la cuenta sea continuo.
+ * Todo sale de datos reales: ajustes, historial y la ruta sugerida.
  */
 @Composable
-private fun PreCarrera(
+private fun ListoParaCorrer(
     permiso: Boolean, precision: Float?, posicion: Pair<Double, Double>?, notificaciones: Boolean,
-    onActivarNotificaciones: () -> Unit, onCerrar: () -> Unit, onEmpezar: () -> Unit, onPermiso: () -> Unit,
+    onActivarNotificaciones: () -> Unit, onCerrar: () -> Unit, onEmpezar: (Offset?) -> Unit, onUbicacion: () -> Unit,
     onRuta: (String) -> Unit, onPrivacidad: () -> Unit,
 ) {
     val c = contenedor()
@@ -374,95 +366,115 @@ private fun PreCarrera(
     val trazoRuta = remember(ruta) { ruta?.puntos?.ifEmpty { null } ?: ruta?.let { com.gacelas.rutas.infrastructure.TrazosRutas.puntos[it.id] }.orEmpty() }
     val objetivo = ObjetivoCarrera.de(ajustes.objetivoTipo, ajustes.objetivoValor)
     val elegir = { o: ObjetivoCarrera -> ajustesVm.actualizar { it.copy(objetivoTipo = o.tipo.clave, objetivoValor = o.valor) } }
-    // Modo elegido en la hoja: Ruta del dia (sigue la ruta segura), Objetivo (distancia, tiempo o ritmo) o Libre.
+    // Modo elegido: Ruta del dia (sigue la ruta segura), Objetivo (distancia, tiempo o ritmo) o Libre.
     // Sin eleccion explicita: la ruta del dia si existe; si no, el objetivo guardado o Libre.
-    var modoElegido by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var modoElegido by rememberSaveable { mutableStateOf<String?>(null) }
     val modo = modoElegido ?: when { ruta != null -> "ruta"; objetivo.tipo != ObjetivoCarrera.Tipo.Libre -> "objetivo"; else -> "libre" }
-    var editarObjetivo by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var vista3d by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ajustes.vistaMapa3d) }
-    var reportar by remember { mutableStateOf(false) }
     val conRuta = modo == "ruta" && ruta != null
+    // Coordenadas del boton Empezar, para que el circulo de la cuenta nazca de su centro.
+    val boton = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     Box(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo).testTag("pantalla-correr")) {
-        val plan = trazoRuta.map { org.maplibre.android.geometry.LatLng(it.first, it.second) }
-        val controles: @Composable BoxScope.(() -> Unit, () -> Unit, Float, Boolean) -> Unit = { recentrar, norte, rumbo, siguiendo ->
-            ControlesMapaCorrer(vista3d, { vista3d = it; ajustesVm.actualizar { a -> a.copy(vistaMapa3d = it) } }, recentrar, norte, rumbo, siguiendo, onReportar = { reportar = true })
-        }
-        MapaGacelas(
-            posicion?.let { listOf(org.maplibre.android.geometry.LatLng(it.first, it.second)) }.orEmpty(), Modifier.fillMaxSize(),
-            seguir = posicion != null, zoom = 15f, modo3d = vista3d, plan = if (modo == "libre") emptyList() else plan, controles = false, avisoArriba = 110.dp,
-            controlesPropios = controles,
-        ) {
-            com.gacelas.ui.components.MapaEsquemaC2(if (modo == "libre") emptyList() else trazoRuta, Modifier.fillMaxSize(), yo = posicion ?: trazoRuta.getOrNull((trazoRuta.size * 0.3).toInt()),
-                margenArriba = 70.dp, margenAbajo = 400.dp)
-            Box(Modifier.fillMaxSize()) { controles({}, {}, 0f, true) }
-        }
-        if (reportar) com.gacelas.seguridad.ui.HojaReportarIncidente(posicion, onCerrar = { reportar = false })
-        // Encima del mapa: volver y estado del GPS.
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.gacelas.ui.components.BotonVolverMapa(onCerrar)
-                val (texto, color) = when {
-                    !permiso -> "Ubicación sin permiso" to GColors.C2Peligro
-                    precision == null -> "Buscando señal GPS" to GColors.C2Muted
-                    precision <= 30f -> "GPS listo · ± ${precision.toInt()} m" to GColors.C2Menta
-                    else -> "GPS débil · ± ${precision.toInt()} m" to com.gacelas.ui.components.Tablero.Ambar
-                }
-                com.gacelas.ui.components.ChipVidrio(texto, onClick = { if (!permiso) onPermiso() }, punto = color, tag = "chip-gps-correr")
-            }
-            if (!notificaciones) com.gacelas.core.notificaciones.AvisoNotificacionesBloqueadas(
-                "Puedes correr igual, pero no verás la notificación con tiempo, distancia y los botones Pausar/Terminar.",
-                onActivarNotificaciones,
-            )
-        }
-        com.gacelas.ui.components.HojaTablero(Modifier.align(Alignment.BottomCenter).verticalScroll(rememberScrollState()), tag = "hoja-correr") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                com.gacelas.ui.components.RotuloWidget("Elige cómo corres", Modifier.weight(1f))
-                Text("Editar", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.C2Violeta,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { editarObjetivo = true }.padding(horizontal = 6.dp, vertical = 4.dp).testTag("correr-editar"))
-            }
-            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val objetivoVisible = if (objetivo.tipo == ObjetivoCarrera.Tipo.Libre) ObjetivoCarrera.predeterminado(ObjetivoCarrera.Tipo.Distancia, ritmoMedio) else objetivo
-                if (ruta != null) ModoCorrer("Ruta del día", "${ruta.nombre.substringBefore(' ').take(10)} · ${Unidades.texto(ruta.distanciaKm, m, 1).replace('.', ',')} ${Unidades.etiquetaDistancia(m)}", Icons.Filled.Map, modo == "ruta", Modifier.weight(1f), "modo-ruta") {
-                    modoElegido = "ruta"; elegir(ObjetivoCarrera(ObjetivoCarrera.Tipo.Distancia, (ruta.distanciaKm * 1000).toInt().coerceAtLeast(1000)))
-                }
-                ModoCorrer("Objetivo", "${objetivoVisible.tipo.titulo} ${objetivoVisible.valorTexto(m)}", Icons.Filled.Flag, modo == "objetivo", Modifier.weight(1f), "modo-objetivo") {
-                    if (modo == "objetivo") editarObjetivo = true else { modoElegido = "objetivo"; elegir(objetivoVisible) }
-                }
-                ModoCorrer("Libre", "Sin meta", Icons.Filled.PlayArrow, modo == "libre", Modifier.weight(1f), "modo-libre") {
-                    modoElegido = "libre"; elegir(ObjetivoCarrera(ObjetivoCarrera.Tipo.Libre, 0))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EstadoTablero("Voz", if (ajustes.anunciosVoz) "Cada km" else "Apagada", Icons.AutoMirrored.Filled.VolumeUp, ajustes.anunciosVoz, Modifier.weight(1f), "estado-voz") {
-                    ajustesVm.actualizar { it.copy(anunciosVoz = !it.anunciosVoz) }
-                }
-                EstadoTablero("En vivo", when (ajustes.compartirEnVivo) { true -> "Seguidores"; false -> "No compartes"; null -> "Se pregunta" }, Icons.Filled.Sensors,
-                    ajustes.compartirEnVivo == true, Modifier.weight(1f), "estado-en-vivo", onPrivacidad)
-                EstadoTablero("SOS", if (ajustes.contactosEmergencia.isEmpty()) "Solo 911" else "${ajustes.contactosEmergencia.size} contacto${if (ajustes.contactosEmergencia.size == 1) "" else "s"}",
-                    Icons.Filled.Shield, true, Modifier.weight(1f), "estado-sos", onPrivacidad)
-            }
-            // Efecto real sobre la meta semanal y la racha.
-            val meta = ajustes.metaKmSemana.toDouble()
-            val corrioHoy = racha.ultimoDiaMs?.let { com.gacelas.actividad.domain.reglas.Rachas.inicioDia(it) == com.gacelas.actividad.domain.reglas.Rachas.inicioDia(ahora) } == true
-            val sumaKm = if (modo != "libre" && objetivo.tipo == ObjetivoCarrera.Tipo.Distancia) objetivo.valor / 1000.0 else null
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GColors.TextPrimary.copy(alpha = 0.06f)).border(1.dp, GColors.TextPrimary.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 9.dp).testTag("efecto-meta"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        FondoAntesDeCorrer()
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 8.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Icon(Icons.Filled.EmojiEvents, null, tint = GColors.Alerta, modifier = Modifier.size(16.dp))
-                Text(
-                    buildString {
-                        if (sumaKm != null) append("Con ${Unidades.texto(sumaKm, m, 1)} ${Unidades.etiquetaDistancia(m)} llegas a ${Unidades.texto(semana.km + sumaKm, m, 1)} de ${Unidades.texto(meta, m, 0)} ${Unidades.etiquetaDistancia(m)} esta semana".replace('.', ','))
-                        else append("Llevas ${Unidades.texto(semana.km, m, 1)} de ${Unidades.texto(meta, m, 0)} ${Unidades.etiquetaDistancia(m)} esta semana".replace('.', ','))
-                        append(if (corrioHoy) ". Hoy ya sumaste a tu racha." else if (racha.diaria > 0) " y mantienes tu racha de ${racha.diaria} días." else ".")
-                    },
-                    style = GType.bodySm.copy(fontSize = 11.5.sp), color = GColors.TextPrimary.copy(alpha = 0.85f),
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    BotonCerrar(onCerrar)
+                    Spacer(Modifier.weight(1f))
+                    val (texto, color) = when {
+                        !permiso -> "Activar ubicación" to GColors.C2Peligro
+                        precision == null -> "Buscando señal GPS" to GColors.C2Muted
+                        precision <= 30f -> "GPS listo · ± ${precision.toInt()} m" to GColors.C2Menta
+                        else -> "GPS débil · ± ${precision.toInt()} m" to com.gacelas.ui.components.Tablero.Ambar
+                    }
+                    com.gacelas.ui.components.ChipVidrio(texto, onClick = { if (!permiso || precision == null) onUbicacion() }, punto = color, tag = "chip-gps-correr")
+                }
+                if (!notificaciones) com.gacelas.core.notificaciones.AvisoNotificacionesBloqueadas(
+                    "Puedes correr igual, pero no verás la notificación con tiempo, distancia y los botones Pausar/Terminar.",
+                    onActivarNotificaciones,
                 )
+                Column(Modifier.fillMaxWidth().testTag("listo-para-correr"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "PREPÁRATE",
+                        style = GType.labelMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = androidx.compose.ui.unit.TextUnit(0.32f, androidx.compose.ui.unit.TextUnitType.Em)),
+                        color = GColors.C2Violeta,
+                    )
+                    Text(
+                        "¿LISTO PARA\nCORRER?",
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                            fontSize = 46.sp, lineHeight = 50.sp,
+                        ),
+                        color = GColors.TextPrimary,
+                    )
+                    Text("Elige cómo corres y arranca cuando quieras.", style = GType.bodyMd, color = com.gacelas.ui.components.Tablero.Texto2)
+                }
+                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val objetivoVisible = if (objetivo.tipo == ObjetivoCarrera.Tipo.Libre) ObjetivoCarrera.predeterminado(ObjetivoCarrera.Tipo.Distancia, ritmoMedio) else objetivo
+                    if (ruta != null) ModoCorrer("Ruta del día", "${Unidades.texto(ruta.distanciaKm, m, 1).replace('.', ',')} ${Unidades.etiquetaDistancia(m)} segura", Icons.Filled.Map, modo == "ruta", Modifier.weight(1f), "modo-ruta") {
+                        modoElegido = "ruta"; elegir(ObjetivoCarrera(ObjetivoCarrera.Tipo.Distancia, (ruta.distanciaKm * 1000).toInt().coerceAtLeast(1000)))
+                    }
+                    ModoCorrer("Objetivo", "${objetivoVisible.tipo.titulo} ${objetivoVisible.valorTexto(m)}", Icons.Filled.Flag, modo == "objetivo", Modifier.weight(1f), "modo-objetivo") {
+                        if (modo != "objetivo") { modoElegido = "objetivo"; elegir(objetivoVisible) }
+                    }
+                    ModoCorrer("Libre", "Sin meta", Icons.Filled.PlayArrow, modo == "libre", Modifier.weight(1f), "modo-libre") {
+                        modoElegido = "libre"; elegir(ObjetivoCarrera(ObjetivoCarrera.Tipo.Libre, 0))
+                    }
+                }
+                // Detalle del modo elegido, en el mismo lugar: cambia con un fundido corto.
+                val escalaMov = com.gacelas.ui.movimiento.Mov.escala
+                androidx.compose.animation.AnimatedContent(
+                    targetState = if (conRuta) "ruta" else if (modo == "objetivo") "objetivo" else "libre",
+                    transitionSpec = {
+                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween((220 * escalaMov).toInt().coerceAtLeast(1))) togetherWith
+                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween((140 * escalaMov).toInt().coerceAtLeast(1)))
+                    },
+                    label = "detalle-modo",
+                ) { detalle ->
+                    when (detalle) {
+                        "ruta" -> if (ruta != null) PanelRutaCorrer(ruta.nombre, trazoRuta, ruta.distanciaKm, ritmoMedio, m) { onRuta(ruta.id) }
+                        "objetivo" -> PanelObjetivoCorrer(objetivo, ritmoMedio, m) { elegir(it) }
+                        else -> PanelLibreCorrer()
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EstadoTablero("Voz", if (ajustes.anunciosVoz) "Cada km" else "Apagada", Icons.AutoMirrored.Filled.VolumeUp, ajustes.anunciosVoz, Modifier.weight(1f), "estado-voz") {
+                        ajustesVm.actualizar { it.copy(anunciosVoz = !it.anunciosVoz) }
+                    }
+                    EstadoTablero("En vivo", when (ajustes.compartirEnVivo) { true -> "Seguidores"; false -> "No compartes"; null -> "Se pregunta" }, Icons.Filled.Sensors,
+                        ajustes.compartirEnVivo == true, Modifier.weight(1f), "estado-en-vivo", onPrivacidad)
+                    EstadoTablero("SOS", if (ajustes.contactosEmergencia.isEmpty()) "Solo 911" else "${ajustes.contactosEmergencia.size} contacto${if (ajustes.contactosEmergencia.size == 1) "" else "s"}",
+                        Icons.Filled.Shield, true, Modifier.weight(1f), "estado-sos", onPrivacidad)
+                }
+                // Efecto real sobre la meta semanal y la racha.
+                val meta = ajustes.metaKmSemana.toDouble()
+                val corrioHoy = racha.ultimoDiaMs?.let { com.gacelas.actividad.domain.reglas.Rachas.inicioDia(it) == com.gacelas.actividad.domain.reglas.Rachas.inicioDia(ahora) } == true
+                val sumaKm = if (modo != "libre" && objetivo.tipo == ObjetivoCarrera.Tipo.Distancia) objetivo.valor / 1000.0 else null
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GColors.TextPrimary.copy(alpha = 0.06f)).border(1.dp, GColors.TextPrimary.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp).testTag("efecto-meta"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Filled.EmojiEvents, null, tint = GColors.Alerta, modifier = Modifier.size(16.dp))
+                    Text(
+                        buildString {
+                            if (sumaKm != null) append("Con ${Unidades.texto(sumaKm, m, 1)} ${Unidades.etiquetaDistancia(m)} llegas a ${Unidades.texto(semana.km + sumaKm, m, 1)} de ${Unidades.texto(meta, m, 0)} ${Unidades.etiquetaDistancia(m)} esta semana".replace('.', ','))
+                            else append("Llevas ${Unidades.texto(semana.km, m, 1)} de ${Unidades.texto(meta, m, 0)} ${Unidades.etiquetaDistancia(m)} esta semana".replace('.', ','))
+                            append(if (corrioHoy) ". Hoy ya sumaste a tu racha." else if (racha.diaria > 0) " y mantienes tu racha de ${racha.diaria} días." else ".")
+                        },
+                        style = GType.bodySm.copy(fontSize = 11.5.sp), color = GColors.TextPrimary.copy(alpha = 0.85f),
+                    )
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Abajo, siempre a la vista: la cuenta regresiva y EMPEZAR.
+            val seg = ajustes.cuentaRegresivaSeg
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
                 // Cuenta regresiva real (ajustes): tocar cambia entre 0, 3, 5 y 10 s.
-                val seg = ajustes.cuentaRegresivaSeg
                 Column(
                     Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(GColors.TextPrimary.copy(alpha = 0.07f)).border(1.dp, GColors.TextPrimary.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
                         .clickable(onClickLabel = "Cambiar cuenta regresiva") {
@@ -471,35 +483,199 @@ private fun PreCarrera(
                         }.testTag("correr-cuenta"),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(if (seg == 0) "YA" else "$seg", style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 22.sp), color = GColors.TextPrimary)
+                    Text(if (seg == 0) "YA" else "$seg", style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 24.sp), color = GColors.TextPrimary)
                     Text(if (seg == 0) "SIN CUENTA" else "SEG", style = GType.labelMd.copy(fontSize = 8.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = GColors.TextPrimary.copy(alpha = 0.6f), maxLines = 1)
                 }
-                com.gacelas.ui.components.BotonTablero(
-                    when {
-                        !permiso -> "Dar permiso"
-                        conRuta -> "Empezar ruta"
-                        else -> "Empezar"
-                    },
-                    onEmpezar, Modifier.weight(1f), alto = 64.dp, tag = "boton-empezar",
-                )
-            }
-        }
-        if (editarObjetivo) com.gacelas.ui.components.HojaC2(onCerrar = { editarObjetivo = false }) { Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).testTag("hoja-objetivo"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Tu objetivo", style = GType.headlineSm, color = GColors.TextPrimary)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ObjetivoCarrera.Tipo.entries.forEach { t ->
-                    val elegido = objetivo.tipo == t
-                    val o = if (elegido) objetivo else ObjetivoCarrera.predeterminado(t, ritmoMedio)
-                    com.gacelas.ui.components.OpcionTarjetaC2(t.titulo, o.valorTexto(m), elegido, { elegir(o); modoElegido = if (t == ObjetivoCarrera.Tipo.Libre) "libre" else "objetivo" }, Modifier.weight(1f), tag = "objetivo-${t.clave}")
+                val etiqueta = when {
+                    !permiso -> "Dar permiso"
+                    conRuta -> "Empezar ruta"
+                    modo == "objetivo" && objetivo.activo -> "Empezar · ${objetivo.valorTexto(m)}"
+                    else -> "Empezar"
                 }
+                BotonEmpezarCorrer(
+                    etiqueta,
+                    Modifier.weight(1f).onGloballyPositioned { boton[0] = it },
+                ) { onEmpezar(boton[0]?.takeIf { it.isAttached }?.boundsInRoot()?.center) }
             }
-            if (objetivo.activo) AjusteObjetivo(objetivo, m) { elegir(it) }
-            com.gacelas.ui.components.BotonTablero("Listo", { editarObjetivo = false }, icono = null, tag = "objetivo-listo")
-        } }
+            Text(
+                "Toca la cuenta para cambiarla: sin cuenta, 3, 5 o 10 s",
+                style = GType.bodySm.copy(fontSize = 11.sp), color = GColors.TextPrimary.copy(alpha = 0.5f),
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+            )
+        }
     }
 }
 
-/** Tarjeta de modo de la hoja de Correr (activa en degradado). */
+/** Fondo de "Antes de correr": el de la cuenta 3 2 1 (resplandor, rayas finas y banda diagonal tenue). */
+@Composable
+private fun FondoAntesDeCorrer() {
+    val raya = GColors.TextPrimary.copy(alpha = if (GColors.claro) 0.05f else 0.035f)
+    val violeta = GColors.C2Violeta
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(
+            androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(violeta.copy(alpha = 0.16f), Color.Transparent),
+                center = Offset(size.width * 0.8f, size.height * 0.12f), radius = size.width * 0.9f,
+            ),
+        )
+        val paso = 34.dp.toPx()
+        val desvio = size.height * 0.40f
+        var x = 0f
+        while (x < size.width + desvio) {
+            drawLine(raya, Offset(x, 0f), Offset(x - desvio, size.height), strokeWidth = 2.dp.toPx())
+            x += paso
+        }
+        rotate(-18f) {
+            drawRect(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x147B1FA2), Color(0x14EC4899))),
+                topLeft = Offset(-size.width * 0.4f, size.height * 0.58f),
+                size = androidx.compose.ui.geometry.Size(size.width * 1.8f, 130.dp.toPx()),
+            )
+        }
+    }
+}
+
+/** Superficie de los paneles de detalle del modo. */
+@Composable
+private fun PanelCorrer(tag: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val forma = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(forma).background(com.gacelas.ui.components.Tablero.FondoWidget)
+            .border(1.dp, com.gacelas.ui.components.Tablero.WidgetBorde, forma).testTag(tag).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+    )
+}
+
+/** Ruta del dia: miniatura del trazo, nombre, distancia, tiempo estimado a su ritmo y "Ver ruta". */
+@Composable
+private fun PanelRutaCorrer(nombre: String, trazo: List<Pair<Double, Double>>, km: Double, ritmoMedio: Int?, m: Boolean, onVer: () -> Unit) {
+    PanelCorrer("panel-ruta") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            com.gacelas.ui.components.MapaEsquemaC2(trazo, Modifier.size(88.dp).clip(RoundedCornerShape(14.dp)), grosor = 3.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("RUTA DEL DÍA", style = GType.labelMd.copy(fontSize = 10.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = GColors.C2Violeta)
+                Text(nombre, style = GType.titleMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val minutos = (km * (ritmoMedio ?: 390) / 60.0).toInt().coerceAtLeast(1)
+                Text(
+                    "${Unidades.texto(km, m, 1).replace('.', ',')} ${Unidades.etiquetaDistancia(m)} · unos $minutos min a tu ritmo",
+                    style = GType.bodySm, color = com.gacelas.ui.components.Tablero.Texto2,
+                )
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Ruta segura hoy", style = GType.labelMd.copy(fontSize = 10.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.C2Menta,
+                        modifier = Modifier.clip(CircleShape).background(GColors.C2Menta.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "Ver ruta", style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.C2Violeta,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onVer).padding(horizontal = 6.dp, vertical = 4.dp).testTag("correr-ver-ruta"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Objetivo: Distancia, Tiempo o Ritmo y el valor con menos y mas, sin hoja aparte. */
+@Composable
+private fun PanelObjetivoCorrer(objetivo: ObjetivoCarrera, ritmoMedio: Int?, m: Boolean, onCambiar: (ObjetivoCarrera) -> Unit) {
+    val actual = if (objetivo.activo) objetivo else ObjetivoCarrera.predeterminado(ObjetivoCarrera.Tipo.Distancia, ritmoMedio)
+    PanelCorrer("panel-objetivo") {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GColors.TextPrimary.copy(alpha = 0.06f)).padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            listOf(ObjetivoCarrera.Tipo.Distancia, ObjetivoCarrera.Tipo.Tiempo, ObjetivoCarrera.Tipo.Ritmo).forEach { t ->
+                val elegido = actual.tipo == t
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                        .then(if (elegido) Modifier.background(com.gacelas.ui.components.GradienteC2) else Modifier)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onCambiar(if (elegido) actual else ObjetivoCarrera.predeterminado(t, ritmoMedio)) }
+                        .semantics { selected = elegido }.testTag("objetivo-${t.clave}").padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        t.titulo, style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                        color = if (elegido) Color.White else GColors.TextPrimary.copy(alpha = 0.7f),
+                    )
+                }
+            }
+        }
+        val (paso, min, max) = when (actual.tipo) {
+            ObjetivoCarrera.Tipo.Distancia -> Triple(1000, 1000, 42_000)
+            ObjetivoCarrera.Tipo.Tiempo -> Triple(5 * 60, 10 * 60, 300 * 60)
+            ObjetivoCarrera.Tipo.Ritmo -> Triple(5, 150, 900)
+            ObjetivoCarrera.Tipo.Libre -> Triple(0, 0, 0)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BotonPasoObjetivo(Icons.Filled.Remove, "Menos", "objetivo-menos") { onCambiar(actual.copy(valor = (actual.valor - paso).coerceIn(min, max))) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    actual.valorTexto(m),
+                    style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 40.sp, lineHeight = 46.sp),
+                    color = GColors.TextPrimary, modifier = Modifier.testTag("objetivo-valor"),
+                )
+                Text(
+                    when (actual.tipo) {
+                        ObjetivoCarrera.Tipo.Ritmo -> "por ${Unidades.etiquetaDistancia(m)}, de media"
+                        ObjetivoCarrera.Tipo.Tiempo -> "de carrera"
+                        else -> "para hoy"
+                    },
+                    style = GType.bodySm, color = com.gacelas.ui.components.Tablero.Texto2,
+                )
+            }
+            BotonPasoObjetivo(Icons.Filled.Add, "Más", "objetivo-mas") { onCambiar(actual.copy(valor = (actual.valor + paso).coerceIn(min, max))) }
+        }
+    }
+}
+
+@Composable
+private fun BotonPasoObjetivo(icono: ImageVector, descripcion: String, tag: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(GColors.TextPrimary.copy(alpha = 0.08f)).border(1.dp, GColors.TextPrimary.copy(alpha = 0.14f), CircleShape)
+            .clickable(onClickLabel = descripcion, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icono, contentDescription = descripcion, tint = GColors.TextPrimary, modifier = Modifier.size(22.dp)) }
+}
+
+/** Libre: sin meta, solo se graba. */
+@Composable
+private fun PanelLibreCorrer() {
+    PanelCorrer("panel-libre") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            com.gacelas.ui.components.IconoCirculo(Icons.Filled.Timer, GColors.C2Violeta.copy(alpha = 0.18f), GColors.C2Violeta, 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Corre sin meta", style = GType.titleMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = GColors.TextPrimary)
+                Text("Se graban el tiempo, la distancia y el ritmo. Terminas cuando quieras.", style = GType.bodySm, color = com.gacelas.ui.components.Tablero.Texto2)
+            }
+        }
+    }
+}
+
+/** EMPEZAR con las esquinas cortadas de la marca, en el degradado morado a magenta de la cuenta. */
+@Composable
+private fun BotonEmpezarCorrer(texto: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(64.dp)
+            .shadow(14.dp, FormaCorteCuenta, ambientColor = GColors.C2Morado, spotColor = GColors.C2Morado)
+            .clip(FormaCorteCuenta)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF7B1FA2), Color(0xFFA855F7), Color(0xFFEC4899))))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).testTag("boton-empezar")
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            com.gacelas.ui.components.TextoAjustableC2(
+                texto.uppercase(),
+                androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 24.sp, letterSpacing = 0.sp),
+                Color.White, minimo = 0.5f,
+            )
+        }
+    }
+}
+
+/** Tarjeta de modo de Antes de correr (activa en degradado). */
 @Composable
 private fun ModoCorrer(titulo: String, detalle: String, icono: ImageVector, activo: Boolean, modifier: Modifier, tag: String, onClick: () -> Unit) {
     val forma = RoundedCornerShape(20.dp)
@@ -515,7 +691,7 @@ private fun ModoCorrer(titulo: String, detalle: String, icono: ImageVector, acti
     }
 }
 
-/** Estado tocable (Voz, En vivo, SOS) de la hoja de Correr. */
+/** Estado tocable (Voz, En vivo, SOS) de Antes de correr. */
 @Composable
 private fun EstadoTablero(titulo: String, detalle: String, icono: ImageVector, activo: Boolean, modifier: Modifier, tag: String, onClick: () -> Unit) {
     val forma = RoundedCornerShape(16.dp)
@@ -528,105 +704,6 @@ private fun EstadoTablero(titulo: String, detalle: String, icono: ImageVector, a
         Column {
             com.gacelas.ui.components.TextoAjustableC2(titulo, GType.labelLg.copy(fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), GColors.TextPrimary, minimo = 0.6f)
             com.gacelas.ui.components.TextoAjustableC2(detalle, GType.bodySm.copy(fontSize = 10.5.sp), GColors.TextPrimary.copy(alpha = 0.6f), minimo = 0.6f)
-        }
-    }
-}
-
-/** Columna de controles del mapa de Correr: MAPA (centrar, norte, 3D/2D) y REPORTAR debajo. */
-@Composable
-private fun BoxScope.ControlesMapaCorrer(vista3d: Boolean, onVista: (Boolean) -> Unit, recentrar: () -> Unit, norte: () -> Unit, rumbo: Float, siguiendo: Boolean, onReportar: () -> Unit) {
-    Column(
-        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 64.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        com.gacelas.correr.GrupoControlesC4("Mapa") {
-            com.gacelas.correr.ControlEtiquetadoC4("Centrar", "Centrar el mapa en tu posición", recentrar, "boton-recentrar", activo = !siguiendo) {
-                Icon(Icons.Filled.MyLocation, null, tint = GColors.TextPrimary, modifier = Modifier.size(20.dp))
-            }
-            com.gacelas.correr.ControlEtiquetadoC4("Norte", "Orientar el mapa al norte", norte, "boton-brujula") {
-                Icon(Icons.Filled.Navigation, null, tint = GColors.TextPrimary, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = -rumbo })
-            }
-            com.gacelas.correr.SelectorVistaC4(vista3d, onVista)
-        }
-        com.gacelas.ui.components.BotonReportarMapa(onReportar)
-    }
-}
-
-/** Ajuste fino del objetivo elegido: menos y mas. */
-@Composable
-private fun AjusteObjetivo(o: ObjetivoCarrera, m: Boolean, onCambiar: (ObjetivoCarrera) -> Unit) {
-    val (paso, min, max) = when (o.tipo) {
-        ObjetivoCarrera.Tipo.Distancia -> Triple(1000, 1000, 42_000)
-        ObjetivoCarrera.Tipo.Tiempo -> Triple(5 * 60, 10 * 60, 300 * 60)
-        ObjetivoCarrera.Tipo.Ritmo -> Triple(5, 150, 900)
-        ObjetivoCarrera.Tipo.Libre -> Triple(0, 0, 0)
-    }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("${o.tipo.titulo}: ${o.valorTexto(m)}", style = GType.labelLg, color = GColors.TextPrimary, modifier = Modifier.weight(1f).testTag("objetivo-valor"))
-        com.gacelas.ui.components.BotonChipC2("Menos", { onCambiar(o.copy(valor = (o.valor - paso).coerceIn(minOf(min, max), maxOf(min, max)))) }, activo = true)
-        com.gacelas.ui.components.BotonChipC2("Más", { onCambiar(o.copy(valor = (o.valor + paso).coerceIn(minOf(min, max), maxOf(min, max)))) })
-    }
-}
-
-@Composable
-private fun FilaDato(etiqueta: String, valor: String) {
-    Row(Modifier.fillMaxWidth()) {
-        Text(etiqueta, style = GType.bodyMd, color = GColors.TextSecondary, modifier = Modifier.weight(1f))
-        Text(valor, style = GType.labelLg, color = GColors.TextPrimary)
-    }
-}
-
-/**
- * Paso previo a la carrera (vuelve la pantalla "Listo para correr" de antes del rediseno 0.9.16):
- * estado del GPS con su precision, datos de la grabacion, la semana y el boton para seguir.
- * Sin permiso o con el GPS apagado lo pide con el dialogo nativo que sale desde abajo.
- */
-@Composable
-private fun ListoParaCorrer(
-    permiso: Boolean, senal: String, precision: Float?, notificaciones: Boolean,
-    onActivarNotificaciones: () -> Unit, onCerrar: () -> Unit, onGps: () -> Unit, onContinuar: () -> Unit,
-) {
-    val carreras by com.gacelas.ui.carrerasState()
-    val ajustes by ajustesState()
-    val racha = com.gacelas.ui.rachaState()
-    val ahora = remember { System.currentTimeMillis() }
-    val semana = remember(carreras) { com.gacelas.actividad.domain.reglas.Estadisticas.semana(carreras, ahora) }
-    PantallaCompleta {
-        BotonCerrar(onCerrar)
-        Column(Modifier.fillMaxWidth().testTag("listo-para-correr"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            com.gacelas.ui.components.IlustracionVacio(Icons.AutoMirrored.Filled.DirectionsRun, 150.dp)
-            Text("¿LISTO PARA CORRER?", style = GType.headlineLg, color = GColors.TextPrimary, textAlign = TextAlign.Center)
-            Text("Activa el GPS y comienza a grabar tu carrera", style = GType.bodyLg, color = GColors.C2Muted, textAlign = TextAlign.Center)
-        }
-        val gpsListo = permiso && precision != null
-        val colorGps = if (gpsListo) GColors.Secondary500 else GColors.Primary500
-        TarjetaC2(fondo = colorGps.copy(alpha = 0.12f), borde = colorGps, onClick = if (gpsListo) null else onGps, modifier = Modifier.testTag("tarjeta-gps")) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                com.gacelas.ui.components.IconoCirculo(if (permiso) Icons.Filled.GpsFixed else Icons.Filled.GpsOff, colorGps.copy(alpha = 0.25f), colorGps, 44.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(if (permiso) "GPS activado" else "Activar GPS", style = GType.titleMd, color = GColors.TextPrimary)
-                    Text(senal, style = GType.bodySm, color = colorGps)
-                }
-                if (gpsListo) Icon(Icons.Filled.CheckCircle, null, tint = colorGps)
-                else Text("ACTIVAR", style = GType.labelLg, color = colorGps)
-            }
-        }
-        TarjetaC2 {
-            FilaDato("Tipo de actividad", "Carrera")
-            FilaDato("Ubicación", "Loja, Ecuador")
-            FilaDato("Grabación", if (permiso) "GPS en primer plano" else "Requiere permiso")
-            FilaDato("Esta semana", "${semana.carreras} de ${ajustes.metaSemanal} carreras")
-            FilaDato("Racha", if (racha.diaria == 0) "Empieza hoy" else "${racha.diaria} ${if (racha.diaria == 1) "día" else "días"}")
-            FilaDato("Cuenta regresiva", if (ajustes.cuentaRegresivaSeg > 0) "${ajustes.cuentaRegresivaSeg} s" else "Sin cuenta")
-        }
-        if (!notificaciones) com.gacelas.core.notificaciones.AvisoNotificacionesBloqueadas(
-            "Puedes correr igual, pero no verás la notificación con tiempo, distancia y los botones Pausar/Terminar.",
-            onActivarNotificaciones,
-        )
-        Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.testTag("listo-continuar")) { BotonRedondo(Icons.Filled.PlayArrow, if (permiso) "Continuar" else "Dar permiso de ubicación", Color(0xFF7B1FA2), 112.dp, onContinuar) }
-            Text(if (permiso) "Toca para elegir el modo y empezar" else "Toca para dar permiso de ubicación", style = GType.labelLg, color = GColors.TextSecondary)
         }
     }
 }
@@ -681,6 +758,34 @@ internal object CuentaRegresivaTexto {
             letterSpacing = 0.sp,
         )
     }
+
+    /** Lo que tarda el circulo que sale del boton Empezar en cubrir la pantalla. */
+    const val MS_REVELADO = 420
+
+    /** Lo que tarda el morado del "¡YA!" en llenar la pantalla desde el centro. */
+    const val MS_YA_ONDA = 460
+
+    /**
+     * Banda diagonal continua: baja de 0,58 a 0,42 de la pantalla a lo largo de toda la cuenta, sin
+     * saltos por segundo (la web hace lo mismo con transform). Con un solo numero queda en 0,5.
+     */
+    fun bandaContinua(total: Int, ms: Long): Float {
+        if (total <= 1) return 0.5f
+        val avance = (ms.coerceAtLeast(0L) / 1000f / (total - 1)).coerceIn(0f, 1f)
+        return 0.58f - avance * 0.16f
+    }
+
+    /** Llenado (0 a 1) de la barra [i]: se llena de forma continua durante su segundo, como una barra de progreso. */
+    fun llenadoBarra(ms: Long, i: Int): Float = (ms.coerceAtLeast(0L) / 1000f - i).coerceIn(0f, 1f)
+
+    /** Milisegundos desde que entro el numero visible (o el "¡YA!") a los [ms] desde el inicio. */
+    fun msDelPaso(total: Int, ms: Long): Long {
+        val t = ms.coerceAtLeast(0L)
+        return if (t >= total * 1000L) t - total * 1000L else t % 1000L
+    }
+
+    /** Curva de salida rapida y llegada suave (cubica), para entradas y salidas sin tirones. */
+    fun suave(x: Float): Float { val c = 1f - x.coerceIn(0f, 1f); return 1f - c * c * c }
 }
 
 private val CuentaOscuro = Color(0xFF0B0813)
@@ -699,33 +804,50 @@ private val FormaBarraCuenta = androidx.compose.foundation.shape.GenericShape { 
 
 /**
  * Cuenta regresiva 3, 2, 1, ¡YA! (paridad con apps/web/.../CuentaRegresiva.tsx). Pantalla completa oscura
- * con las rayas de Gacelas; el numero gigante en cursiva entra desde la derecha mientras el anterior sale
- * desenfocado por la izquierda, con lineas de velocidad y una banda morada que sube cada segundo. En el
- * "¡YA!" toda la pantalla se vuelve morada con el texto oscuro. Tic y vibracion corta por numero; silbato
- * y vibracion larga al arrancar (sonidos sintetizados, ver SonidoCuenta). El tiempo se mide desde el
- * inicio (no se acumulan retrasos). Con animaciones reducidas los numeros cambian sin moverse.
+ * con las rayas de Gacelas. Se abre con un circulo que sale del boton Empezar ([origen], en coordenadas
+ * de la raiz). Un solo reloj (withFrameNanos) mueve todo y el estado se lee en la fase de dibujo, asi
+ * que nada recompone por cuadro: el numero entra desde la derecha y sigue deslizandose y achicandose
+ * suave todo su segundo; el anterior sale por la izquierda sin desenfoque; la banda morada sube de
+ * forma continua y las barras se llenan como una barra de progreso. En el "¡YA!" el morado llena la
+ * pantalla desde el centro. Tic y vibracion corta por numero; silbato y vibracion larga al arrancar
+ * (SonidoCuenta). El tiempo se mide desde el inicio (no se acumulan retrasos). Con animaciones
+ * reducidas no hay circulo y los numeros cambian sin moverse.
  */
 @Composable
-internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
+internal fun CuentaRegresivaC2(total: Int, origen: Offset? = null, onTerminar: () -> Unit) {
     val escalaMov = com.gacelas.ui.movimiento.Mov.escala
+    val mover = escalaMov > 0f
     val context = LocalContext.current
     val sonido = remember { SonidoCuenta(context) }
     DisposableEffect(Unit) { onDispose { sonido.liberar() } }
     val terminar by androidx.compose.runtime.rememberUpdatedState(onTerminar)
     val terminado = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val cerrar = remember { { if (terminado.compareAndSet(false, true)) terminar() } }
+    // Reloj unico de la cuenta (ms desde que empezo el 3) y avance del circulo de entrada (0 a 1).
+    val reloj = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val revelado = remember { androidx.compose.runtime.mutableFloatStateOf(if (mover && origen != null) 0f else 1f) }
     var n by remember { mutableStateOf(total) }
-    var previo by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(total) {
+        if (revelado.floatValue < 1f) {
+            val duracion = (CuentaRegresivaTexto.MS_REVELADO * escalaMov).coerceAtLeast(1f)
+            var inicioRevelado = -1L
+            while (true) {
+                val ahora = androidx.compose.runtime.withFrameNanos { it }
+                if (inicioRevelado < 0) inicioRevelado = ahora
+                val x = (ahora - inicioRevelado) / 1_000_000f / duracion
+                if (x >= 1f) { revelado.floatValue = 1f; break }
+                revelado.floatValue = CuentaRegresivaTexto.suave(x)
+            }
+        }
         var inicioNs = -1L
         var ultimo = -1
         while (!terminado.get()) {
             val ahora = androidx.compose.runtime.withFrameNanos { it }
             if (inicioNs < 0) inicioNs = ahora
             val transcurridoMs = (ahora - inicioNs) / 1_000_000L
+            reloj.longValue = transcurridoMs
             val paso = CuentaRegresivaTexto.numeroEn(total, transcurridoMs)
             if (paso != ultimo) {
-                if (ultimo > 0) previo = ultimo
                 ultimo = paso
                 n = paso
                 if (paso > 0) sonido.numero() else sonido.ya()
@@ -736,55 +858,63 @@ internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
     }
 
     val ya = n <= 0
-    // Avance de la entrada del numero actual (0 a 1); el anterior sale con el mismo avance.
-    val avance = remember(n) { androidx.compose.animation.core.Animatable(if (escalaMov <= 0f) 1f else 0f) }
-    LaunchedEffect(n) {
-        avance.animateTo(1f, androidx.compose.animation.core.tween((CuentaRegresivaTexto.MS_ENTRADA * escalaMov).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    // Avance de la onda morada del "¡YA!" (0 a 1), leido solo al dibujar.
+    val ondaYa = {
+        if (!ya) 0f else if (!mover) 1f
+        else CuentaRegresivaTexto.suave(CuentaRegresivaTexto.msDelPaso(total, reloj.longValue) / (CuentaRegresivaTexto.MS_YA_ONDA * escalaMov))
     }
-    val lineas = remember(n) { androidx.compose.animation.core.Animatable(if (escalaMov <= 0f) 1f else 0f) }
-    LaunchedEffect(n) {
-        lineas.animateTo(1f, androidx.compose.animation.core.tween((860 * escalaMov).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing))
-    }
-    val banda by androidx.compose.animation.core.animateFloatAsState(
-        if (ya) 0.44f else CuentaRegresivaTexto.bandaEn(total, n),
-        androidx.compose.animation.core.tween((700 * escalaMov).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.FastOutSlowInEasing),
-        label = "banda-cuenta",
-    )
-    val fondo = if (ya) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFC478FF), Color(0xFFA855F7), Color(0xFF7B1FA2)))
-    else androidx.compose.ui.graphics.SolidColor(CuentaOscuro)
     val tinta = if (ya) CuentaOscuro else Color.White
+    var raiz by remember { mutableStateOf(Offset.Zero) }
 
     Box(
-        Modifier.fillMaxSize().background(fondo).testTag("capa-cuenta-regresiva")
+        Modifier.fillMaxSize()
+            .onGloballyPositioned { raiz = it.boundsInRoot().topLeft }
+            .graphicsLayer {
+                val r = revelado.floatValue
+                if (r < 1f) {
+                    clip = true
+                    shape = CirculoRevelado(origen?.minus(raiz), r)
+                }
+            }
+            .background(CuentaOscuro).testTag("capa-cuenta-regresiva")
             .semantics { stateDescription = if (ya) "ya" else "cuenta" },
     ) {
-        // Rayas finas, resplandor y banda diagonal de velocidad.
+        // Resplandor, rayas finas, la onda morada del "¡YA!" y la banda diagonal de velocidad.
         Canvas(Modifier.fillMaxSize()) {
-            if (!ya) drawRect(
+            val onda = ondaYa()
+            drawRect(
                 androidx.compose.ui.graphics.Brush.radialGradient(
                     listOf(Color(0x52A855F7), Color.Transparent),
-                    center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.46f), radius = size.width * 0.85f,
+                    center = Offset(size.width / 2f, size.height * 0.46f), radius = size.width * 0.85f,
                 ),
             )
-            val raya = if (ya) Color(0x170B0813) else Color(0x09FFFFFF)
+            if (onda > 0f) {
+                val centro = Offset(size.width / 2f, size.height * 0.46f)
+                val radio = kotlin.math.hypot(size.width / 2f, size.height * 0.54f) * onda
+                drawCircle(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFC478FF), Color(0xFFA855F7), Color(0xFF7B1FA2))),
+                    radius = radio, center = centro,
+                )
+            }
+            val raya = if (onda >= 1f) Color(0x170B0813) else Color(0x09FFFFFF)
             val paso = 34.dp.toPx()
             val desvio = size.height * 0.40f
             var x = 0f
             while (x < size.width + desvio) {
-                drawLine(raya, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x - desvio, size.height), strokeWidth = 2.dp.toPx())
+                drawLine(raya, Offset(x, 0f), Offset(x - desvio, size.height), strokeWidth = 2.dp.toPx())
                 x += paso
             }
-            val y = size.height * banda
+            val y = size.height * (if (ya) 0.42f else CuentaRegresivaTexto.bandaContinua(total, if (mover) reloj.longValue else (total - n) * 1000L))
             rotate(-18f) {
                 drawRect(
-                    if (ya) Color.White.copy(alpha = 0.25f) else CuentaVioleta.copy(alpha = 0.45f),
-                    topLeft = androidx.compose.ui.geometry.Offset(-size.width * 0.4f, y - 59.dp.toPx()),
+                    if (onda >= 1f) Color.White.copy(alpha = 0.25f) else CuentaVioleta.copy(alpha = 0.45f),
+                    topLeft = Offset(-size.width * 0.4f, y - 59.dp.toPx()),
                     size = androidx.compose.ui.geometry.Size(size.width * 1.8f, 3.dp.toPx()),
                 )
                 drawRect(
-                    if (ya) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.10f), Color(0x38EC4899)))
+                    if (onda >= 1f) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.10f), Color(0x38EC4899)))
                     else androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xCC7B1FA2), Color(0xCCEC4899))),
-                    topLeft = androidx.compose.ui.geometry.Offset(-size.width * 0.4f, y),
+                    topLeft = Offset(-size.width * 0.4f, y),
                     size = androidx.compose.ui.geometry.Size(size.width * 1.8f, 150.dp.toPx()),
                 )
             }
@@ -797,7 +927,7 @@ internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
             Text(
                 if (ya) "EN MARCHA" else "PREPÁRATE",
                 style = GType.labelMd.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.32f, androidx.compose.ui.unit.TextUnitType.Em)),
-                color = tinta,
+                color = tinta, modifier = Modifier.graphicsLayer { if (ya) alpha = ondaYa() },
             )
             if (!ya) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(CuentaMenta))
@@ -805,35 +935,39 @@ internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
                 Text("GPS listo", style = GType.bodySm, color = CuentaGris)
             }
 
-            // Escena del numero.
+            // Escena del numero: todo se mueve en graphicsLayer/Canvas leyendo el reloj.
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                if (!ya && escalaMov > 0f) Canvas(Modifier.fillMaxSize()) {
-                    val t = lineas.value * 860f
+                if (!ya && mover) Canvas(Modifier.fillMaxSize()) {
+                    val t = CuentaRegresivaTexto.msDelPaso(total, reloj.longValue).toFloat()
                     CuentaRegresivaTexto.LINEAS.forEach { (fy, fx, largo, grosor, retraso) ->
                         val p = ((t - retraso) / 700f).coerceIn(0f, 1f)
                         if (p <= 0f || p >= 1f) return@forEach
                         val alfa = if (p < 0.3f) p / 0.3f else (1f - p) / 0.7f
                         val dx = (70f - 160f * p).dp.toPx()
-                        val inicio = androidx.compose.ui.geometry.Offset(size.width * fx + dx, size.height * fy)
+                        val inicio = Offset(size.width * fx + dx, size.height * fy)
                         rotate(-18f, pivot = inicio) {
                             drawLine(
                                 Color.White.copy(alpha = 0.6f * alfa), inicio,
-                                androidx.compose.ui.geometry.Offset(inicio.x + largo.dp.toPx(), inicio.y),
+                                Offset(inicio.x + largo.dp.toPx(), inicio.y),
                                 strokeWidth = grosor.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round,
                             )
                         }
                     }
                 }
-                val a = avance.value
-                // El numero anterior sale desenfocado por la izquierda.
-                val anterior = previo
-                if (anterior != null && escalaMov > 0f && a < 1f) NumeroCuenta(
-                    anterior, CuentaVioleta,
-                    Modifier.graphicsLayer {
-                        translationX = -size.width * 0.85f * a
-                        scaleX = 1f - 0.38f * a; scaleY = scaleX
-                        alpha = 0.6f * (1f - a)
-                    }.blur((12f * a).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded),
+                val entrada = (CuentaRegresivaTexto.MS_ENTRADA * escalaMov).coerceAtLeast(1f)
+                // Avance de la entrada del numero visible (0 a 1) y deriva lenta durante su segundo (0 a 1).
+                fun entradaEn(ms: Long) = if (!mover) 1f else CuentaRegresivaTexto.suave(CuentaRegresivaTexto.msDelPaso(total, ms) / entrada)
+                fun derivaEn(ms: Long) = if (!mover) 0f else (CuentaRegresivaTexto.msDelPaso(total, ms) / 1000f).coerceIn(0f, 1f)
+                // El numero anterior sale por la izquierda mientras entra el nuevo (sin desenfoque).
+                val anterior = n + 1
+                if (mover && anterior <= total) NumeroCuenta(
+                    anterior, CuentaVioleta, principal = false,
+                    modifier = Modifier.graphicsLayer {
+                        val e = entradaEn(reloj.longValue)
+                        translationX = -size.width * (0.04f + 0.6f * e)
+                        scaleX = 0.94f * (1f - 0.32f * e); scaleY = scaleX
+                        alpha = 0.6f * (1f - e)
+                    },
                 )
                 if (!ya) {
                     // Eco en contorno: estela del numero.
@@ -841,8 +975,10 @@ internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
                         NumeroCuenta(
                             n, CuentaVioleta.copy(alpha = alfa),
                             Modifier.graphicsLayer {
-                                translationX = -size.width * desfase + size.width * 0.22f * (1f - a)
-                                alpha = a
+                                val a = entradaEn(reloj.longValue)
+                                val d = derivaEn(reloj.longValue)
+                                translationX = -size.width * (desfase + 0.03f * d) + size.width * 0.22f * (1f - a)
+                                alpha = a * (1f - 0.4f * d)
                             },
                             contorno = true,
                         )
@@ -850,18 +986,21 @@ internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
                     NumeroCuenta(
                         n, Color.White,
                         Modifier.graphicsLayer {
-                            translationX = size.width * 0.22f * (1f - a)
-                            scaleX = 1.18f - 0.18f * a; scaleY = scaleX
+                            val a = entradaEn(reloj.longValue)
+                            val d = derivaEn(reloj.longValue)
+                            translationX = size.width * 0.22f * (1f - a) - size.width * 0.04f * d
+                            scaleX = (1.18f - 0.18f * a) * (1f - 0.06f * d); scaleY = scaleX
                             alpha = a
-                        }.blur((8f * (1f - a)).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded),
+                        },
                     )
                 } else {
                     NumeroCuenta(
                         0, CuentaOscuro,
                         Modifier.graphicsLayer {
-                            val s = if (a < 0.6f) 1.6f - 0.64f * (a / 0.6f) else 0.96f + 0.04f * ((a - 0.6f) / 0.4f)
+                            val a = if (!mover) 1f else (CuentaRegresivaTexto.msDelPaso(total, reloj.longValue) / entrada).coerceIn(0f, 1f)
+                            val s = if (a < 0.6f) 1.6f - 0.64f * CuentaRegresivaTexto.suave(a / 0.6f) else 0.96f + 0.04f * ((a - 0.6f) / 0.4f)
                             scaleX = s; scaleY = s
-                            alpha = (a / 0.6f).coerceAtMost(1f)
+                            alpha = (a / 0.45f).coerceAtMost(1f)
                         },
                     )
                 }
@@ -870,22 +1009,26 @@ internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
             Text(
                 if (ya) "Cronómetro en marcha" else "Respira y arranca suave",
                 style = GType.bodyLg, color = if (ya) CuentaOscuro else CuentaGris,
+                modifier = Modifier.graphicsLayer { if (ya) alpha = ondaYa() },
             )
             Row(
-                Modifier.padding(top = 32.dp).widthIn(max = 380.dp).fillMaxWidth().testTag("barras-cuenta"),
+                Modifier.padding(top = 32.dp).widthIn(max = 380.dp).fillMaxWidth().graphicsLayer { if (ya) alpha = ondaYa() }.testTag("barras-cuenta"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             ) {
-                val llenas = CuentaRegresivaTexto.barrasLlenas(total, n)
                 repeat(total) { i ->
-                    Box(
-                        Modifier.weight(1f).widthIn(max = 120.dp).height(10.dp).clip(FormaBarraCuenta)
-                            .background(if (ya) CuentaOscuro else if (i < llenas) CuentaVioleta else Color.White.copy(alpha = 0.15f)),
-                    )
+                    // Cada barra se llena de izquierda a derecha durante su segundo.
+                    Canvas(Modifier.weight(1f).widthIn(max = 120.dp).height(10.dp).clip(FormaBarraCuenta)) {
+                        if (ya) { drawRect(CuentaOscuro); return@Canvas }
+                        drawRect(Color.White.copy(alpha = 0.15f))
+                        val lleno = if (mover) CuentaRegresivaTexto.llenadoBarra(reloj.longValue, i)
+                        else if (i < CuentaRegresivaTexto.barrasLlenas(total, n)) 1f else 0f
+                        if (lleno > 0f) drawRect(CuentaVioleta, size = androidx.compose.ui.geometry.Size(size.width * lleno, size.height))
+                    }
                 }
             }
             val etiqueta = if (ya) "Ver carrera" else "Empezar ya"
             Box(
-                Modifier.padding(top = 32.dp).size(224.dp, 56.dp).clip(FormaCorteCuenta).background(CuentaOscuro)
+                Modifier.padding(top = 32.dp).graphicsLayer { if (ya) alpha = ondaYa() }.size(224.dp, 56.dp).clip(FormaCorteCuenta).background(CuentaOscuro)
                     .then(if (ya) Modifier else Modifier.border(2.dp, Color.White.copy(alpha = 0.45f), FormaCorteCuenta))
                     .clickable(onClickLabel = etiqueta) { cerrar() }.testTag(if (ya) "ver-carrera" else "empezar-ya"),
                 contentAlignment = Alignment.Center,
@@ -896,9 +1039,21 @@ internal fun CuentaRegresivaC2(total: Int, onTerminar: () -> Unit) {
     }
 }
 
-/** Numero (o "¡YA!") gigante de la cuenta. [contorno] lo dibuja solo con el borde, para el eco. */
+/** Circulo que crece desde [centro] (relativo a la capa) hasta cubrirla; [avance] de 0 a 1. */
+private class CirculoRevelado(private val centro: Offset?, private val avance: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val c = centro ?: Offset(size.width / 2f, size.height * 0.85f)
+        val esquinas = listOf(Offset.Zero, Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height))
+        val radio = esquinas.maxOf { (it - c).getDistance() } * avance.coerceIn(0f, 1f)
+        return androidx.compose.ui.graphics.Outline.Generic(Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, radio)) })
+    }
+}
+
+/** Numero (o "¡YA!") gigante de la cuenta. [contorno] lo dibuja solo con el borde, para el eco; [principal] lleva la etiqueta de pruebas. */
 @Composable
-private fun NumeroCuenta(valor: Int, color: Color, modifier: Modifier = Modifier, contorno: Boolean = false) {
+private fun NumeroCuenta(valor: Int, color: Color, modifier: Modifier = Modifier, contorno: Boolean = false, principal: Boolean = true) {
     // La caja ocupa toda la escena y centra el texto; el alto de linea recorta el interlineado
     // (LineHeightStyle Center/Both) para que el glifo quede en el centro real. Ver CuentaRegresivaTexto.
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -909,7 +1064,7 @@ private fun NumeroCuenta(valor: Int, color: Color, modifier: Modifier = Modifier
             color = color,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
-            modifier = Modifier.wrapContentSize(unbounded = true).then(if (contorno) Modifier else Modifier.testTag("cuenta-regresiva")),
+            modifier = Modifier.wrapContentSize(unbounded = true).then(if (contorno || !principal) Modifier else Modifier.testTag("cuenta-regresiva")),
         )
     }
 }
@@ -1327,23 +1482,29 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
                 ) { trazado() } else com.gacelas.ui.components.MapaEsquemaC2(emptyList(), Modifier.fillMaxSize())
                 Box(Modifier.fillMaxWidth().height(300.dp).align(Alignment.BottomCenter).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, com.gacelas.ui.components.Tablero.Noche.copy(alpha = 0.92f), com.gacelas.ui.components.Tablero.Noche))))
                 Box(Modifier.fillMaxWidth().height(110.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))))
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.gacelas.ui.components.BotonVolverMapa({ descartarCarrera(context, tracker); onCerrar() })
-                    Spacer(Modifier.weight(1f))
-                    if (kms.size >= 2) LeyendaRitmoC2()
-                    if (estado.puntos.size >= 2) Row(
-                        Modifier.height(44.dp).vidrioResumen().clickable(onClickLabel = if (vista3d) "Ver en 2D" else "Ver en 3D") { vista3d = !vista3d }.testTag("resumen-3d").padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.Layers, null, tint = GColors.TextPrimary, modifier = Modifier.size(18.dp))
-                        Text(if (vista3d) "  Ver en 2D" else "  Ver en 3D", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
+                // Maqueta 2026: cerrar a la izquierda, 3D y compartir redondos a la derecha, y la leyenda debajo.
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.gacelas.ui.components.BotonVolverMapa({ descartarCarrera(context, tracker); onCerrar() })
+                        Spacer(Modifier.weight(1f))
+                        if (estado.puntos.size >= 2) Box(
+                            Modifier.height(42.dp).width(60.dp).vidrioResumen(androidx.compose.foundation.shape.CircleShape).clickable(onClickLabel = if (vista3d) "Ver en 2D" else "Ver en 3D") { vista3d = !vista3d }.testTag("resumen-3d"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(if (vista3d) "2D" else "3D", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
+                        }
+                        if (estado.segundos > 0) Box(
+                            Modifier.size(42.dp).vidrioResumen(androidx.compose.foundation.shape.CircleShape).clickable(onClickLabel = "Compartir carrera") { compartiendo = true }.testTag("resumen-compartir-arriba"),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Filled.Share, "Compartir carrera", tint = GColors.TextPrimary, modifier = Modifier.size(18.dp)) }
                     }
+                    if (kms.size >= 2) LeyendaRitmoC2()
                 }
                 if (estado.puntos.size < 2) Text("Sin recorrido GPS", style = GType.labelLg, color = GColors.C2Muted, modifier = Modifier.align(Alignment.Center))
                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (estado.segundos == 0) ChipLogro("Sin datos", GColors.C2Muted, "chip-sin-datos")
-                        if (objetivo.activo && objetivo.cumplido(estado)) ChipLogro("Objetivo cumplido", GColors.C2Menta, "chip-objetivo-cumplido")
+                        if (estado.segundos == 0) ChipLogro("Sin datos", GColors.C2Muted, "chip-sin-datos", contorno = true)
+                        if (objetivo.activo && objetivo.cumplido(estado)) ChipLogro("Objetivo cumplido", GColors.C2Menta, "chip-objetivo-cumplido", contorno = true)
                         record?.let { ChipLogro("Récord ${it.etiqueta}", com.gacelas.ui.components.Tablero.Ambar, "nuevo-record") }
                     }
                     Text(
@@ -1351,16 +1512,20 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
                         style = GType.headlineLg.copy(fontSize = 34.sp, lineHeight = 36.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal), color = GColors.TextPrimary, maxLines = 2,
                     )
                     Text(if (estado.segundos > 0) horaTexto.replaceFirstChar { it.uppercase() } else "No hay datos de carrera para guardar", style = GType.bodySm, color = GColors.TextPrimary.copy(alpha = 0.7f))
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp).testTag("resumen-principal"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CifraPortada("Distancia", Modifier.weight(1.2f)) {
-                            com.gacelas.ui.movimiento.CifraAnimada(estado.distanciaKm, { Unidades.texto(it, m).replace('.', ',') }, androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 40.sp, lineHeight = 42.sp), GColors.TextPrimary)
-                            Text(" ${Unidades.etiquetaDistancia(m)}", style = GType.labelLg, color = GColors.TextPrimary.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 5.dp))
+                    // Maqueta 2026: distancia grande a la izquierda; ritmo y tiempo apilados a la derecha.
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp).testTag("resumen-principal"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                        CifraPortada("Distancia", Modifier.weight(1f)) {
+                            com.gacelas.ui.movimiento.CifraAnimada(estado.distanciaKm, { Unidades.texto(it, m).replace('.', ',') }, androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 64.sp, lineHeight = 64.sp), GColors.TextPrimary)
+                            Text(" ${Unidades.etiquetaDistancia(m)}", style = GType.labelLg, color = GColors.C2Muted, modifier = Modifier.padding(bottom = 8.dp))
                         }
-                        CifraPortada("Ritmo", Modifier.weight(1f).testTag("resumen-ritmo-medio")) {
-                            Text(formatearRitmo(Unidades.ritmo(estado.ritmoPromedioSegKm, m)), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 28.sp), color = GColors.C2Menta, maxLines = 1)
-                        }
-                        CifraPortada("Tiempo", Modifier.weight(1f)) {
-                            Text(if (estado.segundos < 3600) formatearMs(estado.segundos) else com.gacelas.tracking.formatearHms(estado.segundos), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 28.sp), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.testTag("resumen-tiempo"))
+                        Column(Modifier.width(130.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CifraPortada("Ritmo", Modifier.testTag("resumen-ritmo-medio")) {
+                                Text(formatearRitmo(Unidades.ritmo(estado.ritmoPromedioSegKm, m)), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 30.sp), color = GColors.C2Menta, maxLines = 1)
+                                Text(" ${Unidades.etiquetaRitmo(m)}", style = GType.labelMd.copy(fontSize = 11.sp), color = GColors.C2Muted, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+                            }
+                            CifraPortada("Tiempo", Modifier) {
+                                Text(if (estado.segundos < 3600) formatearMs(estado.segundos) else com.gacelas.tracking.formatearHms(estado.segundos), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 30.sp), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.testTag("resumen-tiempo"))
+                            }
                         }
                     }
                 }
@@ -1519,7 +1684,7 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
             }
             com.gacelas.ui.components.BotonTablero(
                 if (guardando) "Guardando..." else if (publica) "Guardar y publicar" else "Guardar carrera", guardar,
-                Modifier.weight(1f), icono = Icons.Filled.Save, enabled = !guardando, tag = "boton-guardar",
+                Modifier.weight(1f), icono = Icons.Filled.Check, enabled = !guardando, tag = "boton-guardar",
             )
         }
     }
@@ -1620,12 +1785,16 @@ internal fun ModalCompartirEnVivo(onSi: () -> Unit, onNo: () -> Unit) {
 
 /** Chip de logro del resumen (objetivo cumplido, record). */
 @Composable
-private fun ChipLogro(texto: String, color: Color, tag: String) {
-    Text(texto.uppercase(), style = GType.labelMd.copy(fontSize = 10.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = Color(0xFF0C1322),
-        modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(color).padding(horizontal = 10.dp, vertical = 5.dp).testTag(tag))
+private fun ChipLogro(texto: String, color: Color, tag: String, contorno: Boolean = false) {
+    // Maqueta 2026: el record va relleno en ambar y el objetivo cumplido con borde menta sobre fondo oscuro.
+    val forma = androidx.compose.foundation.shape.CircleShape
+    Text(texto, style = GType.labelMd.copy(fontSize = 10.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = if (contorno) color else Color(0xFF3C2400),
+        modifier = Modifier.clip(forma).background(if (contorno) Color(0xD90A1E1A) else color)
+            .then(if (contorno) Modifier.border(1.dp, color.copy(alpha = 0.55f), forma) else Modifier).padding(horizontal = 9.dp, vertical = 5.dp).testTag(tag))
 }
 
-private fun Modifier.vidrioResumen(): Modifier = with(com.gacelas.ui.components.Tablero) { this@vidrioResumen.clip(RoundedCornerShape(16.dp)).background(Vidrio).border(1.dp, VidrioBorde, RoundedCornerShape(16.dp)) }
+private fun Modifier.vidrioResumen(forma: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp)): Modifier =
+    with(com.gacelas.ui.components.Tablero) { this@vidrioResumen.clip(forma).background(Vidrio).border(1.dp, VidrioBorde, forma) }
 
 /** "Mañana en Loja", "Tarde en Loja" o "Noche en Loja" segun la hora de inicio. */
 internal fun tituloSugerido(inicioMs: Long): String {
