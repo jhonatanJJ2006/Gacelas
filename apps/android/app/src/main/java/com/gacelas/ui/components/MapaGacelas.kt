@@ -75,21 +75,36 @@ internal fun metrosPorDp(lat: Double, zoom: Double): Double = 78_271.517 * kotli
  * Linea punteada entre [a] y [b] (p. ej. del corredor al inicio de la ruta), hecha de tramos cortos.
  * Como mucho 120 tramos: en distancias largas los tramos se alargan.
  */
-fun trazoPunteado(a: LatLng, b: LatLng, color: Color, anchoDp: Float = 4f, tramoM: Double = 7.0): List<TrazoMapa> {
-    val total = a.distanceTo(b)
+fun trazoPunteado(a: LatLng, b: LatLng, color: Color, anchoDp: Float = 4f, tramoM: Double = 7.0): List<TrazoMapa> =
+    caminoPunteado(listOf(a, b), color, anchoDp, tramoM)
+
+/**
+ * Linea punteada a lo largo de [puntos] (p. ej. el camino por calles hasta el inicio de la ruta):
+ * los tramos siguen las esquinas del camino. Como mucho 120 tramos.
+ */
+fun caminoPunteado(puntos: List<LatLng>, color: Color, anchoDp: Float = 4f, tramoM: Double = 7.0): List<TrazoMapa> {
+    if (puntos.size < 2) return emptyList()
+    val acum = DoubleArray(puntos.size).also { for (i in 1 until puntos.size) it[i] = it[i - 1] + puntos[i - 1].distanceTo(puntos[i]) }
+    val total = acum.last()
     if (total < 1.0) return emptyList()
     val paso = maxOf(tramoM * 2, total / 120.0)
     val lleno = paso / 2
+    fun en(d: Double): LatLng {
+        var i = 1
+        while (i < puntos.lastIndex && acum[i] < d) i++
+        val largo = acum[i] - acum[i - 1]
+        val t = if (largo <= 0.0) 0.0 else ((d - acum[i - 1]) / largo).coerceIn(0.0, 1.0)
+        val a = puntos[i - 1]; val b = puntos[i]
+        return LatLng(a.latitude + (b.latitude - a.latitude) * t, a.longitude + (b.longitude - a.longitude) * t)
+    }
     return generateSequence(0.0) { it + paso }.takeWhile { it < total }.map { d ->
-        val t1 = d / total
-        val t2 = minOf(d + lleno, total) / total
-        TrazoMapa(
-            listOf(
-                LatLng(a.latitude + (b.latitude - a.latitude) * t1, a.longitude + (b.longitude - a.longitude) * t1),
-                LatLng(a.latitude + (b.latitude - a.latitude) * t2, a.longitude + (b.longitude - a.longitude) * t2),
-            ),
-            color, anchoDp,
-        )
+        val fin = minOf(d + lleno, total)
+        val trozo = buildList {
+            add(en(d))
+            for (i in puntos.indices) if (acum[i] > d && acum[i] < fin) add(puntos[i])
+            add(en(fin))
+        }
+        TrazoMapa(trozo, color, anchoDp)
     }.toList()
 }
 
@@ -140,7 +155,7 @@ fun MapaGacelas(
     velocidadVivoMs: Double? = null,
     /** Marca el inicio de [plan] con su pin verde. */
     inicioPlan: Boolean = false,
-    /** Linea punteada del corredor al inicio de la ruta (fase "ir al inicio"). */
+    /** Linea punteada del corredor al inicio de la ruta (fase "ir al inicio"): recta o por calles. */
     lineaAlInicio: List<LatLng> = emptyList(),
     alternativa: @Composable () -> Unit,
 ) {
@@ -227,7 +242,7 @@ fun MapaGacelas(
     }
 
     val trazos = buildList {
-        if (lineaAlInicio.size >= 2) addAll(trazoPunteado(lineaAlInicio.first(), lineaAlInicio.last(), Color(0xFF68DBA9)))
+        if (lineaAlInicio.size >= 2) addAll(caminoPunteado(lineaAlInicio, Color(0xFF68DBA9)))
         if (plan.size >= 2) {
             add(TrazoMapa(plan, NARANJA, 22f, 0.22f))
             add(TrazoMapa(plan, Color(0xFFFFD2B3), 6f, 0.55f))
