@@ -139,10 +139,12 @@ export function MapaResumen({
   puntos,
   kms,
   kmElegido,
+  modo3d = false,
 }: {
   puntos: PuntoGps[]
   kms: KmResumen[]
   kmElegido: number | null
+  modo3d?: boolean
 }) {
   const marcas = useMemo(() => marcasKm(puntos), [puntos])
   const resaltado = useMemo(
@@ -154,6 +156,7 @@ export function MapaResumen({
       puntos={puntos}
       className="w-full h-full"
       controles={false}
+      modo3d={modo3d}
       paddingEncuadre={{ top: 80, bottom: 220, left: 30, right: 30 }}
       alternativa={
         <div className="w-full h-full bg-c2-bg text-text-primary flex items-start justify-center pt-14 pb-48">
@@ -190,10 +193,10 @@ export function MapaResumen({
 /** Leyenda del color del recorrido. */
 export function LeyendaRitmo() {
   return (
-    <span className="inline-flex items-center gap-2 px-3 h-8 rounded-full bg-black/55 backdrop-blur text-white text-[11px] font-semibold">
-      Lento
-      <span className="w-14 h-1.5 rounded-full bg-gradient-to-r from-[#C084FC] to-[#10B981]" />
-      Rápido
+    <span className="inline-flex items-center gap-2 px-2.5 h-[26px] rounded-full bg-black/70 border border-white/15 backdrop-blur text-[9.5px] font-semibold">
+      <span className="text-c2-menta">Rápido</span>
+      <span className="w-10 h-[5px] rounded-full bg-gradient-to-r from-[#10B981] via-[#C084FC] to-[#FB7185]" />
+      <span className="text-[#FB7185]">Lento</span>
     </span>
   )
 }
