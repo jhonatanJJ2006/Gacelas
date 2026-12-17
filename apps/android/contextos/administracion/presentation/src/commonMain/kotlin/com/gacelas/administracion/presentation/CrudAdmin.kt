@@ -298,10 +298,18 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
     var precio by remember { mutableStateOf(inicial.precio?.let { kmTexto(it) } ?: "") }
     var moneda by remember { mutableStateOf(inicial.moneda) }
     var instrucciones by remember { mutableStateOf(inicial.pagoInstrucciones) }
+    var banco by remember { mutableStateOf(inicial.pagoBanco) }
+    var tipoCuenta by remember { mutableStateOf(inicial.pagoTipoCuenta) }
+    var numeroCuenta by remember { mutableStateOf(inicial.pagoNumeroCuenta) }
+    var titular by remember { mutableStateOf(inicial.pagoTitular) }
+    var identificacion by remember { mutableStateOf(inicial.pagoIdentificacion) }
     var intentado by remember { mutableStateOf(false) }
     val evento = inicial.copy(
         esPagado = pagado, precio = if (pagado) numero(precio) else null, moneda = moneda.trim().uppercase().ifBlank { "USD" },
         pagoInstrucciones = if (pagado) instrucciones else "",
+        pagoBanco = if (pagado) banco else "", pagoTipoCuenta = if (pagado) tipoCuenta else "",
+        pagoNumeroCuenta = if (pagado) numeroCuenta else "", pagoTitular = if (pagado) titular else "",
+        pagoIdentificacion = if (pagado) identificacion else "",
         titulo = titulo, descripcion = descripcion, lugar = lugar,
         iniciaEn = inicio.trim().ifBlank { null }?.let { if (it.length == 16) "${it}:00-05:00" else it },
         distanciaKm = numero(distancia) ?: if (distancia.isBlank()) 0.0 else -1.0,
@@ -332,7 +340,22 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
             }
             ErrorCampo(e, "precio")
             ErrorCampo(e, "moneda")
-            CampoTexto("Instrucciones de pago", instrucciones, { instrucciones = it.take(1000) }, lineas = 3, placeholder = "Banco, número de cuenta y a nombre de quién")
+            Text("Cuenta para transferir", style = GType.labelLg, color = Esc.Texto)
+            CampoTexto("Banco", banco, { banco = it.take(80) }, placeholder = "Banco de Loja")
+            ErrorCampo(e, "banco")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("admin-tipo-cuenta")) {
+                Text("Tipo", style = GType.bodyMd, color = Esc.Texto, modifier = Modifier.weight(1f))
+                listOf("ahorros" to "Ahorros", "corriente" to "Corriente").forEach { (k, t) ->
+                    androidx.compose.material3.FilterChip(tipoCuenta == k, { tipoCuenta = if (tipoCuenta == k) "" else k }, { Text(t) })
+                }
+            }
+            CampoTexto("Número de cuenta", numeroCuenta, { numeroCuenta = it.take(30) }, tipo = KeyboardType.Number)
+            ErrorCampo(e, "numeroCuenta")
+            CampoTexto("A nombre de", titular, { titular = it.take(120) })
+            ErrorCampo(e, "titular")
+            CampoTexto("Cédula o RUC", identificacion, { identificacion = it.take(13) }, tipo = KeyboardType.Number)
+            ErrorCampo(e, "identificacion")
+            CampoTexto("Notas para pagar (opcional)", instrucciones, { instrucciones = it.take(1000) }, lineas = 2, placeholder = "Por ejemplo: pon tu nombre en la descripción")
             ErrorCampo(e, "instrucciones")
         }
     }
@@ -461,81 +484,4 @@ internal val RojoInsignia = Color(0xFFEF4444)
 internal fun precioAdmin(precio: Double?, moneda: String): String {
     val c = kotlin.math.round((precio ?: 0.0) * 100).toLong()
     return (if (moneda == "USD") "$" else moneda + " ") + (c / 100) + "." + (c % 100).toString().padStart(2, '0')
-}
-
-/**
- * Revision de comprobantes de pago (admin_comprobantes y admin_revisar_comprobante, 058): filtro por
- * estado, ver el archivo con URL firmada, aprobar o rechazar con motivo.
- */
-@Composable
-internal fun ComprobantesAdmin(repo: AdminRepositorio, onVolver: () -> Unit) {
-    var estado by rememberSaveable { mutableStateOf<String?>("pendiente") }
-    var lista by remember { mutableStateOf<List<com.gacelas.administracion.domain.ComprobanteAdmin>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var mensaje by remember { mutableStateOf<String?>(null) }
-    var recarga by remember { mutableIntStateOf(0) }
-    var rechazando by remember { mutableStateOf<com.gacelas.administracion.domain.ComprobanteAdmin?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val abrir = androidx.compose.ui.platform.LocalUriHandler.current
-    androidx.compose.runtime.LaunchedEffect(estado, recarga) {
-        lista = null
-        error = null
-        try { lista = repo.comprobantes(estado) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "No se pudo cargar" }
-    }
-    fun revisar(c: com.gacelas.administracion.domain.ComprobanteAdmin, aprobar: Boolean, motivo: String?) {
-        scope.launch {
-            try {
-                val r = repo.revisarComprobante(c.id, aprobar, motivo)
-                mensaje = when (r) { "going" -> "Pago aprobado: inscrito"; "waitlist" -> "Pago aprobado: en lista de espera"; else -> if (aprobar) "Pago aprobado" else "Comprobante rechazado" }
-                recarga++
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { mensaje = e.message ?: "No se pudo revisar" }
-        }
-    }
-    MarcoAdmin("Comprobantes de pago", onVolver, mensaje, { mensaje = null }, "Eventos") {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("pendiente" to "Pendientes", "aprobado" to "Aprobados", "rechazado" to "Rechazados", null to "Todos").forEach { (k, t) ->
-                BotonEsc(t, { estado = k }, Modifier.testTag("comprobantes-" + (k ?: "todos")), if (estado == k) TipoBoton.Primario else TipoBoton.Secundario)
-            }
-        }
-        val l = lista
-        when {
-            error != null -> Text(error.orEmpty(), style = GType.bodyMd, color = Esc.Texto2)
-            l == null -> Text("Cargando comprobantes...", style = GType.bodyMd, color = Esc.Texto2)
-            l.isEmpty() -> Text("No hay comprobantes en este estado.", style = GType.bodyMd, color = Esc.Texto2, modifier = Modifier.testTag("comprobantes-vacio"))
-            else -> l.forEach { c ->
-                TarjetaEsc(Modifier.testTag("comprobante-" + c.id)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.evento, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, modifier = Modifier.weight(1f))
-                        ChipEsc(
-                            when (c.estado) { "aprobado" -> "Aprobado"; "rechazado" -> "Rechazado"; else -> "Pendiente" },
-                            when (c.estado) { "aprobado" -> Tono.Menta; "rechazado" -> Tono.Peligro; else -> Tono.Ambar },
-                        )
-                    }
-                    Text((c.nombre.ifBlank { c.usuario }) + (if (c.usuario.isNotBlank()) " · @" + c.usuario else ""), style = GType.bodySm, color = Esc.Texto2)
-                    Text(
-                        "Precio " + precioAdmin(c.precio, c.moneda) + " · declarado " + (c.monto?.let { precioAdmin(it, c.moneda) } ?: "sin monto") +
-                            (c.referencia?.takeIf { it.isNotBlank() }?.let { " · ref. " + it } ?: ""),
-                        style = GType.bodySm, color = Esc.Texto2,
-                    )
-                    c.motivo?.takeIf { it.isNotBlank() }?.let { Text("Motivo: " + it, style = GType.bodySm, color = Esc.Texto3) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BotonEsc("Ver archivo", {
-                            scope.launch { repo.urlComprobante(c.path)?.let { runCatching { abrir.openUri(it) } } ?: run { mensaje = "No se pudo abrir el comprobante" } }
-                        }, Modifier.weight(1f), TipoBoton.Secundario)
-                        if (c.estado == "pendiente") {
-                            BotonEsc("Aprobar", { revisar(c, true, null) }, Modifier.weight(1f).testTag("aprobar-" + c.id), TipoBoton.Ok)
-                            BotonEsc("Rechazar", { rechazando = c }, Modifier.weight(1f).testTag("rechazar-" + c.id), TipoBoton.Peligro)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    rechazando?.let { c ->
-        var motivo by remember(c.id) { mutableStateOf("") }
-        Formulario("Rechazar comprobante", emptyMap(), false, { rechazando = null; revisar(c, false, motivo) }, { rechazando = null }) {
-            Text("El corredor recibirá una notificación con el motivo y podrá enviar otro comprobante.", style = GType.bodySm, color = Esc.Texto2)
-            CampoTexto("Motivo", motivo, { motivo = it.take(300) }, lineas = 3, placeholder = "El monto no coincide con el precio")
-        }
-    }
 }

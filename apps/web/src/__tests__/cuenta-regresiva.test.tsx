@@ -96,4 +96,19 @@ describe('CuentaRegresiva', () => {
       expect(l.largo).toBeGreaterThan(0)
     }
   })
+  it('nace en un circulo desde el boton Empezar y las barras se llenan con cada segundo', () => {
+    render(<CuentaRegresiva total={3} origen={{ x: 200, y: 700 }} onTerminar={vi.fn()} />)
+    const capa = screen.getByRole('timer')
+    expect(capa).toHaveAttribute('data-origen', 'boton')
+    expect(capa.style.getPropertyValue('--cr-x')).toBe('200px')
+    expect(capa.style.getPropertyValue('--cr-y')).toBe('700px')
+    const relleno = screen.getByTestId('barras-cuenta').querySelectorAll('.animate-cr-barra')
+    expect(relleno).toHaveLength(3)
+    expect((relleno[2] as HTMLElement).style.animationDelay).toBe(`${PASO_CUENTA_MS * 2}ms`)
+  })
+
+  it('sin origen la cuenta aparece con un fundido', () => {
+    render(<CuentaRegresiva total={3} onTerminar={vi.fn()} />)
+    expect(screen.getByRole('timer')).toHaveAttribute('data-origen', 'centro')
+  })
 })

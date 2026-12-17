@@ -111,8 +111,16 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 precio = it.texto("precio")?.toDoubleOrNull(),
                 moneda = it.texto("moneda")?.ifBlank { null } ?: "USD",
                 pagoInstrucciones = it.texto("pago_instrucciones").orEmpty(),
+                pagoBanco = it.texto("pago_banco").orEmpty(),
+                pagoTipoCuenta = it.texto("pago_tipo_cuenta").orEmpty(),
+                pagoNumeroCuenta = it.texto("pago_numero_cuenta").orEmpty(),
+                pagoTitular = it.texto("pago_titular").orEmpty(),
+                pagoIdentificacion = it.texto("pago_identificacion").orEmpty(),
             )
         }
+
+    private fun datoPago(e: EventoAdmin, valor: String) =
+        if (e.esPagado) valor.trim().ifBlank { null }?.let(::JsonPrimitive) ?: JsonNull else JsonNull
 
     override suspend fun guardarEvento(e: EventoAdmin) {
         val fila = JsonObject(
@@ -125,6 +133,12 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 "precio" to (if (e.esPagado) e.precio?.let(::JsonPrimitive) ?: JsonNull else JsonNull),
                 "moneda" to JsonPrimitive(e.moneda.ifBlank { "USD" }),
                 "pago_instrucciones" to (e.pagoInstrucciones.trim().ifBlank { null }?.let(::JsonPrimitive) ?: JsonNull),
+                // Cuenta para transferir (060): vacio o evento gratis se guarda como NULL.
+                "pago_banco" to datoPago(e, e.pagoBanco),
+                "pago_tipo_cuenta" to datoPago(e, e.pagoTipoCuenta),
+                "pago_numero_cuenta" to datoPago(e, e.pagoNumeroCuenta),
+                "pago_titular" to datoPago(e, e.pagoTitular),
+                "pago_identificacion" to datoPago(e, e.pagoIdentificacion),
             ),
         )
         if (e.id != null) backend.update("events", fila, mapOf("id" to e.id!!)) else backend.insert("events", listOf(fila))
@@ -224,6 +238,7 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 path = it.texto("comprobante_path").orEmpty(), monto = it.texto("monto")?.toDoubleOrNull(),
                 referencia = it.texto("referencia"), estado = it.texto("estado") ?: "pendiente",
                 motivo = it.texto("motivo_rechazo"), creadoEn = it.texto("created_at"),
+                revisadoEn = it.texto("revisado_at"), avatarUrl = it.texto("avatar_url"),
             )
         }
     }

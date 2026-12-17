@@ -107,6 +107,9 @@ export interface Ajustes {
   contactosEmergencia: ContactoEmergencia[]
   /** Alertas al acercarse a reportes de inseguridad durante la carrera (prefs.alertasZona, igual en Android). */
   alertasZona: boolean
+  /** Objetivo elegido en Correr: libre, distancia (m), tiempo (s) o ritmo (s/km). Igual que en Android. */
+  objetivoTipo: string
+  objetivoValor: number
 }
 
 /** Contacto de confianza que recibe el enlace del SOS por SMS o WhatsApp. */
@@ -151,4 +154,6 @@ export const AJUSTES_POR_DEFECTO: Ajustes = {
   compartirEnVivo: null,
   contactosEmergencia: [],
   alertasZona: true,
+  objetivoTipo: 'libre',
+  objetivoValor: 0,
 }
