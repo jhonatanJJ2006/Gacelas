@@ -319,6 +319,38 @@ describe('panel de administración', () => {
     expect(screen.queryByText('Andrea Montaño')).not.toBeInTheDocument()
   })
 
+  it('usuarios en el telefono abre el perfil a pantalla completa y vuelve a la lista', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      const kevin = (await fuenteDemo().usuarios()).find((u) => u.full_name === 'Kevin Jaramillo')!
+      renderRuta('/admin/usuarios?demo')
+      const fila = await screen.findByTestId(`fila-usuario-${kevin.id}`)
+      expect(screen.queryByTestId('ficha-usuario')).not.toBeInTheDocument()
+      fireEvent.click(fila)
+      const perfil = await screen.findByRole('dialog', { name: 'Kevin Jaramillo' })
+      expect(perfil).toHaveAttribute('data-testid', 'ficha-usuario')
+      expect(within(perfil).getByRole('button', { name: 'Suspender' })).toBeInTheDocument()
+      fireEvent.click(within(perfil).getByRole('button', { name: 'Volver a la lista' }))
+      await waitFor(() => expect(screen.queryByTestId('ficha-usuario')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('usuarios muestra el rol de la cuenta en el control segmentado', async () => {
+    const daniela = (await fuenteDemo().usuarios()).find((u) => u.full_name === 'Daniela Cueva')!
+    renderRuta(`/admin/usuarios?usuario=${daniela.id}&demo`)
+    const ficha = await screen.findByTestId('ficha-usuario')
+    await waitFor(() => expect(ficha).toHaveTextContent('Daniela Cueva'))
+    const rol = within(ficha).getByRole('radiogroup', { name: 'Rol del usuario' })
+    expect(within(rol).getByRole('radio', { checked: true })).toHaveTextContent('Moderador')
+  })
+
   it('usuarios selecciona con clic en toda la fila', async () => {
     const kevin = (await fuenteDemo().usuarios()).find((u) => u.full_name === 'Kevin Jaramillo')!
     renderRuta('/admin/usuarios?demo')
