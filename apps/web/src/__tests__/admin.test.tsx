@@ -405,6 +405,44 @@ describe('panel de administración', () => {
     )
   })
 
+  it('rutas muestra en la ficha la seguridad, la valoracion y el perfil de elevacion', async () => {
+    renderRuta('/admin/rutas?demo')
+    const ficha = await screen.findByTestId('ficha-ruta')
+    expect(await within(ficha).findByText('Seguridad buena')).toBeInTheDocument()
+    expect(await within(ficha).findByTestId('perfil-elevacion')).toBeInTheDocument()
+    expect(within(ficha).getAllByText(/reseñas?/).length).toBeGreaterThan(0)
+    expect(within(ficha).getByTestId('editar-ruta')).toBeInTheDocument()
+    expect(
+      within(ficha).getByRole('button', { name: 'Eliminar Parque Recreacional Jipiro' })
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Comunitarias/ }))
+    const lista = screen.getByTestId('rutas-lista')
+    expect(within(lista).getByText('Mirador Las Pavas')).toBeInTheDocument()
+    expect(within(lista).queryByText('Subida al Villonaco')).not.toBeInTheDocument()
+  })
+
+  it('rutas en el telefono abre la ruta a pantalla completa y vuelve a la lista', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/rutas?demo')
+      const lista = await screen.findByTestId('rutas-lista')
+      expect(screen.queryByTestId('ficha-ruta')).not.toBeInTheDocument()
+      fireEvent.click(within(lista).getByText('Subida al Villonaco'))
+      const ruta = await screen.findByRole('dialog', { name: 'Subida al Villonaco' })
+      expect(ruta).toHaveAttribute('data-testid', 'ficha-ruta')
+      expect(within(ruta).getByTestId('archivar-ruta')).toBeInTheDocument()
+      fireEvent.click(within(ruta).getByRole('button', { name: 'Volver a la lista' }))
+      await waitFor(() => expect(screen.queryByTestId('ficha-ruta')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('?tab= abre la pestana de eventos o clubes con su ficha preseleccionada', async () => {
     renderRuta('/admin/rutas?tab=eventos&demo')
     expect(await screen.findByTestId('ficha-evento')).toBeInTheDocument()
