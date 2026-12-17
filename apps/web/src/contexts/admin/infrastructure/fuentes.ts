@@ -246,6 +246,8 @@ export interface RegistroEcu {
 /** Alerta SOS vista por el panel (admin_sos_alertas, 050). Posicion solo si esta activa. */
 export interface AlertaSos {
   id: string
+  /** Cuenta que pidio ayuda (admin_sos_alertas ya la devuelve). */
+  user_id?: string | null
   nombre: string
   activa: boolean
   started_at: string
@@ -1378,6 +1380,7 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       Promise.resolve([
         {
           id: 's1',
+          user_id: 'u0',
           nombre: 'Andrea Montaño',
           activa: true,
           started_at: new Date(ahora - 12 * 60_000).toISOString(),
@@ -1389,6 +1392,7 @@ export function fuenteDemo<R extends { status: string }, A, E>(
         },
         {
           id: 's2',
+          user_id: 'u1',
           nombre: 'Kevin Jaramillo',
           activa: false,
           started_at: new Date(ahora - 5 * HORA).toISOString(),
