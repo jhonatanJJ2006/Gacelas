@@ -238,6 +238,7 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 path = it.texto("comprobante_path").orEmpty(), monto = it.texto("monto")?.toDoubleOrNull(),
                 referencia = it.texto("referencia"), estado = it.texto("estado") ?: "pendiente",
                 motivo = it.texto("motivo_rechazo"), creadoEn = it.texto("created_at"),
+                revisadoEn = it.texto("revisado_at"), avatarUrl = it.texto("avatar_url"),
             )
         }
     }

@@ -127,6 +127,9 @@ data class ComprobanteAdmin(
     val estado: String,
     val motivo: String?,
     val creadoEn: String?,
+    /** Cuando se aprobo o rechazo (revisado_at); null si sigue pendiente. */
+    val revisadoEn: String? = null,
+    val avatarUrl: String? = null,
 )
 
 data class RutaAdmin(

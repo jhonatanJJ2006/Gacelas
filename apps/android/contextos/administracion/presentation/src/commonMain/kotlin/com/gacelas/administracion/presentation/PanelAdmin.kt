@@ -239,6 +239,7 @@ private val exitos = setOf(
     "Evento guardado", "Ruta eliminada", "Club eliminado", "Ruta guardada", "Ruta archivada", "Ruta restaurada",
     "Club guardado", "Club archivado", "Club restaurado", "Perfil actualizado", "Ajuste guardado", "Versión mínima guardada",
     "Prioridad actualizada", "Plazos guardados", "Respuesta guardada", "Respuesta eliminada", "CSV listo para compartir",
+    "Comprobante rechazado",
 )
 
 internal fun mensajeExito(m: String) = m in exitos
