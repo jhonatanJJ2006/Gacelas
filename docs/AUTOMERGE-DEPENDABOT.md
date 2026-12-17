@@ -6,11 +6,13 @@ Este documento explica cómo se actualizan las dependencias de Runcity sin que l
 
 1. Dependabot revisa cada lunes a las 09:00 (hora de Ecuador) tres ecosistemas: `npm` (workspace pnpm de la raíz), `gradle` (`apps/android`) y `github-actions`. La configuración está en `.github/dependabot.yml`.
 2. Las actualizaciones minor y patch de cada ecosistema llegan juntas en un solo PR, del grupo `menores-y-parches`. Las major llegan como un PR por dependencia.
-3. El workflow `.github/workflows/dependabot-automerge.yml` se ejecuta cuando Dependabot abre o actualiza un PR. Lee los metadatos con `dependabot/fetch-metadata` y, si todas las dependencias del PR son minor o patch, aprueba el PR y activa el auto-merge con `gh pr merge --auto --squash`.
+3. El workflow `.github/workflows/dependabot-automerge.yml` se ejecuta cuando Dependabot abre o actualiza un PR. Lee los commits del PR con la API de GitHub, toma el tipo de cada actualización de los metadatos que Dependabot escribe en el mensaje de commit y, si todas las dependencias del PR son minor o patch, aprueba el PR y activa el auto-merge con `gh pr merge --auto --squash`.
 4. GitHub espera a que los checks obligatorios terminen en verde y entonces fusiona. Si un check falla, el PR queda abierto y no se fusiona nada.
 5. Las actualizaciones major nunca se fusionan solas: quedan abiertas para revisión manual.
 
-El workflow usa `pull_request_target` para tener permisos de escritura sobre los PR de Dependabot. No hace checkout ni ejecuta código del PR; solo llama a la API de GitHub, por eso es seguro.
+El workflow usa el evento `pull_request`, como el ejemplo de la documentación de GitHub. En un PR de Dependabot el token es de solo lectura salvo los permisos que pide el job (`contents: write` y `pull-requests: write`). No hace checkout, no ejecuta código del PR y no usa actions de terceros; solo llama a la API de GitHub. Si alguien que no es Dependabot sube commits al PR, o el PR no trae los metadatos, el workflow no lo aprueba.
+
+Hasta diciembre de 2026 el workflow usaba `pull_request_target` y `dependabot/fetch-metadata`. Desde el 7 de diciembre todas sus ejecuciones terminaban en `startup_failure` sin llegar a correr, y los PR de Dependabot se quedaban esperando revisión. Por eso se cambió a `pull_request` sin actions externas.
 
 ## Qué hacer con una actualización major
 

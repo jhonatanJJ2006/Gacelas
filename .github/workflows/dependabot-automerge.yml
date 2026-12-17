@@ -7,44 +7,57 @@ name: Dependabot automerge
 # para los archivos sin dueño en CODEOWNERS, la del workflow basta. Ver
 # docs/AUTOMERGE-DEPENDABOT.md.
 #
-# Usa pull_request_target para tener permisos de escritura en PR de Dependabot.
-# Es seguro porque el workflow no hace checkout ni ejecuta código del PR: solo
-# lee sus metadatos y llama a la API de GitHub.
+# Usa pull_request, como el ejemplo de la documentación de GitHub: en un PR de
+# Dependabot el token es de solo lectura salvo lo que pide el bloque permissions
+# del job. No usa actions de terceros ni hace checkout: lee los commits del PR
+# con la API de GitHub y saca el tipo de actualización de los metadatos que
+# Dependabot escribe en cada mensaje de commit (líneas "update-type:").
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   automerge:
     name: Automerge de Dependabot
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'jhonatanJJ2006/Gacelas'
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      - name: Leer metadatos de Dependabot
-        id: meta
-        uses: dependabot/fetch-metadata@v3
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Decidir si es apto para automerge
         id: decidir
         env:
-          ACTUALIZACIONES: ${{ steps.meta.outputs.updated-dependencies-json }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          # Apto solo si todas las dependencias del PR son minor o patch. Una major
-          # o un tipo desconocido deja el PR para revisión manual.
-          otras=$(printf '%s' "$ACTUALIZACIONES" | jq '[.[] | select(.updateType != "version-update:semver-minor" and .updateType != "version-update:semver-patch")] | length')
-          if [ "$otras" -eq 0 ]; then
+          commits=$(gh api "repos/$REPO/pulls/$PR/commits?per_page=100")
+
+          # Si alguien más subió commits al PR, ya no es solo de Dependabot.
+          ajenos=$(printf '%s' "$commits" | jq '[.[] | select(.author.login != "dependabot[bot]")] | length')
+          if [ "$ajenos" -ne 0 ]; then
+            echo "apto=false" >> "$GITHUB_OUTPUT"
+            echo "El PR tiene $ajenos commits que no son de Dependabot: queda para revisión manual."
+            exit 0
+          fi
+
+          tipos=$(printf '%s' "$commits" | jq -r '.[].commit.message' | sed -n 's/^[[:space:]]*update-type:[[:space:]]*//p')
+          total=$(printf '%s\n' "$tipos" | grep -c . || true)
+          otras=$(printf '%s\n' "$tipos" | grep -c -v -x -e 'version-update:semver-minor' -e 'version-update:semver-patch' -e '' || true)
+          echo "Actualizaciones: $total. Que no son minor ni patch: $otras."
+
+          # Apto solo si hay metadatos y todas son minor o patch. Una major, un
+          # tipo desconocido o un PR sin metadatos queda para revisión manual.
+          if [ "$total" -gt 0 ] && [ "$otras" -eq 0 ]; then
             echo "apto=true" >> "$GITHUB_OUTPUT"
           else
             echo "apto=false" >> "$GITHUB_OUTPUT"
-            echo "El PR incluye $otras actualizaciones que no son minor ni patch: queda para revisión manual."
+            echo "El PR queda para revisión manual."
           fi
 
       - name: Aprobar el PR
