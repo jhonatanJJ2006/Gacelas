@@ -528,9 +528,6 @@ button.adm-chip[aria-pressed='true'],
   .adm-g-resumen {
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
-  .adm-g-mod {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  }
   .adm-g-usr {
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
@@ -556,43 +553,6 @@ button.adm-chip[aria-pressed='true'],
   border-radius: 16px;
   background: hsl(var(--superficie));
   border: 1px solid hsl(var(--borde));
-}
-
-/* Cola de moderacion */
-.adm-caso {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  box-sizing: border-box;
-  text-align: left;
-  padding: 12px 14px 12px 18px;
-  border-radius: 14px;
-  background: hsl(var(--superficie-elevada));
-  border: 1px solid hsl(var(--borde));
-  position: relative;
-  cursor: pointer;
-  color: inherit;
-}
-.adm-caso::before {
-  content: '';
-  position: absolute;
-  left: 7px;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 3px;
-  background: hsl(var(--t));
-}
-.adm-caso[aria-current='true'] {
-  background: hsl(var(--primario) / 0.14);
-  border-color: hsl(var(--primario) / 0.55);
-}
-.adm-cita {
-  background: hsl(var(--realce-primario));
-  border-radius: 14px;
-  padding: 14px 16px;
 }
 
 /* Interruptor */
@@ -768,14 +728,6 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
   line-height: 1.05;
   margin-top: 8px;
 }
-/* Tarjeta destacada: realce violeta y esquina inferior derecha cortada (18 px). */
-.adm-main .adm-hero {
-  background: hsl(var(--realce-primario));
-  border: 1px solid hsl(var(--primario) / 0.35);
-}
-.adm-main .adm-cut {
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
-}
 .adm-main .adm-sos {
   background: hsl(var(--realce-peligro));
   border: 1px solid hsl(var(--peligro) / 0.45);
@@ -838,22 +790,6 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
   box-shadow: inset 3px 0 0 hsl(var(--primario));
 }
 
-/* Cola: fila con barra de prioridad a la izquierda */
-.adm-main .adm-caso {
-  border-radius: 10px;
-  background: transparent;
-  border-color: transparent;
-  border-bottom-color: var(--linea);
-}
-.adm-main .adm-caso[aria-current='true'] {
-  background: hsl(var(--primario) / 0.14);
-  border-color: hsl(var(--primario) / 0.5);
-}
-.adm-main .adm-cita {
-  background: hsl(var(--superficie-elevada));
-  border-radius: 10px;
-}
-
 /* Lista con separadores (Requiere atencion, Contenido) */
 .adm-main .adm-lista {
   list-style: none;
@@ -882,9 +818,6 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
 /* Colores fijos del diseno oscuro (los mismos de la app del corredor). */
 html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-stat {
   background: hsl(222 48% 9% / 0.55);
-}
-html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-hero {
-  background: linear-gradient(120deg, #3a1150 0%, #24173f 45%, #191f2f 100%);
 }
 html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-sos {
   background: linear-gradient(180deg, #50182c 0%, #191f2f 60%);
@@ -1669,12 +1602,6 @@ html:not(.tema-claro)
 }
 
 /* Resumen */
-.adm-main .adm-hero-casos {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 28px;
-}
 .adm-main .adm-ahora {
   display: flex;
   flex-direction: column;
@@ -1813,12 +1740,6 @@ html:not(.tema-claro)
 }
 .adm-main .adm-kpis > .adm-kpi > .adm-fila {
   display: flex;
-}
-
-/* Codigo del caso (R-R3) siempre en una linea. */
-.adm-caso-id {
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
 /* Usuarios en pantallas angostas: cada fila es una tarjeta con sus datos etiquetados. */

@@ -72,9 +72,6 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-kpi {
 html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-stat {
   background: hsl(268 22% 6% / 0.6);
 }
-html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-hero {
-  background: linear-gradient(120deg, #3a1150 0%, #221437 50%, #120d1a 100%);
-}
 html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-input {
   background: #120e18;
 }
