@@ -484,6 +484,55 @@ describe('panel de administración', () => {
     }
   })
 
+  it('estadisticas muestra las cifras, los reportes por estado y los proximos eventos con enlaces', async () => {
+    renderRuta('/admin/estadisticas?demo')
+    const pantalla = await screen.findByTestId('estadisticas')
+    expect(
+      within(pantalla)
+        .getByRole('link', { name: /^Usuarios.*nuevos/ })
+        .getAttribute('href')
+    ).toMatch(/^\/admin\/usuarios/)
+    expect(within(pantalla).getByRole('button', { name: /Kilómetros/ })).toHaveTextContent(
+      '15.044,4'
+    )
+    const estados = screen.getByTestId('reportes-por-estado')
+    expect(within(estados).getByRole('link', { name: 'Pendiente 4' }).getAttribute('href')).toMatch(
+      /^\/admin\/moderacion\?estado=pendiente/
+    )
+    const eventos = await screen.findByTestId('eventos-proximos')
+    expect(eventos).toHaveTextContent('Media Maratón de Loja')
+    expect(within(eventos).getAllByRole('link')[0].getAttribute('href')).toMatch(
+      /^\/admin\/eventos\?evento=.+&demo$/
+    )
+    fireEvent.click(
+      within(screen.getByTestId('rango-estadisticas')).getByRole('button', { name: '30 días' })
+    )
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('rango-estadisticas')).getByRole('button', { name: '30 días' })
+      ).toHaveAttribute('aria-pressed', 'true')
+    )
+  })
+
+  it('estadisticas en el telefono deja exportar al final de la pantalla', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/estadisticas?demo')
+      const pantalla = await screen.findByTestId('pantalla-estadisticas')
+      await screen.findByTestId('estadisticas')
+      const csv = screen.getByTestId('estadisticas-csv')
+      expect(csv).toBeEnabled()
+      expect(pantalla.lastElementChild).toContainElement(csv)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('?tab= abre la pestana de eventos o clubes con su ficha preseleccionada', async () => {
     renderRuta('/admin/rutas?tab=eventos&demo')
     expect(await screen.findByTestId('ficha-evento')).toBeInTheDocument()
