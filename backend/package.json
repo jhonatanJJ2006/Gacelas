@@ -9,13 +9,13 @@
     "type-check": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.2",
+    "@supabase/supabase-js": "^2.120.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "tsx": "^4.19.0",
     "vitest": "^1.0.4",
     "typescript": "^5.2.2",
-    "@types/node": "^26.6.11"
+    "@types/node": "^26.6.12"
   }
 }
