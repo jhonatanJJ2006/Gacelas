@@ -4,7 +4,65 @@ import type { Evento, Ruta } from '../../../mocks/data'
 import { Portada } from '../../../shared/ui/Portada'
 import { MiniMapa } from '../../../shared/ui/Visual'
 import { bloqueFecha, TIPOS_EVENTO, type TipoEvento } from '../api'
+import { EQUIPO_GACELAS } from '../domain/oficiales'
 import { textoPrecio } from '../domain/pagos'
+
+/** Logo de Gacelas (el mismo del icono de la app). */
+export const LOGO_GACELAS = '/icon-192.png'
+
+/** Check verde de cuenta verificada, al lado del nombre del equipo. */
+export function InsigniaVerificado({ className = '' }: { className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label="Verificado"
+      className={`inline-flex items-center justify-center w-4 h-4 rounded-full bg-c2-menta text-black shrink-0 ${className}`}
+    >
+      <span aria-hidden="true" className="material-symbols-outlined text-[12px] font-bold">
+        check
+      </span>
+    </span>
+  )
+}
+
+/** Logo redondo de Gacelas; con sello, en la esquina de una miniatura. */
+export function LogoGacelas({ tam = 40, className = '' }: { tam?: number; className?: string }) {
+  return (
+    <img
+      src={LOGO_GACELAS}
+      alt=""
+      width={tam}
+      height={tam}
+      className={`rounded-full bg-black object-cover shrink-0 ${className}`}
+      style={{ width: tam, height: tam }}
+    />
+  )
+}
+
+/** Pastilla "Gacelas oficial" para ir encima de una portada. */
+export function PillOficial({ testId = 'pill-oficial' }: { testId?: string }) {
+  return (
+    <span
+      data-testid={testId}
+      className="inline-flex items-center gap-1 h-6 pl-0.5 pr-2 rounded-full bg-black/60 backdrop-blur-md border border-c2-menta/60 text-white text-[10.5px] font-bold tracking-wider uppercase"
+    >
+      <LogoGacelas tam={20} />
+      Gacelas oficial
+    </span>
+  )
+}
+
+/** Linea "De Gacelas Running Team ✓" para una tarjeta o fila. */
+export function LineaEquipo({ className = '' }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 text-[11.5px] font-semibold text-c2-menta ${className}`}
+    >
+      {EQUIPO_GACELAS.nombre}
+      <InsigniaVerificado className="!w-3.5 !h-3.5" />
+    </span>
+  )
+}
 
 /** Color de cada tipo de evento: punto, barra de cupo y calendario. */
 export const COLOR_TIPO: Record<TipoEvento, string> = {
@@ -226,6 +284,7 @@ export function TarjetaPortada({
           ) : (
             <ChipPrecio evento={evento} sobreFoto testId="precio-evento" />
           )}
+          {evento.oficial && <PillOficial />}
           {evento.creadoPorUsuario && (
             <span className="inline-flex items-center h-6 px-2 rounded-full bg-black/55 backdrop-blur-md text-violet-200 text-[11px] font-bold">
               Organizas tú
@@ -298,8 +357,14 @@ export function FilaEvento({
           <span className="absolute inset-0 flex items-center justify-center">
             <BloqueFecha ms={evento.inicioMs} />
           </span>
+          {evento.oficial && (
+            <span data-testid="sello-gacelas" className="absolute bottom-1 right-1">
+              <LogoGacelas tam={22} className="ring-2 ring-c2-card" />
+            </span>
+          )}
         </span>
         <span className="flex flex-col gap-1 min-w-0 pt-0.5">
+          {evento.oficial && <LineaEquipo />}
           <span className="text-[14.5px] font-bold text-text-primary leading-tight group-hover:text-c2-violeta line-clamp-2">
             {evento.titulo}
           </span>
@@ -334,6 +399,100 @@ export function FilaEvento({
         </span>
       </Link>
       {accion && <div className="shrink-0">{accion}</div>}
+    </article>
+  )
+}
+
+/**
+ * Tarjeta grande del carrusel "De Gacelas Running Team": portada con la pastilla oficial y el
+ * precio, la fecha, el titulo, lugar y km, el tipo, quienes van con el cupo y la accion.
+ */
+export function TarjetaOficial({
+  evento,
+  ruta,
+  inscrito,
+  pendiente,
+  participantes,
+  accion,
+  indice = 0,
+}: {
+  evento: Evento
+  ruta?: Ruta
+  inscrito: boolean
+  pendiente?: boolean
+  participantes: number
+  accion?: ReactNode
+  indice?: number
+}) {
+  const tipo = tipoDe(evento)
+  return (
+    <article
+      data-testid="evento"
+      data-oficial="true"
+      className="mov-escalon snap-start shrink-0 w-[78%] sm:w-[300px] min-w-0 rounded-2xl overflow-hidden border border-c2-menta/30 bg-c2-card"
+      style={{ animationDelay: `${Math.min(indice, 8) * 50}ms` }}
+    >
+      <Link
+        to={`/comunidad/eventos/${evento.id}`}
+        aria-label={`Ver ${evento.titulo}`}
+        className="group relative block aspect-[4/3] overflow-hidden"
+      >
+        <FondoEvento
+          evento={evento}
+          ruta={ruta}
+          className="absolute inset-0 w-full h-full transition-transform duration-700 group-hover:scale-105"
+          testId="portada-oficial"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 bg-[linear-gradient(180deg,rgb(6_4_12/0.35)_0%,transparent_35%,rgb(6_4_12/0.85)_100%)]"
+        />
+        <span className="absolute top-2.5 left-2.5">
+          <PillOficial />
+        </span>
+        <span className="absolute top-2.5 right-2.5">
+          {inscrito ? (
+            <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-black/55 backdrop-blur-md border border-emerald-300/50 text-emerald-200 text-[11px] font-bold">
+              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
+                check_circle
+              </span>
+              Inscrito
+            </span>
+          ) : pendiente ? (
+            <span className="inline-flex items-center h-6 px-2 rounded-full bg-black/55 backdrop-blur-md border border-amber-300/50 text-amber-200 text-[11px] font-bold">
+              En revisión
+            </span>
+          ) : (
+            <ChipPrecio evento={evento} sobreFoto testId="precio-evento" />
+          )}
+        </span>
+        <span className="absolute inset-x-0 bottom-0 p-3 flex flex-col gap-0.5 text-white">
+          <span className="text-[11.5px] font-bold text-c2-menta capitalize">
+            {evento.fecha} · {evento.hora}
+          </span>
+          <span className="titular-c2 text-[21px] leading-[1.02] uppercase line-clamp-2 [overflow-wrap:anywhere]">
+            {evento.titulo}
+          </span>
+        </span>
+      </Link>
+      <div className="p-3 pt-2.5 flex flex-col gap-2">
+        <span className="text-[12px] text-c2-muted truncate">
+          {evento.ubicacion || 'Lugar por confirmar'} · {evento.distanciaKm} km ·{' '}
+          <span className="inline-flex items-center gap-1 font-semibold text-text-primary">
+            <PuntoTipo tipo={tipo} />
+            {TIPOS_EVENTO[tipo]}
+          </span>
+        </span>
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <span className="flex items-center gap-2 min-w-0">
+            <AvataresVan cuantos={participantes} max={3} />
+            <span className="text-[12px] text-c2-muted tabular-nums truncate">
+              {evento.cupo != null ? `${participantes}/${evento.cupo} van` : `${participantes} van`}
+            </span>
+          </span>
+          {accion && <div className="shrink-0">{accion}</div>}
+        </div>
+      </div>
     </article>
   )
 }

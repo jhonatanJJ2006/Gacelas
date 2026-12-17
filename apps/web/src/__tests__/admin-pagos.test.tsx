@@ -102,24 +102,24 @@ describe('Eventos pagados y comprobantes', () => {
     expect((await f.comprobantes('aprobado')).length).toBe(2)
   })
 
-  it('rechazar exige motivo y aprobar avisa que se notifico', async () => {
+  it('agrupa por evento, rechazar exige motivo y aprobar pasa al siguiente', async () => {
     renderRuta('/admin/eventos?vista=pagos&demo')
     expect(await screen.findByTestId('vista-pagos')).toBeInTheDocument()
-    fireEvent.click(await screen.findByTestId('pago-pg1'))
+    const grupo = await screen.findByTestId('grupo-e3')
+    expect(within(grupo).getByText('2 por revisar')).toBeInTheDocument()
+    expect(within(grupo).getAllByText('Coincide').length).toBeGreaterThan(0)
+    fireEvent.click(within(grupo).getByTestId('pago-pg1'))
     const visor = await screen.findByTestId('visor-comprobante')
     expect(await within(visor).findByTestId('visor-imagen')).toBeInTheDocument()
     fireEvent.click(within(visor).getByTestId('rechazar-pago'))
-    fireEvent.click(within(visor).getByTestId('confirmar-rechazo'))
-    expect(await within(visor).findByText(/Escribe el motivo/)).toBeInTheDocument()
-    fireEvent.change(within(visor).getByLabelText('Motivo del rechazo'), {
-      target: { value: 'El monto no coincide' },
-    })
-    fireEvent.click(within(visor).getByTestId('confirmar-rechazo'))
+    expect(await within(visor).findByText(/Elige o escribe el motivo/)).toBeInTheDocument()
+    fireEvent.click(within(visor).getByRole('button', { name: 'No se lee la captura' }))
+    expect(within(visor).getByTestId('vista-corredor')).toHaveTextContent(/Pago rechazado/)
+    fireEvent.click(within(visor).getByTestId('rechazar-pago'))
     expect(await screen.findByTestId('aviso-pago')).toHaveTextContent(/rechazado. Se le notificó/)
-    fireEvent.click(await screen.findByTestId('pago-pg2'))
-    const pdf = await screen.findByTestId('visor-comprobante')
-    expect(await within(pdf).findByTestId('visor-pdf')).toBeInTheDocument()
-    fireEvent.click(within(pdf).getByTestId('aprobar-pago'))
+    const siguiente = await screen.findByTestId('visor-comprobante')
+    expect(await within(siguiente).findByTestId('visor-pdf')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'a' })
     expect(await screen.findByTestId('aviso-pago')).toHaveTextContent(/aprobado. Se le notificó/)
   })
 

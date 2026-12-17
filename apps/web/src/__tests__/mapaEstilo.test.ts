@@ -7,6 +7,7 @@ import {
   distanciaM,
   interpolar,
   NARANJA,
+  ROSA_LENTO,
   rumbo,
   rumboReciente,
   tramosPorRitmo,
@@ -26,7 +27,8 @@ describe('mapa Runcity', () => {
   it('interpola', () =>
     expect(interpolar({ lat: 0, lng: 0 }, { lat: 2, lng: 4 }, 0.5)).toEqual({ lat: 1, lng: 2 }))
   it('color por ritmo', () => {
-    expect(colorRitmo(500).toLowerCase()).toBe(NARANJA.toLowerCase())
+    expect(colorRitmo(500).toLowerCase()).toBe(ROSA_LENTO.toLowerCase())
+    expect(colorRitmo(360).toLowerCase()).toBe(NARANJA.toLowerCase())
     expect(colorRitmo(250).toLowerCase()).toBe(VERDE.toLowerCase())
     expect(colorRitmo(null)).toBe(NARANJA)
   })
