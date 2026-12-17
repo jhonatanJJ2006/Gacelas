@@ -10,7 +10,7 @@ import { MAPAS_LANDING } from './mapasLanding'
  */
 
 const TITULO = 'Runcity: corre con la manada de Loja'
-const URL_ANDROID = 'https://github.com/jhonatanJJ2006/Gacelas/releases/latest'
+const URL_ANDROID = 'https://github.com/jhonatanJJ2006/Runcity-descargas/releases/latest'
 
 const FOCO =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface'
@@ -502,6 +502,9 @@ function Pie() {
           <LogoGacelas tam={32} subtitulo={null} />
           <p className="mt-3 text-sm leading-relaxed text-c2-muted">
             Hecho en Loja, Ecuador. Proyecto de Jhonatan Jara, estudiante de Computación en la UTPL.
+          </p>
+          <p className="mt-3 text-xs text-c2-muted">
+            © 2026 Jhonatan Jara y Sebastian Ludeña. Todos los derechos reservados.
           </p>
         </div>
         <nav aria-label="Documentos legales" className="flex gap-6">

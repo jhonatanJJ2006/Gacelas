@@ -126,7 +126,7 @@ Fuente: <https://vercel.com/pricing> (consultado 13-oct-2026). **Hobby es solo p
 | Transaccional | Resend Free                          | 100 correos/día                                                                                                                                                  |
 | Errores       | Sentry Developer                     | 1 usuario, 50.000 errores/mes                                                                                                                                    |
 | CI y releases | GitHub (repo público)                | Al pasar el repo a privado, 2.000 min/mes y macOS a USD 0,062/min consumen la cuota rápido                                                                       |
-| Distribución  | APK por GitHub Releases + web        | Sin Play Store ni App Store; iOS no se puede distribuir a público sin Apple Developer Program                                                                    |
+| Distribución  | APK por Runcity-descargas + web      | Sin Play Store ni App Store; iOS no se puede distribuir a público sin Apple Developer Program                                                                    |
 
 Conclusión: el modo gratis sirve para beta cerrada (decenas o pocos cientos de usuarios) y uso no comercial. No es legalmente válido para un producto comercial por Vercel Hobby, MapTiler/Stadia Free (si se usaran) y la falta de backups.
 

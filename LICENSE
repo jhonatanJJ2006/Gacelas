@@ -1,0 +1,76 @@
+LICENCIA PROPIETARIA DE RUNCITY (GACELAS)
+
+Copyright (c) 2026 Jhonatan Jara y Sebastian Ludeña.
+Todos los derechos reservados.
+
+1. Titulares y obra
+
+Jhonatan Jara y Sebastian Ludeña (los "Titulares") son los titulares de los
+derechos de autor sobre Runcity, también llamado Gacelas (la "Obra"). La Obra
+incluye el código fuente, el código compilado, la documentación, los diseños,
+los textos y los demás materiales de este repositorio y de las aplicaciones que
+se generan a partir de él, salvo los componentes de terceros de la sección 4.
+
+2. Derechos reservados
+
+Que la Obra se pueda ver o descargar no concede ninguna licencia sobre ella. Sin
+el permiso previo y por escrito de ambos Titulares, está prohibido, en todo o en
+parte y con cualquier fin, comercial o no:
+
+  a) usar, ejecutar, instalar o desplegar la Obra;
+  b) copiarla o reproducirla;
+  c) modificarla, traducirla, adaptarla o crear obras derivadas;
+  d) publicarla, distribuirla, comunicarla al público o ponerla a disposición
+     de terceros;
+  e) venderla, alquilarla, sublicenciarla o cederla;
+  f) descompilarla o aplicarle ingeniería inversa;
+  g) usarla para entrenar, ajustar o evaluar modelos de inteligencia artificial;
+  h) quitar o alterar los avisos de autoría o de derechos de autor.
+
+El permiso de uno solo de los Titulares no es suficiente. El silencio no
+equivale a un permiso. Un permiso solo cubre los usos que describe de forma
+expresa.
+
+3. Excepciones
+
+La sección 2 no limita:
+
+  a) el uso de las aplicaciones oficiales de Runcity, publicadas por los
+     Titulares, conforme a sus Términos y condiciones;
+  b) los usos que la ley permite sin autorización del titular y que no se pueden
+     excluir por contrato;
+  c) los derechos que los términos de servicio de GitHub otorgan a sus usuarios
+     dentro de esa plataforma, mientras el repositorio sea público.
+
+4. Componentes de terceros
+
+La Obra incluye o usa componentes, datos, fuentes e imágenes de terceros que
+conservan su propia licencia. Esta licencia no restringe los derechos que
+aquellas otorgan. La lista está en el archivo AVISOS-TERCEROS.md.
+
+5. Marca
+
+Esta licencia no concede ningún derecho sobre los nombres, logotipos y signos
+distintivos de Runcity y Gacelas.
+
+6. Incumplimiento
+
+Todo uso no autorizado infringe los derechos de los Titulares, que podrán
+ejercer las acciones administrativas, civiles y penales que correspondan. Un
+permiso concedido termina de forma automática si se incumplen sus condiciones.
+
+7. Sin garantía
+
+En la medida que permita la ley, la Obra se entrega tal cual, sin garantías de
+ningún tipo, y los Titulares no responden por los daños derivados de su uso.
+
+8. Ley aplicable
+
+Esta licencia se rige por las leyes de la República del Ecuador, incluido el
+Código Orgánico de la Economía Social de los Conocimientos, Creatividad e
+Innovación. Cualquier controversia se resolverá ante los jueces competentes de
+la ciudad de Loja.
+
+Para pedir un permiso, escribe a ambos Titulares:
+https://github.com/jhonatanJJ2006
+https://github.com/sebastianlude

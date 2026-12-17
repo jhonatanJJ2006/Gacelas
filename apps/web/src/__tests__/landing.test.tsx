@@ -71,6 +71,7 @@ describe('landing publica en /', () => {
     expect(screen.getAllByText(/colaboradores de OpenStreetMap/).length).toBeGreaterThanOrEqual(2)
     expect(screen.getByTestId('landing-mapa-vivo')).toHaveAttribute('role', 'img')
     expect(screen.getByText(/ECU 911, licencia CC-BY/)).toBeInTheDocument()
+    expect(screen.getByText(/Todos los derechos reservados/)).toBeInTheDocument()
   })
 
   it('la ilustracion tiene una descripcion accesible', async () => {
@@ -88,7 +89,10 @@ describe('landing publica en /', () => {
     const android = screen.getAllByRole('link', { name: /android/i })
     expect(android.length).toBeGreaterThanOrEqual(2)
     android.forEach((a) => {
-      expect(a).toHaveAttribute('href', 'https://github.com/jhonatanJJ2006/Gacelas/releases/latest')
+      expect(a).toHaveAttribute(
+        'href',
+        'https://github.com/jhonatanJJ2006/Runcity-descargas/releases/latest'
+      )
       expect(a).toHaveAttribute('target', '_blank')
       expect(a).toHaveAttribute('rel', 'noopener noreferrer')
     })
