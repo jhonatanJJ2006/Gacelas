@@ -186,8 +186,19 @@ export interface EventoAdmin {
   es_pagado?: boolean
   precio?: number | null
   moneda?: string
-  /** Datos para pagar (cuenta, transferencia), visibles para el corredor. */
+  /** Notas extra para pagar, visibles para el corredor. */
   pago_instrucciones?: string | null
+  /** Cuenta para transferir (060), en campos separados para que el corredor copie cada dato. */
+  pago_banco?: string | null
+  pago_tipo_cuenta?: 'ahorros' | 'corriente' | null
+  pago_numero_cuenta?: string | null
+  pago_titular?: string | null
+  /** Cedula o RUC del titular. */
+  pago_identificacion?: string | null
+  /** Evento oficial de Gacelas Running Team (061): sale primero en la app. */
+  is_official?: boolean
+  /** Publicacion de origen (por ejemplo, el post de Instagram); solo https. */
+  source_url?: string | null
 }
 export interface PuntoGeo {
   lat: number
@@ -445,6 +456,19 @@ function soloDefinidas<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>
 }
 
+/** Campos de la cuenta: se guardan sin espacios sobrantes y se borran si el evento es gratis. */
+function datosCuenta(e: Partial<EventoAdmin>) {
+  if (e.es_pagado === undefined) return {}
+  const limpio = (x: string | null | undefined) => (e.es_pagado && x?.trim()) || null
+  return {
+    pago_banco: limpio(e.pago_banco),
+    pago_tipo_cuenta: e.es_pagado ? (e.pago_tipo_cuenta ?? null) : null,
+    pago_numero_cuenta: limpio(e.pago_numero_cuenta),
+    pago_titular: limpio(e.pago_titular),
+    pago_identificacion: limpio(e.pago_identificacion),
+  }
+}
+
 function ok<T>(r: { data: T | null; error: { message: string; code?: string } | null }): T {
   if (r.error) throw new Error(mensajeError(r.error))
   return r.data as T
@@ -525,7 +549,7 @@ export function fuenteSupabase<R, A, E>(
         await sb
           .from('events')
           .select(
-            'id,title,description,starts_at,location,distance_km,published,club_id,cover_url,route_id,max_participants,es_pagado,precio,moneda,pago_instrucciones'
+            'id,title,description,starts_at,location,distance_km,published,club_id,cover_url,route_id,max_participants,es_pagado,precio,moneda,pago_instrucciones,pago_banco,pago_tipo_cuenta,pago_numero_cuenta,pago_titular,pago_identificacion,is_official,source_url'
           )
           .order('starts_at', { ascending: false })
       ) as EventoAdmin[]
@@ -554,6 +578,10 @@ export function fuenteSupabase<R, A, E>(
           precio: e.es_pagado === undefined ? undefined : e.es_pagado ? e.precio : null,
           moneda: e.moneda,
           pago_instrucciones: e.es_pagado === undefined ? undefined : e.pago_instrucciones || null,
+          ...datosCuenta(e),
+          is_official: e.is_official,
+          source_url:
+            e.is_official === undefined ? undefined : e.is_official ? e.source_url || null : null,
         }),
       }
       if (e.id) ok(await sb.from('events').update(fila).eq('id', e.id))
@@ -987,7 +1015,12 @@ export function fuenteDemo<R extends { status: string }, A, E>(
       es_pagado: true,
       precio: 12,
       moneda: 'USD',
-      pago_instrucciones: 'Transferencia a Banco de Loja, cuenta 2900123456 a nombre de Runcity.',
+      pago_instrucciones: 'Pon tu nombre y el del evento en la descripción.',
+      pago_banco: 'Banco de Loja',
+      pago_tipo_cuenta: 'ahorros',
+      pago_numero_cuenta: '2900123456',
+      pago_titular: 'Runcity',
+      pago_identificacion: '1190012345001',
     },
     {
       id: 'e2',

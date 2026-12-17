@@ -152,9 +152,10 @@ fun isoUtc(ms: Long): String = Instant.fromEpochSeconds(ms.floorDiv(1000L)).toSt
 object Red {
     val cliente by lazy { HttpClient { install(HttpTimeout) { requestTimeoutMillis = 8000; connectTimeoutMillis = 8000 } } }
 
-    suspend fun texto(url: String, sinCache: Boolean = false): String {
+    suspend fun texto(url: String, sinCache: Boolean = false, cabeceras: Map<String, String> = emptyMap()): String {
         val r = cliente.get(url) {
             if (sinCache) { header("Cache-Control", "no-cache"); header("Pragma", "no-cache") }
+            cabeceras.forEach { (k, v) -> header(k, v) }
         }
         if (r.status.value != 200) error("HTTP ${r.status.value}")
         return r.bodyAsText()

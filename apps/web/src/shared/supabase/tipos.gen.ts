@@ -1,4 +1,4 @@
-/** Generado con `supabase gen types typescript --schema public` tras la migracion 058. No editar a mano. */
+/** Generado con `supabase gen types typescript --schema public` tras la migracion 061. No editar a mano. */
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
@@ -830,16 +830,23 @@ export type Database = {
           distance_km: number | null
           es_pagado: boolean | null
           id: string | null
+          is_official: boolean | null
           kind: string | null
           location: string | null
           max_participants: number | null
           meeting_lat: number | null
           meeting_lng: number | null
           moneda: string | null
+          pago_banco: string | null
+          pago_identificacion: string | null
           pago_instrucciones: string | null
+          pago_numero_cuenta: string | null
+          pago_tipo_cuenta: string | null
+          pago_titular: string | null
           precio: number | null
           published: boolean | null
           route_id: string | null
+          source_url: string | null
           starts_at: string | null
           time_label: string | null
           title: string | null
@@ -857,16 +864,23 @@ export type Database = {
           distance_km?: number | null
           es_pagado?: boolean | null
           id?: string | null
+          is_official?: boolean | null
           kind?: string | null
           location?: string | null
           max_participants?: number | null
           meeting_lat?: number | null
           meeting_lng?: number | null
           moneda?: string | null
+          pago_banco?: string | null
+          pago_identificacion?: string | null
           pago_instrucciones?: string | null
+          pago_numero_cuenta?: string | null
+          pago_tipo_cuenta?: string | null
+          pago_titular?: string | null
           precio?: number | null
           published?: boolean | null
           route_id?: string | null
+          source_url?: string | null
           starts_at?: string | null
           time_label?: string | null
           title?: string | null
@@ -883,16 +897,23 @@ export type Database = {
           distance_km?: number | null
           es_pagado?: boolean | null
           id?: string | null
+          is_official?: boolean | null
           kind?: string | null
           location?: string | null
           max_participants?: number | null
           meeting_lat?: number | null
           meeting_lng?: number | null
           moneda?: string | null
+          pago_banco?: string | null
+          pago_identificacion?: string | null
           pago_instrucciones?: string | null
+          pago_numero_cuenta?: string | null
+          pago_tipo_cuenta?: string | null
+          pago_titular?: string | null
           precio?: number | null
           published?: boolean | null
           route_id?: string | null
+          source_url?: string | null
           starts_at?: string | null
           time_label?: string | null
           title?: string | null

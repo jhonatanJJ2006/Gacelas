@@ -72,9 +72,14 @@ import kotlin.math.abs
 
 private val Menta = Color(0xFF68DBA9)
 private val Violeta = Color(0xFFC084FC)
+private val Rosa = Color(0xFFFB7185)
 
 /** Color del km segun su ritmo: menta el mas rapido, violeta el mas lento. */
-fun colorKm(lentitud: Double): Color = lerp(Menta, Violeta, lentitud.toFloat().coerceIn(0f, 1f))
+fun colorKm(lentitud: Double): Color {
+    // Maqueta 2026: menta (rapido) -> violeta -> rosa (lento), igual que en la web.
+    val f = lentitud.toFloat().coerceIn(0f, 1f)
+    return if (f <= 0.5f) lerp(Menta, Violeta, f / 0.5f) else lerp(Violeta, Rosa, (f - 0.5f) / 0.5f)
+}
 
 /**
  * Trazado sobre el mapa esquematico (pruebas, sin clave o sin red): cada km en su color, la
@@ -124,16 +129,17 @@ fun TrazadoResumenC2(puntos: List<PuntoGps>, kms: List<KmResumen>, seleccionado:
     }
 }
 
-/** Leyenda del color del trazado: Lento a Rapido. */
+/** Leyenda del color del trazado: Rapido (menta) a Lento (rosa), como en la maqueta. */
 @Composable
 fun LeyendaRitmoC2(modifier: Modifier = Modifier) {
     Row(
-        modifier.clip(CircleShape).background(Color(0xB8140D22)).padding(horizontal = 10.dp, vertical = 5.dp).testTag("leyenda-ritmo"),
+        modifier.height(26.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.7f)).border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+            .padding(horizontal = 10.dp).testTag("leyenda-ritmo"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Lento", style = GType.labelMd.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.8f))
-        Box(Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(Violeta, Menta))))
-        Text("Rápido", style = GType.labelMd.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.8f))
+        Text("Rápido", style = GType.labelMd.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = Menta)
+        Box(Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(Menta, Violeta, Rosa))))
+        Text("Lento", style = GType.labelMd.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = Rosa)
     }
 }
 

@@ -20,7 +20,16 @@ import {
 } from '../../actividad/api'
 import { useIdentidad } from '../../identidad/api'
 import { useRutas } from '../application/estado'
-import { calcular, caminoAlInicio, DESVIO_M, haciaDonde, longitudM } from '../domain/guia'
+import {
+  calcular,
+  caminoAlInicio,
+  debePedirCamino,
+  DESVIO_M,
+  haciaDonde,
+  longitudM,
+  type CaminoCalles,
+} from '../domain/guia'
+import { ATRIBUCION_CAMINO, buscarCaminoAPie } from '../infrastructure/caminoAPie'
 import { EsqueletoEscena3D } from '../../../shared/ui/Esqueletos'
 
 const Runner3D = lazy(() =>
@@ -100,8 +109,30 @@ export function NavegacionRuta() {
     })
   }, [fase]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Camino a pie por calles hasta el inicio. Sin red o si el servicio falla, linea recta.
+  const [calles, setCalles] = useState<CaminoCalles | null>(null)
+  const ultimoPedido = useRef<{ ms: number; fallo: boolean } | null>(null)
+  const pidiendo = useRef(false)
+  useEffect(() => {
+    const inicio = plan[0]
+    if (fase !== 'ir-al-inicio' || !antes || !inicio || pidiendo.current) return
+    const ahora = Date.now()
+    if (!debePedirCamino(calles, inicio, antes.lectura, ultimoPedido.current, ahora)) return
+    pidiendo.current = true
+    ultimoPedido.current = { ms: ahora, fallo: false }
+    void buscarCaminoAPie(antes.lectura, inicio)
+      .then((c) => {
+        ultimoPedido.current = { ms: ahora, fallo: !c }
+        if (c) setCalles(c)
+      })
+      .finally(() => {
+        pidiendo.current = false
+      })
+  }, [fase, antes, plan, calles])
+
   // Para decidir la llegada vale la lectura cruda (el filtro va unos metros por detras).
-  const alInicio = fase === 'ir-al-inicio' && antes ? caminoAlInicio(plan, antes.lectura) : null
+  const alInicio =
+    fase === 'ir-al-inicio' && antes ? caminoAlInicio(plan, antes.lectura, calles) : null
   const llego = !!alInicio?.llegaste && (antes?.lectura.precisionM ?? 99) <= PRECISION_LLEGADA_M
   // Al llegar al inicio la carrera empieza sola.
   useEffect(() => {
@@ -137,7 +168,11 @@ export function NavegacionRuta() {
         tono="menta"
         metros={metrosTexto(alInicio.distanciaM)}
         detalle={`${alInicio.minutosCaminando} min a pie`}
-        texto={`Camina ${haciaDonde(alInicio.rumbo)} hasta el inicio`}
+        texto={
+          alInicio.porCalles
+            ? `Sigue el camino ${haciaDonde(alInicio.rumbo)} hasta el inicio`
+            : `Camina ${haciaDonde(alInicio.rumbo)} hasta el inicio`
+        }
         testIdMetros="distancia-inicio"
       />
     ) : (
@@ -200,8 +235,8 @@ export function NavegacionRuta() {
               controles={false}
               recentrar={recentrar}
               hijos={
-                fase === 'ir-al-inicio' && antes && plan[0] ? (
-                  <LineaPunteada camino={[antes.vivo, plan[0]]} />
+                fase === 'ir-al-inicio' && antes && alInicio ? (
+                  <LineaPunteada camino={[antes.vivo, ...alInicio.linea.slice(1)]} />
                 ) : null
               }
             />
@@ -281,9 +316,16 @@ export function NavegacionRuta() {
             Ir al inicio de la ruta
           </h2>
           <p className="mt-1 text-[13px] text-c2-muted">
-            Sigue la línea punteada hasta la bandera verde. La carrera empieza sola cuando llegas al
-            inicio.
+            {alInicio?.porCalles
+              ? 'Sigue el camino punteado por las calles hasta la bandera verde.'
+              : 'Sigue la línea punteada hasta la bandera verde.'}{' '}
+            La carrera empieza sola cuando llegas al inicio.
           </p>
+          {alInicio?.porCalles && (
+            <p className="mt-1 text-[10px] text-c2-muted/80" data-testid="atribucion-camino">
+              {ATRIBUCION_CAMINO}
+            </p>
+          )}
           <button
             type="button"
             onClick={() => {

@@ -4,6 +4,8 @@ import type { TemaResuelto } from './tema'
 
 export const NARANJA = '#C084FC'
 export const VERDE = '#10B981'
+/** Tramos lentos del recorrido (rosa de la maqueta del resumen). */
+export const ROSA_LENTO = '#FB7185'
 
 /** Paleta: tierra azul marino/carbon, vias apagadas, sin POIs ni transporte, etiquetas sutiles. */
 export const ESTILO_GACELAS: google.maps.MapTypeStyle[] = [
@@ -133,11 +135,14 @@ const mezclar = (a: string, b: string, t: number) =>
     )
     .join('')
 
-/** Color por ritmo: lento (>= 7:30/km) naranja, rapido (<= 4:30/km) verde. */
+/**
+ * Color por ritmo, como la leyenda del resumen: rapido (<= 4:30/km) verde, medio violeta y lento
+ * (>= 7:30/km) rosa. Sin dato, violeta.
+ */
 export function colorRitmo(segKm: number | null) {
   if (segKm == null || !isFinite(segKm)) return NARANJA
   const t = Math.min(Math.max((450 - segKm) / (450 - 270), 0), 1)
-  return mezclar(NARANJA, VERDE, t)
+  return t < 0.5 ? mezclar(ROSA_LENTO, NARANJA, t / 0.5) : mezclar(NARANJA, VERDE, (t - 0.5) / 0.5)
 }
 
 /** Tramos del recorrido con su color segun el ritmo de cada tramo. */

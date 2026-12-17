@@ -11,9 +11,19 @@ import { yaReportado } from '../../moderacion/api'
 import { useRutas } from '../../rutas/api'
 import { estadoEvento, ritmoMedio, textoCupo, textoEmpieza, type EstadoEvento } from '../api'
 import { useEventos } from '../application/estado'
+import { EQUIPO_GACELAS, enlaceFuente } from '../domain/oficiales'
 import { textoPrecio } from '../domain/pagos'
+import { HojaInscripcion } from './Inscripcion'
 import { BotonPago, ModalComprobante, usePagos } from './PagoEvento'
-import { BarraCupo, ChipPrecio, ChipTipo, tipoDe } from './piezasEvento'
+import {
+  BarraCupo,
+  ChipPrecio,
+  ChipTipo,
+  InsigniaVerificado,
+  LogoGacelas,
+  PillOficial,
+  tipoDe,
+} from './piezasEvento'
 
 export function DetalleEvento() {
   const navigate = useNavigate()
@@ -25,6 +35,7 @@ export function DetalleEvento() {
   const [estado, setEstado] = useState<EstadoEvento | null>(null)
   const [reportando, setReportando] = useState(false)
   const [pagando, setPagando] = useState(false)
+  const [uniendo, setUniendo] = useState(false)
   const { pagos, recargar: recargarPagos } = usePagos()
   const rutas = useRutas((s) => s.rutas)
   const carreras = useActividad((s) => s.carreras)
@@ -63,6 +74,7 @@ export function DetalleEvento() {
       ? 'Lista de espera'
       : 'Inscripción abierta'
   const precio = textoPrecio(evento.esPagado, evento.precio, evento.moneda)
+  const fuente = enlaceFuente(evento)
 
   return (
     <main className="w-full min-h-screen bg-surface flex flex-col lg:max-w-5xl lg:mx-auto lg:px-8 lg:py-8">
@@ -103,6 +115,11 @@ export function DetalleEvento() {
           </button>
         </div>
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 to-transparent pointer-events-none" />
+        {evento.oficial && (
+          <div className="absolute left-4 bottom-4 z-10">
+            <PillOficial testId="cinta-oficial" />
+          </div>
+        )}
       </Portada>
 
       <div className="flex-1 px-4 pt-5 pb-44 lg:px-0 lg:pb-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8 lg:content-start">
@@ -142,6 +159,38 @@ export function DetalleEvento() {
               {evento.pasado ? 'Repetición' : 'En vivo'}
             </Link>
           </div>
+
+          {evento.oficial && (
+            <section
+              aria-label="Organiza"
+              data-testid="organiza-gacelas"
+              className="mt-4 flex items-center gap-3 p-3 rounded-2xl border border-c2-menta/30 bg-c2-card"
+            >
+              <LogoGacelas tam={44} className="ring-2 ring-c2-menta/60" />
+              <div className="flex-1 min-w-0">
+                <p className="text-[11px] text-c2-muted">Organiza</p>
+                <p className="text-[14px] font-bold text-text-primary inline-flex items-center gap-1.5">
+                  {EQUIPO_GACELAS.nombre}
+                  <InsigniaVerificado />
+                </p>
+                <p className="text-[12px] text-c2-menta font-semibold">
+                  {fuente ? 'Evento oficial · publicado en Instagram' : 'Evento oficial'}
+                </p>
+              </div>
+              <a
+                href={fuente ?? EQUIPO_GACELAS.instagram}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={fuente ? 'Ver la publicación en Instagram' : 'Ver Gacelas en Instagram'}
+                data-testid="enlace-instagram"
+                className="w-10 h-10 rounded-full border border-c2-linea flex items-center justify-center text-text-primary hover:border-c2-menta shrink-0"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                  open_in_new
+                </span>
+              </a>
+            </section>
+          )}
 
           <section
             aria-label="Cuándo y dónde"
@@ -293,7 +342,7 @@ export function DetalleEvento() {
                   evento={evento}
                   pago={pagos[evento.id]}
                   grande
-                  etiqueta="Inscribirme y subir comprobante"
+                  etiqueta={`Inscribirme · ${precio}`}
                   onPagar={() => setPagando(true)}
                 />
                 {pagos[evento.id]?.estado === 'pendiente' && (
@@ -305,23 +354,17 @@ export function DetalleEvento() {
             ) : (
               <button
                 onClick={() => {
+                  if (!inscrito) return setUniendo(true)
                   void alternar(evento.id).then(async () => {
-                    const e = await estadoEvento(evento.id)
-                    setEstado(e)
-                    mostrarAviso(
-                      inscrito
-                        ? 'Inscripción cancelada'
-                        : e?.miEstado === 'waitlist'
-                          ? `Evento lleno: quedaste en la lista de espera (puesto ${e.miPosicion})`
-                          : 'Te inscribiste al evento'
-                    )
+                    setEstado(await estadoEvento(evento.id))
+                    mostrarAviso('Inscripción cancelada')
                   })
                 }}
                 aria-pressed={inscrito}
-                className={`w-full min-h-[52px] active:scale-[0.98] font-bold text-[15px] rounded-full flex items-center justify-center gap-2 transition ${
+                className={`w-full min-h-[52px] active:scale-[0.98] font-bold text-[15px] rounded-[18px] flex items-center justify-center gap-2 transition ${
                   inscrito
                     ? 'bg-c2-s2 text-text-primary border border-c2-linea'
-                    : 'text-white bg-[linear-gradient(90deg,#7B1FA2,#A855F7,#C084FC)] shadow-[0_10px_24px_-8px_rgb(168_85_247/0.7)]'
+                    : 'text-white bg-[linear-gradient(90deg,#7B1FA2,#A855F7,#D946EF)] shadow-[0_10px_24px_-8px_rgb(168_85_247/0.7)]'
                 }`}
               >
                 <span className="material-symbols-outlined text-[20px]">
@@ -354,10 +397,18 @@ export function DetalleEvento() {
         evento={pagando ? evento : null}
         pago={pagos[evento.id]}
         onCerrar={() => setPagando(false)}
-        onEnviado={() => {
-          setPagando(false)
-          recargarPagos()
-          mostrarAviso('Comprobante enviado. Te avisaremos cuando se apruebe')
+        onEnviado={recargarPagos}
+      />
+      <HojaInscripcion
+        evento={uniendo ? evento : null}
+        cupo={cupo}
+        minutos={minutos}
+        onCerrar={() => setUniendo(false)}
+        onConfirmar={async () => {
+          await alternar(evento.id)
+          const e = await estadoEvento(evento.id)
+          setEstado(e)
+          return e?.miEstado === 'waitlist' ? { espera: e.miPosicion ?? undefined } : {}
         }}
       />
       <Aviso mensaje={aviso} />

@@ -54,4 +54,39 @@ class CuentaRegresivaTextoTest {
             assertTrue(l[2] > 0f)
         }
     }
+
+    @Test fun laBandaSubeSinSaltos() {
+        assertEquals(0.58f, CuentaRegresivaTexto.bandaContinua(3, 0), 0.001f)
+        assertEquals(0.54f, CuentaRegresivaTexto.bandaContinua(3, 500), 0.001f)
+        assertEquals(0.50f, CuentaRegresivaTexto.bandaContinua(3, 1000), 0.001f)
+        assertEquals(0.42f, CuentaRegresivaTexto.bandaContinua(3, 2000), 0.001f)
+        assertEquals(0.42f, CuentaRegresivaTexto.bandaContinua(3, 2900), 0.001f)
+        assertEquals(0.50f, CuentaRegresivaTexto.bandaContinua(1, 400), 0.001f)
+        // Coincide con la banda por numero al empezar cada segundo.
+        for (n in 3 downTo 1) assertEquals(CuentaRegresivaTexto.bandaEn(3, n), CuentaRegresivaTexto.bandaContinua(3, (3 - n) * 1000L), 0.001f)
+    }
+
+    @Test fun lasBarrasSeLlenanDeFormaContinua() {
+        assertEquals(0f, CuentaRegresivaTexto.llenadoBarra(0, 0), 0.001f)
+        assertEquals(0.5f, CuentaRegresivaTexto.llenadoBarra(500, 0), 0.001f)
+        assertEquals(0f, CuentaRegresivaTexto.llenadoBarra(500, 1), 0.001f)
+        assertEquals(1f, CuentaRegresivaTexto.llenadoBarra(1000, 0), 0.001f)
+        assertEquals(0.25f, CuentaRegresivaTexto.llenadoBarra(1250, 1), 0.001f)
+        assertEquals(1f, CuentaRegresivaTexto.llenadoBarra(9000, 2), 0.001f)
+    }
+
+    @Test fun cadaPasoMideSuPropioTiempo() {
+        assertEquals(0L, CuentaRegresivaTexto.msDelPaso(3, 0))
+        assertEquals(250L, CuentaRegresivaTexto.msDelPaso(3, 1250))
+        assertEquals(999L, CuentaRegresivaTexto.msDelPaso(3, 2999))
+        assertEquals(0L, CuentaRegresivaTexto.msDelPaso(3, 3000))
+        assertEquals(500L, CuentaRegresivaTexto.msDelPaso(3, 3500))
+    }
+
+    @Test fun laCurvaSuaveVaDeCeroAUno() {
+        assertEquals(0f, CuentaRegresivaTexto.suave(0f), 0.001f)
+        assertEquals(1f, CuentaRegresivaTexto.suave(1f), 0.001f)
+        assertEquals(1f, CuentaRegresivaTexto.suave(5f), 0.001f)
+        assertTrue(CuentaRegresivaTexto.suave(0.5f) > 0.5f)
+    }
 }
