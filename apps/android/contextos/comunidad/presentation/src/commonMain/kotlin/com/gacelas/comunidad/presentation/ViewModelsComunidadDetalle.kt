@@ -218,11 +218,31 @@ class DetalleEventoViewModel(
     private fun elegir(lista: List<Evento>, r: Evento?) =
         lista.firstOrNull { it.id == id } ?: r ?: ejemplo.firstOrNull { it.id == id } ?: ejemplo.first()
 
+    private val _pago = MutableStateFlow<com.gacelas.comunidad.domain.modelo.PagoEvento?>(null)
+    /** Ultimo comprobante del usuario (eventos pagados): en revision o rechazado cambia el boton. */
+    val pago: StateFlow<com.gacelas.comunidad.domain.modelo.PagoEvento?> = _pago.asStateFlow()
+
     init {
         clubes?.let { c ->
             viewModelScope.launch { remoto.value = c.evento(id) }
             viewModelScope.launch { eventos.inscritos.collect { _estado.value = c.estadoEvento(id) } }
         }
+        recargarPago()
+    }
+
+    /** Vuelve a leer el comprobante y el estado (tras enviar uno). */
+    fun recargarPago() {
+        viewModelScope.launch {
+            _pago.value = runCatching { eventos.miPago(id) }.getOrNull()
+            clubes?.let { _estado.value = it.estadoEvento(id) }
+        }
+    }
+
+    /** Inscribe al evento gratis y devuelve el estado nuevo (para saber si quedo en lista de espera). */
+    suspend fun inscribir(): EstadoEvento? {
+        eventos.alternarInscripcion(evento.value.id)
+        _estado.value = clubes?.estadoEvento(evento.value.id)
+        return _estado.value
     }
 
     /** Inscribe o cancela (o entra/sale de la lista de espera) y avisa el resultado. */

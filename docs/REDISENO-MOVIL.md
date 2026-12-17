@@ -16,15 +16,17 @@ Implementación en Jetpack Compose y KMP de la propuesta aprobada de rediseño m
 ## Pantallas
 
 - **Correr (pre-carrera)**
-  - Mapa a pantalla completa con flecha de volver y estado del GPS (± m).
-  - Hoja inferior con:
-    - la ruta segura del día, o carrera libre;
-    - el objetivo (Libre, Distancia, Tiempo o Ritmo), con ajuste fino;
-    - el efecto real del objetivo sobre la meta semanal en km y sobre la racha;
-    - el estado de Voz, En vivo y SOS;
-    - el aviso de que compartir en vivo se eligió una sola vez;
-    - el botón EMPEZAR.
-  - El objetivo se guarda en `Ajustes.objetivoTipo` y `Ajustes.objetivoValor`.
+  - Una sola pantalla oscura con el fondo de la cuenta 3 2 1 (rayas finas y banda diagonal), sin el paso del mapa.
+  - Chip del GPS arriba (listo, débil, buscando o sin permiso, con ± m) y el título "¿Listo para correr?".
+  - Tres modos en fila: Ruta del día (si hay ruta segura hoy), Objetivo y Libre. Debajo, el detalle del modo elegido:
+    - Ruta del día: trazo, nombre, km, tiempo estimado a tu ritmo y "Ver ruta" (abre el detalle de la ruta);
+    - Objetivo: Distancia, Tiempo o Ritmo, con menos y más;
+    - Libre: corre sin meta.
+  - El estado de Voz, En vivo y SOS, y el efecto real sobre la meta semanal en km y sobre la racha.
+  - Abajo, siempre a la vista: el chip de la cuenta (sin cuenta, 3, 5 o 10 s) y EMPEZAR.
+  - La cuenta 3 2 1 nace en un círculo desde el botón EMPEZAR. Cada número entra y sigue derivando todo su segundo,
+    la banda sube y las barras se llenan de forma continua, y el "¡YA!" llega como una onda morada. Igual en web.
+  - El objetivo se guarda en `Ajustes.objetivoTipo` y `Ajustes.objetivoValor` (web y Android) y se sigue en la carrera.
 - **Carrera en curso**
   - Chips "GRABANDO · GPS ± N m" y "EN VIVO" (solo si se comparte).
   - Grupos MAPA y CARRERA con etiquetas.

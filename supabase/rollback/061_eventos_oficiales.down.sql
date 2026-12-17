@@ -1,7 +1,7 @@
--- Revierte 060_eventos_oficiales.sql: quita is_official y source_url de los eventos.
+-- Revierte 061_eventos_oficiales.sql: quita is_official y source_url de los eventos.
 -- La vista se borra y se vuelve a crear porque una vista no puede perder columnas con
 -- CREATE OR REPLACE; se devuelven los permisos que tenia.
--- No se aplica solo: psql -v ON_ERROR_STOP=1 -f supabase/rollback/060_eventos_oficiales.down.sql
+-- No se aplica solo: psql -v ON_ERROR_STOP=1 -f supabase/rollback/061_eventos_oficiales.down.sql
 
 BEGIN;
 
@@ -23,7 +23,8 @@ BEGIN
     SELECT id, title, description, date_label, time_label, starts_at, location, distance_km,
            base_participants, created_by, created_at, club_id, route_id, max_participants, kind,
            meeting_lat, meeting_lng, published, updated_at, cover_url,
-           es_pagado, precio, moneda, pago_instrucciones
+           es_pagado, precio, moneda, pago_instrucciones,
+           pago_banco, pago_tipo_cuenta, pago_numero_cuenta, pago_titular, pago_identificacion
     FROM eventos.events;
 
   FOR i IN 1 .. coalesce(array_length(permisos, 1), 0) LOOP

@@ -449,6 +449,8 @@ fun EventosContenido(
     /** Primera lectura de eventos aun en curso: esqueleto en lugar de "No hay eventos". */
     cargando: Boolean = false,
     trazoRuta: (String) -> TrazoEvento? = { null },
+    /** Comparte el texto del pase al inscribirse. */
+    onCompartir: (String) -> Unit = {},
 ) {
     val pestana by vm.pestana.collectAsState()
     var creando by remember { mutableStateOf(clubId != null) }
@@ -466,7 +468,7 @@ fun EventosContenido(
     val trazo = { e: Evento -> e.rutaId?.let(trazoRuta) }
     val inscribir = { e: Evento ->
         if (e.id in inscritos) { vm.alternarInscripcion(e.id); onAviso("Inscripción cancelada") }
-        else if (e.esPagado) onEvento(e.id) // pagado: el detalle tiene el pago y el comprobante
+        else if (e.esPagado) onEvento(e.id) // pagado: el detalle abre los pasos del pago
         else uniendo = e
     }
     val accion: @Composable (Evento) -> Unit = { e ->
@@ -584,14 +586,16 @@ fun EventosContenido(
         }
     }
     uniendo?.let { e ->
-        com.gacelas.ui.components.ModalC2(
-            icono = Icons.Filled.Event, titulo = "Unirse al evento",
-            texto = "${e.titulo} · ${e.fecha} ${e.hora} · ${e.ubicacion}",
-            primario = "Inscribirme", onCerrar = { uniendo = null }, secundario = "Ahora no", tag = "modal-unirse",
-            onPrimario = { uniendo = null; vm.alternarInscripcion(e.id); onAviso("Te inscribiste a ${e.titulo}") },
-        ) {
-            com.gacelas.ui.components.ResumenModalC2(listOf("${e.distanciaKm} km" to "Distancia", "${e.participantes}" to "Inscritos", (e.cupo?.toString() ?: "Libre") to "Cupo"))
-        }
+        val antes = totalInscritos(e, false)
+        HojaInscripcion(
+            e, trazo(e), antes, onCerrar = { uniendo = null },
+            onConfirmar = {
+                vm.inscribir(e.id)
+                ResultadoInscripcion(espera = e.cupo != null && antes >= e.cupo!!)
+            },
+            onCompartir = onCompartir,
+            onVerEvento = { onEvento(e.id) },
+        )
     }
     if (creando) {
         DialogoCrearEvento(onCerrar = { creando = false }) { base ->
@@ -730,7 +734,7 @@ private fun EventoPrincipal(e: Evento, trazo: TrazoEvento?, inscrito: Boolean, o
 }
 
 /** "Cómo llegar": abre la ubicacion en Google Maps con el texto codificado. */
-private fun enlaceComoLlegar(lugar: String): String {
+internal fun enlaceComoLlegar(lugar: String): String {
     val q = lugar.encodeToByteArray().joinToString("") { b ->
         val c = b.toInt() and 0xff
         val ch = c.toChar()
@@ -744,8 +748,12 @@ private fun enlaceComoLlegar(lugar: String): String {
 fun DetalleEventoContenido(
     vm: DetalleEventoViewModel, onAtras: () -> Unit, onEnVivo: () -> Unit, onCompartir: (String) -> Unit, onAviso: (String) -> Unit,
     onReportar: ((String) -> Unit)? = null,
-    /** Bloque de pago de los eventos pagados (precio, instrucciones y comprobante); lo da la app. */
-    pago: (@Composable (Evento) -> Unit)? = null,
+    /**
+     * Pasos del pago de un evento pagado (transferir, captura y revision), a pantalla completa; lo
+     * da la app porque elige el archivo. Recibe el ultimo comprobante, cerrar, "ya envie" y cancelar
+     * la inscripcion pendiente.
+     */
+    flujoPago: (@Composable (e: Evento, pago: com.gacelas.comunidad.domain.modelo.PagoEvento?, onCerrar: () -> Unit, onEnviado: () -> Unit, onCancelar: (() -> Unit)?) -> Unit)? = null,
     /** Trazo de la ruta planificada por su id (mapa, desnivel y perfil); null sin ruta. */
     trazoRuta: (String) -> TrazoEvento? = { null },
     /** Ritmo medio del usuario en s/km para estimar cuanto tardaria; null sin carreras. */
@@ -755,6 +763,9 @@ fun DetalleEventoContenido(
     val e by vm.evento.collectAsState()
     val inscrito = e.id in inscritos
     val estado by vm.estado.collectAsState()
+    val miPago by vm.pago.collectAsState()
+    var uniendo by remember { mutableStateOf(false) }
+    var pagando by remember { mutableStateOf(false) }
     // Mismo total que la tarjeta de la lista (personas ya sumadas + yo) y que la linea de cupos.
     val participantes = totalInscritos(e, inscrito)
     val enEspera = estado?.miEstado == "waitlist"
@@ -865,7 +876,6 @@ fun DetalleEventoContenido(
                     }
                 }
                 trazo?.perfil?.takeIf { it.size >= 2 }?.let { PerfilRuta(it) }
-                if (e.esPagado && pago != null) pago(e)
                 if (e.descripcion.isNotBlank()) {
                     Text("Descripción", style = GType.titleMd, color = GColors.TextPrimary)
                     Text(e.descripcion, style = GType.bodyMd, color = GColors.TextSecondary)
@@ -901,19 +911,41 @@ fun DetalleEventoContenido(
             Box(Modifier.weight(1f)) {
                 if (e.yaPaso()) {
                     BotonPrimario("Evento finalizado", {}, icono = null, enabled = false)
-                } else if (e.esPagado && !inscrito) {
-                    BotonPrimario("Envía tu comprobante arriba", {}, icono = null, enabled = false)
                 } else if (e.esPagado && estado?.miEstado == "pending") {
-                    BotonPrimario("Pago en revisión (toca para cancelar)", { vm.alternarInscripcion(onAviso) }, icono = null, color = GColors.Secondary)
-                } else {
+                    BotonInscripcion("Pago en revisión · ver mi pase", { pagando = true }, Modifier.testTag("pago-en-revision"))
+                } else if (e.esPagado && !inscrito) {
+                    BotonInscripcion(
+                        if (miPago?.estado == "rechazado") "Enviar otra captura" else "Inscribirme · ${e.precioTexto()}",
+                        { pagando = true }, Modifier.testTag("inscribirme-pagado"), enabled = flujoPago != null,
+                    )
+                } else if (inscrito) {
                     BotonPrimario(
-                        if (inscrito) (if (enEspera) "Salir de la lista de espera" else "Cancelar inscripción") else if (lleno) "Unirme a la lista de espera" else "Inscribirme al evento",
-                        { vm.alternarInscripcion(onAviso) },
-                        icono = if (inscrito) null else Icons.Filled.CheckCircle, color = if (inscrito) GColors.Secondary else GColors.Primary,
+                        if (enEspera) "Salir de la lista de espera" else "Cancelar inscripción",
+                        { vm.alternarInscripcion(onAviso) }, icono = null, color = GColors.Secondary,
+                    )
+                } else {
+                    BotonInscripcion(
+                        if (lleno) "Unirme a la lista de espera" else "Inscribirme al evento", { uniendo = true },
+                        Modifier.testTag("inscribirme-evento"), icono = Icons.Filled.CheckCircle,
                     )
                 }
             }
         }
+    }
+    if (uniendo) {
+        HojaInscripcion(
+            e, trazo, totalInscritos(e, false), onCerrar = { uniendo = false },
+            onConfirmar = {
+                val r = vm.inscribir()
+                ResultadoInscripcion(espera = r?.miEstado == "waitlist", puesto = r?.miPosicion)
+            },
+            onCompartir = onCompartir,
+            minutos = ritmoSegKm?.takeIf { e.distanciaKm > 0 }?.let { kotlin.math.round(e.distanciaKm * it / 60).toInt() },
+        )
+    }
+    if (pagando && flujoPago != null) {
+        val pendiente = estado?.miEstado == "pending"
+        flujoPago(e, miPago, { pagando = false }, { vm.recargarPago() }, if (pendiente) ({ pagando = false; vm.alternarInscripcion(onAviso) }) else null)
     }
 }
 

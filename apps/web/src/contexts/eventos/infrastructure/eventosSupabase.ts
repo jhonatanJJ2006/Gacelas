@@ -3,6 +3,7 @@ import type { Evento } from '../../../mocks/data'
 import { escribir } from '../../../shared/lib/almacenLocal'
 import { traducirError } from '../../../shared/supabase/errores'
 import { usuario } from '../../../shared/supabase/sesion'
+import { datosPagoDesdeFila } from '../domain/pagos'
 import { type EventosRepository } from '../domain/puertos'
 import { LocalEventosRepository } from './eventosLocal'
 
@@ -33,6 +34,7 @@ export function eventoDesdeFila(f: Fila, uid?: string): Evento {
     precio: f.precio == null ? null : Number(f.precio),
     moneda: (f.moneda as string) ?? 'USD',
     pagoInstrucciones: (f.pago_instrucciones as string) ?? null,
+    pagoDatos: datosPagoDesdeFila(f),
     oficial: Boolean(f.is_official),
     fuenteUrl: (f.source_url as string) ?? null,
   }

@@ -1,10 +1,11 @@
--- 060: eventos oficiales de Gacelas Running Team.
+-- 061: eventos oficiales de Gacelas Running Team.
 -- is_official marca los eventos que organiza el equipo (los que publica en su Instagram) y
 -- source_url guarda el enlace a la publicacion. La app los muestra primero y con sello.
 -- Solo un admin puede marcar o desmarcar un evento como oficial: para cualquier otra
 -- persona el disparador deja los dos campos como estaban (o vacios al crear).
 -- Aditiva: columnas con valor por defecto y la vista publica se recrea con las columnas
--- nuevas al final (ADR 005). Reversion: supabase/rollback/060_eventos_oficiales.down.sql.
+-- nuevas al final (ADR 005), despues de las de pago de 060_eventos_datos_pago.
+-- Reversion: supabase/rollback/061_eventos_oficiales.down.sql.
 
 BEGIN;
 
@@ -45,6 +46,7 @@ CREATE OR REPLACE VIEW public.events WITH (security_invoker = true) AS
          base_participants, created_by, created_at, club_id, route_id, max_participants, kind,
          meeting_lat, meeting_lng, published, updated_at, cover_url,
          es_pagado, precio, moneda, pago_instrucciones,
+         pago_banco, pago_tipo_cuenta, pago_numero_cuenta, pago_titular, pago_identificacion,
          is_official, source_url
   FROM eventos.events;
 

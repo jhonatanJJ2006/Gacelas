@@ -13,6 +13,7 @@ import { estadoEvento, ritmoMedio, textoCupo, textoEmpieza, type EstadoEvento } 
 import { useEventos } from '../application/estado'
 import { EQUIPO_GACELAS, enlaceFuente } from '../domain/oficiales'
 import { textoPrecio } from '../domain/pagos'
+import { HojaInscripcion } from './Inscripcion'
 import { BotonPago, ModalComprobante, usePagos } from './PagoEvento'
 import {
   BarraCupo,
@@ -34,6 +35,7 @@ export function DetalleEvento() {
   const [estado, setEstado] = useState<EstadoEvento | null>(null)
   const [reportando, setReportando] = useState(false)
   const [pagando, setPagando] = useState(false)
+  const [uniendo, setUniendo] = useState(false)
   const { pagos, recargar: recargarPagos } = usePagos()
   const rutas = useRutas((s) => s.rutas)
   const carreras = useActividad((s) => s.carreras)
@@ -340,7 +342,7 @@ export function DetalleEvento() {
                   evento={evento}
                   pago={pagos[evento.id]}
                   grande
-                  etiqueta="Inscribirme y subir comprobante"
+                  etiqueta={`Inscribirme · ${precio}`}
                   onPagar={() => setPagando(true)}
                 />
                 {pagos[evento.id]?.estado === 'pendiente' && (
@@ -352,23 +354,17 @@ export function DetalleEvento() {
             ) : (
               <button
                 onClick={() => {
+                  if (!inscrito) return setUniendo(true)
                   void alternar(evento.id).then(async () => {
-                    const e = await estadoEvento(evento.id)
-                    setEstado(e)
-                    mostrarAviso(
-                      inscrito
-                        ? 'Inscripción cancelada'
-                        : e?.miEstado === 'waitlist'
-                          ? `Evento lleno: quedaste en la lista de espera (puesto ${e.miPosicion})`
-                          : 'Te inscribiste al evento'
-                    )
+                    setEstado(await estadoEvento(evento.id))
+                    mostrarAviso('Inscripción cancelada')
                   })
                 }}
                 aria-pressed={inscrito}
-                className={`w-full min-h-[52px] active:scale-[0.98] font-bold text-[15px] rounded-full flex items-center justify-center gap-2 transition ${
+                className={`w-full min-h-[52px] active:scale-[0.98] font-bold text-[15px] rounded-[18px] flex items-center justify-center gap-2 transition ${
                   inscrito
                     ? 'bg-c2-s2 text-text-primary border border-c2-linea'
-                    : 'text-white bg-[linear-gradient(90deg,#7B1FA2,#A855F7,#C084FC)] shadow-[0_10px_24px_-8px_rgb(168_85_247/0.7)]'
+                    : 'text-white bg-[linear-gradient(90deg,#7B1FA2,#A855F7,#D946EF)] shadow-[0_10px_24px_-8px_rgb(168_85_247/0.7)]'
                 }`}
               >
                 <span className="material-symbols-outlined text-[20px]">
@@ -401,10 +397,18 @@ export function DetalleEvento() {
         evento={pagando ? evento : null}
         pago={pagos[evento.id]}
         onCerrar={() => setPagando(false)}
-        onEnviado={() => {
-          setPagando(false)
-          recargarPagos()
-          mostrarAviso('Comprobante enviado. Te avisaremos cuando se apruebe')
+        onEnviado={recargarPagos}
+      />
+      <HojaInscripcion
+        evento={uniendo ? evento : null}
+        cupo={cupo}
+        minutos={minutos}
+        onCerrar={() => setUniendo(false)}
+        onConfirmar={async () => {
+          await alternar(evento.id)
+          const e = await estadoEvento(evento.id)
+          setEstado(e)
+          return e?.miEstado === 'waitlist' ? { espera: e.miPosicion ?? undefined } : {}
         }}
       />
       <Aviso mensaje={aviso} />

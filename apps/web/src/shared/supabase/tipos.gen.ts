@@ -1,4 +1,4 @@
-/** Generado con `supabase gen types typescript --schema public` tras la migracion 060. No editar a mano. */
+/** Generado con `supabase gen types typescript --schema public` tras la migracion 061. No editar a mano. */
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
@@ -837,7 +837,12 @@ export type Database = {
           meeting_lat: number | null
           meeting_lng: number | null
           moneda: string | null
+          pago_banco: string | null
+          pago_identificacion: string | null
           pago_instrucciones: string | null
+          pago_numero_cuenta: string | null
+          pago_tipo_cuenta: string | null
+          pago_titular: string | null
           precio: number | null
           published: boolean | null
           route_id: string | null
@@ -866,7 +871,12 @@ export type Database = {
           meeting_lat?: number | null
           meeting_lng?: number | null
           moneda?: string | null
+          pago_banco?: string | null
+          pago_identificacion?: string | null
           pago_instrucciones?: string | null
+          pago_numero_cuenta?: string | null
+          pago_tipo_cuenta?: string | null
+          pago_titular?: string | null
           precio?: number | null
           published?: boolean | null
           route_id?: string | null
@@ -894,7 +904,12 @@ export type Database = {
           meeting_lat?: number | null
           meeting_lng?: number | null
           moneda?: string | null
+          pago_banco?: string | null
+          pago_identificacion?: string | null
           pago_instrucciones?: string | null
+          pago_numero_cuenta?: string | null
+          pago_tipo_cuenta?: string | null
+          pago_titular?: string | null
           precio?: number | null
           published?: boolean | null
           route_id?: string | null
