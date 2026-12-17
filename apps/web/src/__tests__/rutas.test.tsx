@@ -98,6 +98,26 @@ describe('rutas', () => {
     await userEvent.click(
       screen.getByRole('button', { name: /Ruta Universitaria Directa/, pressed: false })
     )
+    // Camino a pie por calles (respuesta falsa de OSRM): este, norte y oeste hasta el inicio.
+    const osrm = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code: 'Ok',
+          routes: [
+            {
+              geometry: {
+                coordinates: [
+                  [-79.2017, -3.9826],
+                  [-79.199, -3.9826],
+                  [-79.199, -3.9746],
+                  [-79.2017, -3.9746],
+                ],
+              },
+            },
+          ],
+        })
+      )
+    )
     await userEvent.click(screen.getByRole('button', { name: /comenzar navegación/i }))
     // Primero lleva al inicio de la ruta, sin grabar.
     expect(
@@ -106,10 +126,19 @@ describe('rutas', () => {
     expect(screen.getByText('Ruta Universitaria Directa')).toBeInTheDocument()
     expect(gps.geo.watchPosition).toHaveBeenCalled()
     expect(tracker.estado.fase).toBe('inactiva')
-    // A unos 880 m al sur del inicio: indica la distancia y hacia donde caminar.
+    // A unos 880 m al sur del inicio en linea recta, pero 1,5 km por las calles: indica el
+    // camino y hacia donde empezar a caminar.
     act(() => gps.emitir(-3.9826, -79.2017, 1000))
-    expect(screen.getByTestId('distancia-inicio')).toHaveTextContent('880 m')
-    expect(screen.getByText('Camina hacia el norte hasta el inicio')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Sigue el camino hacia el este hasta el inicio')
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('distancia-inicio')).toHaveTextContent('1,5 km')
+    expect(screen.getByTestId('atribucion-camino')).toBeInTheDocument()
+    expect(osrm).toHaveBeenCalledTimes(1)
+    expect(String(osrm.mock.calls[0][0])).toContain(
+      '/routed-foot/route/v1/foot/-79.201700,-3.982600;'
+    )
+    osrm.mockRestore()
     // Al llegar al inicio la carrera empieza sola y guia hasta el primer giro.
     act(() => gps.emitir(-3.9746, -79.2017, 2000))
     expect(await screen.findByText('Gira a la izquierda')).toBeInTheDocument()
