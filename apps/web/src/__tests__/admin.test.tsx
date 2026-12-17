@@ -651,6 +651,32 @@ describe('panel de administración', () => {
     )
   })
 
+  it('ajustes cambia un interruptor tocando su tarjeta y edita una respuesta rapida', async () => {
+    renderRuta('/admin/ajustes?demo')
+    const interruptor = await screen.findByRole('switch', { name: 'registro_abierto' })
+    await waitFor(() => expect(interruptor).toHaveAttribute('aria-checked', 'true'))
+    fireEvent.click(screen.getByTestId('fila-ajuste-registro_abierto'))
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'registro_abierto' })).toHaveAttribute(
+        'aria-checked',
+        'false'
+      )
+    )
+    expect(screen.getByTestId('fila-ajuste-registro_abierto')).toHaveTextContent('Desactivado')
+    expect(screen.getByTestId('version-terminos')).toHaveTextContent(
+      'Igual que esta versión de la app'
+    )
+    const respuestas = await screen.findByTestId('respuestas-rapidas')
+    await waitFor(() => expect(respuestas).toHaveTextContent('Contenido retirado'))
+    fireEvent.click(within(respuestas).getAllByRole('button', { name: 'Editar' })[0])
+    const titulo = screen.getByLabelText('Título de la respuesta') as HTMLInputElement
+    expect(titulo.value).toBe('Contenido retirado')
+    fireEvent.change(titulo, { target: { value: 'Retirado por normas' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar respuesta' }))
+    await waitFor(() => expect(respuestas).toHaveTextContent('Retirado por normas'))
+    expect(screen.queryByTestId('editor-respuesta')).not.toBeInTheDocument()
+  })
+
   it('ajustes enlaza a cada integrante del equipo', async () => {
     renderRuta('/admin/ajustes?demo')
     const equipo = await screen.findByTestId('equipo')
