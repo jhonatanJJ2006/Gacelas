@@ -443,6 +443,47 @@ describe('panel de administración', () => {
     }
   })
 
+  it('clubes muestra en la ficha los dias de entrenamiento, los miembros con su rol y los eventos', async () => {
+    renderRuta('/admin/clubes?demo')
+    const ficha = await screen.findByTestId('ficha-club')
+    expect(within(ficha).getByText('Club Gacelas Loja')).toBeInTheDocument()
+    expect(await within(ficha).findByText('Todos los niveles')).toBeInTheDocument()
+    expect(within(ficha).getByRole('list', { name: /Días de entrenamiento/ })).toBeInTheDocument()
+    expect(within(ficha).getByText('Fundador')).toBeInTheDocument()
+    expect(within(ficha).getByText('instagram.com/runcityloja')).toHaveAttribute(
+      'href',
+      'https://instagram.com/runcityloja'
+    )
+    expect(within(ficha).getByTestId('editar-club')).toBeInTheDocument()
+    expect(
+      within(ficha).getByRole('button', { name: 'Eliminar Club Gacelas Loja' })
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Archivados/ }))
+    expect(await screen.findByText('No hay clubes aquí')).toBeInTheDocument()
+  })
+
+  it('clubes en el telefono abre el club a pantalla completa y vuelve a la lista', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/clubes?demo')
+      const lista = await screen.findByTestId('clubes-lista')
+      expect(screen.queryByTestId('ficha-club')).not.toBeInTheDocument()
+      fireEvent.click(within(lista).getByText('Trail Podocarpus'))
+      const club = await screen.findByRole('dialog', { name: 'Trail Podocarpus' })
+      expect(club).toHaveAttribute('data-testid', 'ficha-club')
+      expect(within(club).getByTestId('archivar-club')).toHaveTextContent('Archivar')
+      fireEvent.click(within(club).getByRole('button', { name: 'Volver a la lista' }))
+      await waitFor(() => expect(screen.queryByTestId('ficha-club')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('?tab= abre la pestana de eventos o clubes con su ficha preseleccionada', async () => {
     renderRuta('/admin/rutas?tab=eventos&demo')
     expect(await screen.findByTestId('ficha-evento')).toBeInTheDocument()
