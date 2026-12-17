@@ -35,6 +35,8 @@ export function eventoDesdeFila(f: Fila, uid?: string): Evento {
     moneda: (f.moneda as string) ?? 'USD',
     pagoInstrucciones: (f.pago_instrucciones as string) ?? null,
     pagoDatos: datosPagoDesdeFila(f),
+    oficial: Boolean(f.is_official),
+    fuenteUrl: (f.source_url as string) ?? null,
   }
 }
 

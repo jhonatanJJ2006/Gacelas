@@ -31,6 +31,10 @@ data class Evento(
     val pagoDatos: DatosPago? = null,
     /** Ruta planificada del evento (route_id): de ella salen el mapa, el desnivel y el perfil. */
     val rutaId: String? = null,
+    /** Migracion 061: evento oficial de Gacelas Running Team (solo el admin lo marca). */
+    val oficial: Boolean = false,
+    /** Publicacion de origen del evento (por ejemplo, el post de Instagram). */
+    val fuenteUrl: String? = null,
 ) {
     /** "Gratis" o el precio con su moneda ("USD 12.00"). */
     fun precioTexto(): String = if (!esPagado || (precio ?: 0.0) <= 0.0) "Gratis" else {

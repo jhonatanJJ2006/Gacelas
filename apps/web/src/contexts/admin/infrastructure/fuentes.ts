@@ -195,6 +195,10 @@ export interface EventoAdmin {
   pago_titular?: string | null
   /** Cedula o RUC del titular. */
   pago_identificacion?: string | null
+  /** Evento oficial de Gacelas Running Team (061): sale primero en la app. */
+  is_official?: boolean
+  /** Publicacion de origen (por ejemplo, el post de Instagram); solo https. */
+  source_url?: string | null
 }
 export interface PuntoGeo {
   lat: number
@@ -545,7 +549,7 @@ export function fuenteSupabase<R, A, E>(
         await sb
           .from('events')
           .select(
-            'id,title,description,starts_at,location,distance_km,published,club_id,cover_url,route_id,max_participants,es_pagado,precio,moneda,pago_instrucciones,pago_banco,pago_tipo_cuenta,pago_numero_cuenta,pago_titular,pago_identificacion'
+            'id,title,description,starts_at,location,distance_km,published,club_id,cover_url,route_id,max_participants,es_pagado,precio,moneda,pago_instrucciones,pago_banco,pago_tipo_cuenta,pago_numero_cuenta,pago_titular,pago_identificacion,is_official,source_url'
           )
           .order('starts_at', { ascending: false })
       ) as EventoAdmin[]
@@ -575,6 +579,9 @@ export function fuenteSupabase<R, A, E>(
           moneda: e.moneda,
           pago_instrucciones: e.es_pagado === undefined ? undefined : e.pago_instrucciones || null,
           ...datosCuenta(e),
+          is_official: e.is_official,
+          source_url:
+            e.is_official === undefined ? undefined : e.is_official ? e.source_url || null : null,
         }),
       }
       if (e.id) ok(await sb.from('events').update(fila).eq('id', e.id))

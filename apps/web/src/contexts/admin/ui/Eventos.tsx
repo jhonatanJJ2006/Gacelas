@@ -391,6 +391,7 @@ function FlyerEvento({
       <span className="adm-flyer-estela b" aria-hidden />
       <span className="adm-flyer-marca">Runcity</span>
       <span className="adm-flyer-estado">
+        {e.is_official && <Chip tono="ok">Gacelas oficial</Chip>}
         {!e.published ? (
           <Chip tono="warn">Borrador</Chip>
         ) : pasado ? (

@@ -120,6 +120,8 @@ export function EditorEvento({
           es_pagado: Boolean(x.es_pagado),
           precio: x.es_pagado ? x.precio : null,
           moneda: x.moneda ?? 'USD',
+          is_official: Boolean(x.is_official),
+          source_url: x.is_official ? (x.source_url ?? '').trim() || null : null,
         })
       )
       .then((ok) => ok && alGuardar())
@@ -421,6 +423,37 @@ export function EditorEvento({
               </>
             )}
           </fieldset>
+          <label className="adm-check">
+            <input
+              type="checkbox"
+              data-testid="evento-oficial"
+              checked={Boolean(v.is_official)}
+              onChange={(e) => {
+                poner('is_official', e.target.checked)
+                if (!e.target.checked) poner('source_url', null)
+              }}
+            />
+            Evento oficial de Gacelas (sale primero en la app)
+          </label>
+          {v.is_official && (
+            <Campo
+              etiqueta="Publicación de Instagram"
+              error={errores.source_url}
+              ayuda="Opcional. El enlace del post del evento, para que lo abran desde la app."
+            >
+              {(p) => (
+                <input
+                  {...p}
+                  type="url"
+                  inputMode="url"
+                  className="adm-input"
+                  placeholder="https://www.instagram.com/p/…"
+                  value={v.source_url ?? ''}
+                  onChange={(e) => poner('source_url', e.target.value)}
+                />
+              )}
+            </Campo>
+          )}
           <label className="adm-check">
             <input
               type="checkbox"

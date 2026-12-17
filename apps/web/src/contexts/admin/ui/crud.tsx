@@ -46,6 +46,9 @@ export function validarEvento(e: Partial<EventoAdmin>): Errores {
   }
   if (largo(e.pago_instrucciones) > 1000)
     x.pago_instrucciones = 'Las notas de pago admiten hasta 1000 caracteres.'
+  const fuente = (e.source_url ?? '').trim()
+  if (fuente && (!/^https:\/\//i.test(fuente) || fuente.length > 500))
+    x.source_url = 'El enlace debe empezar con https:// y tener hasta 500 caracteres.'
   if (e.es_pagado) Object.assign(x, validarCuenta(e))
   return x
 }
