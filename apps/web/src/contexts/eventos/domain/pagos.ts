@@ -73,7 +73,10 @@ export function filasDatosPago(d: DatosPago | null | undefined): [string, string
   if (!d) return []
   const filas: [string, string | null][] = [
     ['Banco', d.banco],
-    ['Tipo', d.tipoCuenta ? `Cuenta ${d.tipoCuenta === 'ahorros' ? 'de ahorros' : 'corriente'}` : null],
+    [
+      'Tipo',
+      d.tipoCuenta ? `Cuenta ${d.tipoCuenta === 'ahorros' ? 'de ahorros' : 'corriente'}` : null,
+    ],
     ['Número', d.numeroCuenta],
     ['A nombre de', d.titular],
     ['Cédula o RUC', d.identificacion],

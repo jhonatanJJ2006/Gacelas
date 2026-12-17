@@ -35,7 +35,11 @@ export function BotonPrincipal({
       data-testid={testId}
       className="w-full min-h-[52px] rounded-[18px] font-bold text-[15px] text-white flex items-center justify-center gap-2 bg-[linear-gradient(90deg,#7B1FA2,#A855F7,#D946EF)] shadow-[0_10px_24px_-8px_rgb(168_85_247/0.7)] hover:brightness-110 active:scale-[0.98] transition disabled:opacity-60"
     >
-      {icono && <span className="material-symbols-outlined text-[20px]">{icono}</span>}
+      {icono && (
+        <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+          {icono}
+        </span>
+      )}
       {children}
     </button>
   )
@@ -57,7 +61,11 @@ export function BotonVidrio({
       onClick={onClick}
       className="w-full min-h-[48px] rounded-full font-bold text-[14px] text-text-primary bg-c2-s2 border border-white/15 hover:bg-c2-linea flex items-center justify-center gap-2"
     >
-      {icono && <span className="material-symbols-outlined text-[18px]">{icono}</span>}
+      {icono && (
+        <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+          {icono}
+        </span>
+      )}
       {children}
     </button>
   )

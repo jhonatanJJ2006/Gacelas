@@ -58,7 +58,11 @@ export function BotonPago({
         data-testid="pago-en-revision"
         className={`${tam} font-bold inline-flex items-center justify-center gap-1.5 bg-alerta/15 text-alerta border border-alerta/40 hover:bg-alerta/25`}
       >
-        {!corto && <span className="material-symbols-outlined text-[18px]">hourglass_top</span>}
+        {!corto && (
+          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+            hourglass_top
+          </span>
+        )}
         {corto ? 'En revisión' : 'Pago en revisión · ver mi pase'}
       </button>
     )
@@ -70,7 +74,7 @@ export function BotonPago({
       className={`${tam} font-bold inline-flex items-center justify-center gap-1.5 text-white bg-[linear-gradient(90deg,#7B1FA2,#A855F7,#D946EF)] shadow-[0_10px_24px_-8px_rgb(168_85_247/0.7)] hover:brightness-110`}
     >
       {!corto && (
-        <span className="material-symbols-outlined text-[18px]">
+        <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
           {pago?.estado === 'rechazado' ? 'restart_alt' : 'receipt_long'}
         </span>
       )}
@@ -186,7 +190,9 @@ function PasoTransferir({ evento, onSeguir }: { evento: Evento; onSeguir: () => 
               onClick={() => void copiarTexto(textoDatosPago(evento.pagoDatos, precio), 'Todo')}
               className="h-7 px-3 rounded-full text-[11.5px] font-bold text-c2-violeta bg-c2-morado/25 inline-flex items-center gap-1"
             >
-              <span className="material-symbols-outlined text-[16px]">content_copy</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+                content_copy
+              </span>
               Copiar todo
             </button>
           </div>
@@ -327,19 +333,26 @@ function PasoCaptura({
               className="w-[118px] max-h-[214px] object-cover rounded-xl shrink-0"
             />
           ) : (
-            <span className="w-[118px] h-[150px] shrink-0 rounded-xl bg-c2-s2 flex items-center justify-center material-symbols-outlined text-[40px] text-c2-violeta">
+            <span
+              aria-hidden="true"
+              className="w-[118px] h-[150px] shrink-0 rounded-xl bg-c2-s2 flex items-center justify-center material-symbols-outlined text-[40px] text-c2-violeta"
+            >
               picture_as_pdf
             </span>
           )}
           <div className="min-w-0 flex flex-col">
             <span className="self-start h-6 px-2.5 rounded-full text-[11px] font-bold bg-c2-menta text-c2-sobre-menta inline-flex items-center gap-1">
-              <span className="material-symbols-outlined text-[14px]">check</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
+                check
+              </span>
               Captura lista
             </span>
             <p className="mt-3 text-[13px] font-bold text-text-primary truncate">{archivo.name}</p>
             <p className="text-[11.5px] text-c2-muted">
               {archivo.type === 'application/pdf' ? 'PDF' : 'Imagen'} ·{' '}
-              {kb > 1024 ? `${(kb / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.round(kb)} KB`}
+              {kb > 1024
+                ? `${(kb / 1024).toFixed(1).replace('.', ',')} MB`
+                : `${Math.round(kb)} KB`}
             </p>
             <p className="mt-2 text-[11.5px] text-c2-menta">
               Revisa que se vean el monto y la fecha de la transferencia
@@ -366,7 +379,10 @@ function PasoCaptura({
         </div>
       ) : (
         <div className="rounded-[20px] border-2 border-dashed border-c2-linea p-5 text-center">
-          <span className="material-symbols-outlined text-[40px] text-c2-violeta">
+          <span
+            aria-hidden="true"
+            className="material-symbols-outlined text-[40px] text-c2-violeta"
+          >
             add_photo_alternate
           </span>
           <p className="mt-1 text-[14px] font-bold text-text-primary">
@@ -379,7 +395,9 @@ function PasoCaptura({
               onClick={() => camara.current?.click()}
               className="min-h-[44px] rounded-full bg-c2-s2 border border-white/15 text-[13px] font-bold text-text-primary inline-flex items-center justify-center gap-1.5"
             >
-              <span className="material-symbols-outlined text-[18px]">photo_camera</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                photo_camera
+              </span>
               Tomar foto
             </button>
             <button
@@ -387,7 +405,9 @@ function PasoCaptura({
               onClick={() => galeria.current?.click()}
               className="min-h-[44px] rounded-full bg-c2-s2 border border-white/15 text-[13px] font-bold text-text-primary inline-flex items-center justify-center gap-1.5"
             >
-              <span className="material-symbols-outlined text-[18px]">image</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                image
+              </span>
               Galería o PDF
             </button>
           </div>
