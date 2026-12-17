@@ -1,10 +1,10 @@
-# Opciones de intro Gacelas/Runcity, cuadro por cuadro con skia. Uso: python render_opciones.py A|B|C|D|D2|D3|E outdir  (D2MAPA archivo.png: mapa solo)
+# Opciones de intro Gacelas/Runcity, cuadro por cuadro con skia. Uso: python render_opciones.py A|B|C|D|D2|D3|E|F outdir  (D2MAPA archivo.png: mapa solo)
 import sys, os, math, random, re, numpy as np, skia
 from multiprocessing import Pool
 from PIL import Image
 VAR=sys.argv[1]; OUT=sys.argv[2]
 if VAR!='D2MAPA': os.makedirs(OUT,exist_ok=True)
-W,H,FPS=1080,1920,60; DUR={'A':2.5,'B':2.5,'C':2.3,'D':2.6,'D2':2.8,'D3':2.15,'E':3.0,'D2MAPA':0}[VAR]; SUB=3
+W,H,FPS=1080,1920,60; DUR={'A':2.5,'B':2.5,'C':2.3,'D':2.6,'D2':2.8,'D3':2.15,'E':3.0,'F':3.0,'D2MAPA':0}[VAR]; SUB=3
 def C(h,a=1.0): h=h.lstrip('#'); return skia.Color(int(h[0:2],16),int(h[2:4],16),int(h[4:6],16),int(cl(a)*255))
 FONDO='#0C1322'; MOR='#A855F7'; MORC='#C084FC'; MORO='#7B1FA2'; LILA='#F3E8FF'; VERDE='#10B981'
 cl=lambda v,a=0,b=1:max(a,min(b,v))
@@ -508,7 +508,57 @@ def escena_E(c,t):
     if fi>0: c.drawRect(skia.Rect(0,0,W,H),skia.Paint(Color=C(FONDO,fi)))
     k=esin((t-2.5)/.45)
     if k>0: c.drawRect(skia.Rect(0,0,W,H),skia.Paint(Color=C(FONDO,k)))
-ESC={'A':escena_A,'B':escena_B,'C':escena_C,'D':escena_D,'D2':globals().get('escena_D2'),'D3':globals().get('escena_D3'),'E':escena_E,'D2MAPA':None}[VAR]
+# ---------------- F: la R gacela se traza, abre el ojo y se coloca como inicial de RUNCITY (logo actual) ----------------
+# Copia exacta en Compose: core/ui LineaTiempoIntroE.kt + IntroMarcaE.kt. Cambiar ambas a la vez.
+if VAR=='F':
+    RAIZ=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..')
+    _svg=open(os.path.join(RAIZ,'assets/marca/logotipo.svg'),encoding='utf-8').read()
+    TR=dict(re.findall(r'<path id="(\w+)"[^>]* d="([^"]+)"',_svg))
+    _ext,_ojo=TR['simbolo'].split('M')[1:]; SIM=svgpath('M'+_ext); OJO=svgpath('M'+_ojo)  # contorno macizo y ojo aparte
+    LET=[svgpath(TR[i]) for i in 'uncity']
+    _inter=os.path.join(RAIZ,'apps/android/core/ui/src/androidMain/res/font/inter.ttf')
+    FL=skia.Font(skia.Typeface.MakeFromFile(_inter),32)
+    # Partes del simbolo: zona (poligono), linea central del trazo que la descubre, ancho, inicio y duracion
+    PARTES=[
+        ("M -12 10 L 30 12 L 70 28 L 95 50 L 105 93 L 106 124 L 86 180 L 72 252 L -12 252 Z","M 43 252 L 69 130 C 78 85 50 45 -8 22",92,.04,.52),
+        ("M 103 91 L 152 84 L 232 84 L 232 160 L 182 157 L 162 176 L 162 182 L 82 182 L 103 124 Z","M 84 130 L 230 130",104,.28,.34),
+        ("M 98 178 L 166 168 L 232 252 L 120 252 Z","M 126 164 L 188 271",100,.34,.32),
+        ("M 30 10 L 62 -8 L 162 -8 L 162 88 L 103 94 L 95 50 L 70 28 Z","M 134 96 C 128 52 104 16 54 -6",78,.44,.36)]
+    PARTES=[(svgpath(z),svgpath(l),w,a,b) for z,l,w,a,b in PARTES]
+T_ARMADO=.82; LS=720/933; LX,LY=180.0,840.0; S0=1.9  # ancho 720: el video cubre la pantalla y en 21:9 solo se ven 823 px
+def transf_F(t):
+    """(escala, x, y) del simbolo: grande y centrado -> inicial del logotipo"""
+    s0=S0*(1.07-.07*eo((t-.06)/.8)); x0=540-113*s0; y0=940-123*s0
+    u=eio((t-1.06)/.46); return lerp(s0,LS,u),lerp(x0,LX,u),lerp(y0,LY,u)
+def escena_F(c,t):
+    c.clear(C(FONDO)); AA=dict(AntiAlias=True)
+    # letras: salen de detras del hocico, inclinadas hacia delante, y frenan en su sitio
+    for i,l in enumerate(LET):
+        k=cl((t-1.40-i*.045)/.44)
+        if k<=0: continue
+        e=eo(k,4); c.save(); c.translate(LX,LY); c.scale(LS,LS); c.translate(-(1-e)*90,0)
+        c.translate(0,246); c.skew(-.5*(1-e),0); c.translate(0,-246)
+        c.drawPath(l,skia.Paint(Color=C('#FFFFFF',eo(k/.3,2)),**AA)); c.restore()
+    s,x,y=transf_F(t); c.save(); c.translate(x,y); c.scale(s,s)
+    if t<T_ARMADO:
+        c.save(); c.clipPath(SIM,doAntiAlias=True)
+        for z,l,w,a,b in PARTES:
+            k=esin((t-a)/b) if a<.1 else eo((t-a)/b)
+            if k>0: c.save(); c.clipPath(z,doAntiAlias=True); p=stroke(MOR,1,w); p.setStrokeCap(skia.Paint.kButt_Cap); c.drawPath(seg(l,0,k),p); c.restore()
+        c.restore()
+    else: c.drawPath(SIM,skia.Paint(Color=C(MOR),**AA))
+    # ojo: se abre al terminar el trazo y parpadea una vez al final
+    ab=min(esin((t-T_ARMADO)/.14),1-math.sin(math.pi*cl((t-2.12)/.18)))
+    if ab>0:
+        c.save(); c.clipPath(OJO,doAntiAlias=True); c.drawRect(skia.Rect(90,147-25*ab,170,147),skia.Paint(Color=C(FONDO))); c.restore()
+    c.restore()
+    a=eo((t-1.95)/.3)
+    if a>0:
+        txt="LOJA · ECUADOR"; ws=[FL.measureText(ch) for ch in txt]; sp=10+lerp(16,0,eo((t-1.95)/.45)); xx=W/2-(sum(ws)+sp*(len(txt)-1))/2
+        for ch,w in zip(txt,ws): c.drawString(ch,xx,1116,FL,skia.Paint(Color=C(MORC,a),**AA)); xx+=w+sp
+    k=max(1-esin(t/.06),esin((t-2.58)/.38))
+    if k>0: c.drawRect(skia.Rect(0,0,W,H),skia.Paint(Color=C(FONDO,k)))
+ESC={'A':escena_A,'B':escena_B,'C':escena_C,'D':escena_D,'D2':globals().get('escena_D2'),'D3':globals().get('escena_D3'),'E':escena_E,'F':escena_F,'D2MAPA':None}[VAR]
 N=int(DUR*FPS)
 def frame(i):
     acc=np.zeros((H,W,4),np.float32)
@@ -516,7 +566,7 @@ def frame(i):
         t=(i+s/SUB)/FPS
         surf=skia.Surface(W,H); c=surf.getCanvas(); ESC(c,t)
         acc+=surf.makeImageSnapshot().toarray()
-    a=(acc/SUB); a+=np.random.default_rng(i).normal(0,1.6 if VAR in('D2','D3','E') else .8,a.shape).astype(np.float32)  # grano anti-banding
+    a=(acc/SUB); a+=np.random.default_rng(i).normal(0,1.6 if VAR in('D2','D3','E') else 0 if VAR=='F' else .8,a.shape).astype(np.float32)  # grano anti-banding
     img=np.clip(a,0,255).astype(np.uint8)[:,:,[2,1,0]]
     Image.fromarray(img).save(f"{OUT}/f{i:04d}.png")
 if __name__=='__main__' and VAR=='D2MAPA': mapa_solo(OUT); sys.exit()

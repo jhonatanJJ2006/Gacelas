@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { IconoGacelas } from '../../../../shared/ui/LogoGacelas'
+import { LogotipoRuncity } from '../../../../shared/ui/LogoGacelas'
 
 /*
  * Piezas de las pantallas de acceso C4, traduccion 1:1 de Android
@@ -25,19 +25,14 @@ export function FondoMapaC4({ login }: { login: boolean }) {
   )
 }
 
-/** Marca de la cabecera: icono 36 + RUNCITY / LOJA RUNNING CO. */
+/** Marca de la cabecera: logotipo RUNCITY / LOJA RUNNING CO., siempre sobre el mapa oscuro. */
 export function MarcaC4() {
   return (
-    <div className="flex items-center gap-2" data-testid="logo-gacelas">
-      <IconoGacelas tam={36} />
-      <div className="flex flex-col">
-        <span className="font-display text-[18px] leading-6 tracking-[0.015em] text-text-primary">
-          RUNCITY
-        </span>
-        <span className="-mt-1 whitespace-nowrap text-[9px] leading-3 font-semibold tracking-[0.14em] text-c2-muted">
-          LOJA RUNNING CO.
-        </span>
-      </div>
+    <div className="flex flex-col" data-testid="logo-gacelas">
+      <LogotipoRuncity alto={34} sobreOscuro />
+      <span className="mt-0.5 whitespace-nowrap text-[9px] leading-3 font-semibold tracking-[0.14em] text-white/70">
+        LOJA RUNNING CO.
+      </span>
     </div>
   )
 }
