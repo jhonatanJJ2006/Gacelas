@@ -528,9 +528,6 @@ button.adm-chip[aria-pressed='true'],
   .adm-g-resumen {
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
-  .adm-g-usr {
-    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
-  }
   .adm-g-rut {
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
@@ -1740,47 +1737,6 @@ html:not(.tema-claro)
 }
 .adm-main .adm-kpis > .adm-kpi > .adm-fila {
   display: flex;
-}
-
-/* Usuarios en pantallas angostas: cada fila es una tarjeta con sus datos etiquetados. */
-@media (max-width: 760px) {
-  .adm-main .adm-tabla-usr,
-  .adm-main .adm-tabla-usr tbody {
-    display: block;
-    width: 100%;
-  }
-  .adm-main .adm-tabla-usr thead {
-    display: none;
-  }
-  .adm-main .adm-tabla-usr tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 14px;
-    padding: 14px;
-    margin-bottom: 12px;
-    border-radius: 16px;
-    border: 1px solid hsl(var(--borde));
-    background: hsl(var(--superficie-elevada));
-  }
-  .adm-main .adm-tabla-usr tbody td {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-  .adm-main .adm-tabla-usr tbody td:first-child {
-    grid-column: 1 / -1;
-  }
-  .adm-main .adm-tabla-usr tbody td[data-label]::before {
-    content: attr(data-label);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: hsl(var(--texto-3));
-  }
 }
 
 /* Feed de publicaciones (Usuarios > Publicaciones), estilo red social. */
