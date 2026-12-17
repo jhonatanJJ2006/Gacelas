@@ -75,7 +75,8 @@ fun BarraSuperior(sinLeer: Int, onNotificaciones: () -> Unit, onPerfil: () -> Un
         Modifier.fillMaxWidth().statusBarsPadding().height(62.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("RUNCITY", style = GType.headlineSm.copy(fontWeight = FontWeight.Normal), color = GColors.TextPrimary, modifier = Modifier.weight(1f))
+        LogotipoRuncity(34.dp)
+        Spacer(Modifier.weight(1f))
         BotonVidrio(Icons.Filled.Notifications, "Notificaciones", onNotificaciones, tag = "boton-notificaciones", tamano = 42.dp, punto = sinLeer > 0)
         Spacer(Modifier.width(8.dp))
         BotonVidrio(Icons.Filled.Person, "Perfil", onPerfil, tag = "boton-perfil-barra", tamano = 42.dp)

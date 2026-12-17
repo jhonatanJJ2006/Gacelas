@@ -289,28 +289,6 @@
   border-bottom: 2px dashed rgba(243, 242, 238, 0.18);
 }
 
-.pulso-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.pulso-brand img {
-  width: 48px;
-  height: 48px;
-  border-radius: 11px;
-}
-
-.pulso-wordmark {
-  font-family: var(--pulso-display);
-  font-style: italic;
-  font-synthesis: style;
-  font-size: 25px;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  color: var(--pulso-ink);
-}
-
 .pulso-submark {
   margin-top: 4px;
   font-size: 10px;
@@ -698,12 +676,9 @@
   .pulso-head {
     padding: 8px 0 10px;
   }
-  .pulso-brand img {
-    width: 36px;
-    height: 36px;
-  }
-  .pulso-wordmark {
-    font-size: 20px;
+  .pulso-brand svg {
+    width: auto;
+    height: 34px;
   }
   .pulso-submark {
     font-size: 8.5px;

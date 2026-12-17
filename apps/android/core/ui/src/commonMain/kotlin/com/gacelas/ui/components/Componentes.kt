@@ -111,7 +111,7 @@ fun EncabezadoAtras(
     }
 }
 
-/** Marca Runcity: icono A "Gacela en ruta" con la palabra RUNCITY (docs/MARCA.md). */
+/** Marca Runcity: logotipo con el subtitulo LOJA, ECUADOR (docs/MARCA.md). */
 @Composable
 fun MarcaGacelas(modifier: Modifier = Modifier) = MarcaGacelasA(44.dp, "LOJA, ECUADOR", modifier)
 

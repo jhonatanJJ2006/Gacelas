@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Cuadros de la intro "Opcion E" (1080x1920, igual que la referencia opcion-E-secuencia.png). */
+/** Cuadros de la intro de marca (1080x1920, igual que los videos de render_intro_opciones.py F). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi")

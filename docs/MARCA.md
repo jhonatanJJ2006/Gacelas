@@ -1,6 +1,6 @@
 # Marca: icono e intro animada
 
-Elegidos por Jhona el 26 de octubre de 2026: icono propuesta A "Gacela en ruta" e intro A "Ruta y destello" (estilo Netflix, 2,8 s). El mismo dia la intro paso a ser el video "Ruta y destello v2b" con la palabra RUNCITY (2,2 s). En octubre de 2026 la reemplazo la intro "Opcion E" (3,0 s, ver abajo).
+Logo actual: "R gacela", elegido por Jhona el 16 de diciembre de 2026 entre tres propuestas. La R de RUNCITY es la cabeza de una gacela: el asta sube y se vuelve cuerno, la panza de la letra es el hocico y el hueco es el ojo. Reemplaza al icono A "Gacela en ruta" y a la intro "Opcion E", ambos de octubre de 2026.
 
 ## Paleta y tipografia
 
@@ -14,15 +14,27 @@ Elegidos por Jhona el 26 de octubre de 2026: icono propuesta A "Gacela en ruta" 
 | Fondo profundo                              | `#070E1D`             |
 | Acento GPS                                  | `#10B981`             |
 
-Titulares en Anton cursiva (la palabra RUNCITY de la intro) y textos en Archivo. Desde la version 0.8.4 los titulares Anton llevan 0.04em mas de espaciado entre letras que el diseno original (por ejemplo 0.03em en lugar de -0.01em) y sin tracking negativo, para que se lean mejor. Se probo Saira Semi Condensed en la 0.8.3 y se descarto. Ver tambien docs/PALETA.md.
+La palabra RUNCITY es un dibujo propio (trazado, no una fuente). Titulares en Anton cursiva y textos en Archivo. Desde la version 0.8.4 los titulares Anton llevan 0.04em mas de espaciado entre letras que el diseno original (por ejemplo 0.03em en lugar de -0.01em) y sin tracking negativo, para que se lean mejor. Se probo Saira Semi Condensed en la 0.8.3 y se descarto. Ver tambien docs/PALETA.md.
 
-## Icono
+## Logo
 
-Fuentes en `assets/marca/`: `icono.svg` (completo), `fondo.svg` y `primer_plano.svg` (capas del icono adaptativo, lienzo 108 x 108 con zona segura de 66).
+Los maestros estan en `assets/marca/` y son lo unico que se edita a mano:
 
-- Fondo: degradado violeta a azul noche, halo morado y montanas de Loja.
-- Primer plano: gacela en salto con estelas de velocidad sobre una ruta GPS punteada que termina en un punto verde.
-- Monocromo (iconos tematicos de Android 13): gacela, estelas y ruta en una sola tinta.
+| Archivo                | Uso                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `logotipo.svg`         | Simbolo y palabra, para fondos oscuros. Cada trazo lleva su id                        |
+| `simbolo-chico.svg`    | El simbolo con el ojo y el hueco de los cuernos mas abiertos, para 16 a 48 px         |
+| `logotipo-apilado.svg` | Simbolo encima de la palabra. No lo regenera el script: revisarlo si cambia el dibujo |
+
+El script genera el resto: `logotipo-claro.svg` (fondos claros), `logotipo-mono.svg` (una tinta), `simbolo.svg`, `icono.svg`, `fondo.svg` y `primer_plano.svg` (capas del icono adaptativo, lienzo 108 x 108 con zona segura de 66).
+
+| Fondo        | R                               | UNCITY    |
+| ------------ | ------------------------------- | --------- |
+| Oscuro       | `#A855F7` (`#C084FC` en la app) | `#FFFFFF` |
+| Claro        | `#7B1FA2` (`#7A20B6` en la app) | `#0C1322` |
+| Icono morado | `#FFFFFF`                       | no lleva  |
+
+El icono es plano: simbolo blanco sobre `#7B1FA2`, sin degradados, halos ni sombras. El monocromo (iconos tematicos de Android 13) es el mismo simbolo en una tinta. Por debajo de unos 20 px de alto se usa el simbolo solo, sin la palabra.
 
 ![Icono adaptativo: circulo, squircle, monocromo y splash](capturas/marca/icono-adaptativo.png)
 
@@ -34,9 +46,11 @@ Fuentes en `assets/marca/`: `icono.svg` (completo), `fondo.svg` y `primer_plano.
 | Android    | `res/mipmap-anydpi-v26/ic_launcher.xml` y `ic_launcher_round.xml` (adaptativo)                                         |
 | Android    | `res/mipmap-{mdpi..xxxhdpi}/ic_launcher.png` y `ic_launcher_round.png` (Android 7)                                     |
 | Android    | `res/drawable/splash_icono.xml` (icono del SplashScreen)                                                               |
+| Android    | `core/ui` `intro/TrazosMarca.kt` (trazos del logo para Compose)                                                        |
 | Play Store | `assets/marca/play_store_512.png`                                                                                      |
 | Web        | `public/favicon.svg`, `favicon.ico`, `favicon-32.png`, `apple-touch-icon.png`                                          |
-| Web (PWA)  | `public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` y `manifest.webmanifest`                                |
+| Web        | `src/shared/ui/trazosMarca.ts` (trazos del logo para React)                                                            |
+| Web (PWA)  | `public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (los usa `manifest.webmanifest`)                        |
 
 La notificacion de la carrera usa `ic_launcher_monochrome` como icono pequeno.
 
@@ -48,32 +62,41 @@ Desde la raiz del repo, con Python 3, Pillow y Playwright (chromium):
 python3 tools/marca/generar.py
 ```
 
-Si se cambia el dibujo, editar los SVG de `assets/marca/` y las constantes del script (trazo de la gacela y de la ruta), que convierten los SVG a VectorDrawable. VectorDrawable no tiene filtros: el brillo neon de la ruta se aproxima con un halo semitransparente y la sombra de la gacela con una copia desplazada.
+Si se cambia el dibujo, editar `logotipo.svg` (y `simbolo-chico.svg`) y volver a correr el script: iconos y componentes salen de ahi. La intro tiene ademas sus zonas de trazado en `escena_F` y `LineaTiempoIntroE` (ver abajo), que hay que ajustar a mano y volver a exportar los videos.
 
-## Intro "Opcion E" (3,0 s, sin mapa)
+## Intro "R gacela" (3,0 s)
 
-Elegida por Jhona en octubre de 2026 (reemplaza a "Ruta y destello v2b", 2,2 s). Una linea de aproximacion morada entra con su estela, el contorno de la gacela se dibuja con una cabeza brillante, se rellena con un barrido de luz y un anillo, y aparece RUNCITY en Anton cursiva letra a letra con el lema; todo sobre `#0C1322`. Dura 3,0 s. Referencia exacta de tiempos, curvas y geometria: `escena_E` en `tools/marca/render_intro_opciones.py`.
+La R se traza desde el suelo, el asta sube hasta cerrar el cuerno, se abre el ojo, la R se coloca como inicial y UNCITY sale corriendo detras con el lema LOJA · ECUADOR. Todo sobre `#0C1322`. Referencia exacta de tiempos, curvas y geometria: `escena_F` en `tools/marca/render_intro_opciones.py`.
 
-| Plataforma | Implementacion                                                                                                   | Peso   |
-| ---------- | ---------------------------------------------------------------------------------------------------------------- | ------ |
-| Android    | Compose Canvas en `core/ui` commonMain (`LineaTiempoIntroE`, `IntroMarcaE`), sin dependencias nuevas, sin video  | codigo |
-| Web        | `apps/web/public/marca/intro.mp4` (H.264 Main 3.2, CRF 17, 720 x 1280, 60 fps, sin B-frames, GOP 1 s, faststart) | 355 KB |
-| Web        | `apps/web/public/marca/intro.webm` (VP9, CRF 30, 720 x 1280, respaldo)                                           | 175 KB |
+![Cuadros clave de la intro R gacela](capturas/marca/intro-f.jpg)
 
-Capturas (t = 0,2 a 3,0 s) y tira de contacto contra el video de referencia: `docs/capturas/intro-e/`.
+| Plataforma | Implementacion                                                                                          | Peso   |
+| ---------- | ------------------------------------------------------------------------------------------------------- | ------ |
+| Android    | `app/src/main/res/raw/intro.mp4` (H.264 High 4.2, CRF 18, 1080 x 1920, 60 fps)                          | 151 KB |
+| Android    | Compose Canvas en `core/ui` commonMain (`LineaTiempoIntroE`, `IntroMarcaE`), respaldo si falla el video | codigo |
+| Web        | `apps/web/public/marca/intro.mp4` (H.264 Main 3.2, CRF 17, 720 x 1280, 60 fps)                          | 111 KB |
+| Web        | `apps/web/public/marca/intro.webm` (VP9, CRF 30, 720 x 1280, respaldo)                                  | 101 KB |
+
+Los nombres en codigo conservan la E de la intro anterior. `LineaTiempoIntroE` copia los tiempos de `escena_F`: se cambian las dos a la vez. El video cubre la pantalla y se recorta por los lados, por eso el logotipo mide 720 de los 1080 px: asi entra completo en telefonos 21:9.
+
+Para volver a exportar los videos (requiere ademas `skia-python`, `numpy` y `ffmpeg`):
+
+```
+python3 tools/marca/render_intro_opciones.py F <carpeta>
+```
+
+Eso deja los cuadros PNG. Los MP4 se codifican con `-preset veryslow -g 60 -bf 0 -movflags +faststart -pix_fmt yuv420p`, color bt709, y el perfil y CRF de la tabla.
 
 ### Reproduccion fluida en web (0.9.12)
 
 Como en las apps de streaming, el video se decodifica por hardware y nada compite con el mientras corre:
 
-- El MP4 H.264 va primero en `index.html` (los moviles lo decodifican en la GPU; VP9 queda de respaldo). Se renderiza desde `escena_E` (skia, 1080 x 1920) y se codifica con `-profile:v main -level 3.2 -crf 17 -g 60 -bf 0 -movflags +faststart`: un cuadro clave por segundo, sin B-frames y el indice al principio, asi empieza en cuanto llegan los primeros bytes.
+- El MP4 H.264 va primero en `index.html` (los moviles lo decodifican en la GPU; VP9 queda de respaldo). Se renderiza desde `escena_F` (skia, 1080 x 1920) y se codifica con `-profile:v main -level 3.2 -crf 17 -g 60 -bf 0 -movflags +faststart`: un cuadro clave por segundo, sin B-frames y el indice al principio, asi empieza en cuanto llegan los primeros bytes.
 - `src/app/main.tsx` no monta React hasta el evento `runcity:intro-fin` (`esperarFinIntro` en `src/shared/lib/intro.ts`): durante los 3 s no hay render de React, ni escena 3D, ni peticiones de datos en el hilo principal. El bundle se descarga y evalua en paralelo.
 - La espera del primer cuadro sube de 1 s a 2,5 s (`ESPERA_PRIMER_CUADRO_MS`); antes en redes lentas la intro se cortaba antes de empezar. El tope de seguridad cuenta desde que empieza el video.
 - Si el controlador no llegara a cargar, `esperarFinIntro` monta la app igual a los 7,5 s.
 
 El primer y el ultimo cuadro son el fondo de marca `#0C1322`, igual que el SplashScreen, `windowBackground` y el theme-color de la web.
-
-![Cuadros clave de la intro v2b con RUNCITY](capturas/marca/intro-v2b-runcity.jpg)
 
 ### Por que se cambio la intro A
 
@@ -98,7 +121,7 @@ Si solo se trae de segundo plano tras menos de 30 s, o se rota la pantalla, no s
 
 En Android la intro no es un video: se dibuja en Compose Canvas (`IntroMarcaEAnimada`, en `core/ui` commonMain, reutilizable en iOS) con un solo reloj (`withFrameNanos`) guardado en un estado de punto flotante que solo lee la fase de dibujo, asi que no hay recomposicion por cuadro. La geometria (rutas, `PathMeasure.getSegment`, degradados, medicion de texto) se prepara una vez en `drawWithCache`; los halos son trazos concentricos en vez de `blur`. Las curvas de easing y los canales de tiempo son funciones puras en `LineaTiempoIntroE` (probadas en `LineaTiempoIntroETest`). Cada cuadro suma el delta real con tope de 100 ms, asi que un tiron no se come la animacion. Antes (v0.8.10 a v0.9.x) era un `AnimatedVectorDrawable` (`intro_marca.xml`), y antes un MP4.
 
-1. `Theme.Gacelas.Arranque` (SplashScreen API) muestra el fondo `#0C1322` con la gacela. El splash no se retiene: en el primer cuadro de la actividad ya corre la intro sobre el mismo `#0C1322` y `setOnExitAnimationListener` desvanece la gacela del splash encima en 180 ms.
+1. `Theme.Gacelas.Arranque` (SplashScreen API) muestra el fondo `#0C1322` con el simbolo. El splash no se retiene: en el primer cuadro de la actividad ya corre la intro sobre el mismo `#0C1322` y `setOnExitAnimationListener` desvanece el simbolo del splash encima en 180 ms.
 2. `MainActivity` decide en `onCreate` (y en cada `onStart` posterior) con `IntroArranque.alEntrar(ahora, escalaAnimaciones, aperturaNueva = savedInstanceState == null)`, y registra la salida en `onStop` con `IntroArranque.alSalir(ahora)`. El reloj es `SystemClock.elapsedRealtime()`. La regla pura es `IntroArranque.debeMostrar(ahora, ultimaSalida, escala)`.
 3. `IntroAnimada` (`app/.../intro/IntroAnimada.kt`) pone una `ComposeView` a pantalla completa encima del contenido (`addContentView`, fondo `#0C1322`) con `IntroMarcaEAnimada`. El reloj de la animacion y el tope de seguridad arrancan en su primer dibujo real, no al crearla.
 
@@ -112,13 +135,13 @@ iOS todavia no muestra la intro. Para hacerlo, `MainViewController` puede reprod
 
 Desde la 0.9.12 la intro de Android vuelve a ser un video, reproducido como lo hacen las apps de streaming: decodificacion por hardware y nada pesado en el hilo principal mientras corre.
 
-- `app/src/main/res/raw/intro.mp4`: renderizado desde `escena_E` (skia, 1080 x 1920) y codificado en H.264 High 4.2, 60 fps, CRF 23, sin B-frames, un cuadro clave por segundo y `faststart` (unos 390 KB).
+- `app/src/main/res/raw/intro.mp4`: renderizado desde `escena_F` (skia, 1080 x 1920) y codificado en H.264 High 4.2, 60 fps, CRF 18, sin B-frames, un cuadro clave por segundo y `faststart` (151 KB; el de la intro anterior pesaba 396 KB).
 - `IntroVideo` (en `IntroAnimada.kt`) usa el `MediaPlayer` del sistema (MediaCodec) sobre un `SurfaceView`: el video se compone en una capa propia del sistema, no en el arbol de Compose. Se prepara al crear la intro y arranca en el primer dibujo, cuando la superficie ya existe; una tapa del color de marca se retira con `MEDIA_INFO_VIDEO_RENDERING_START`, asi no hay cuadro negro.
 - En la 0.9.12 se uso ExoPlayer (media3): el APK paso de 51,8 MB a 55,1 MB y supero el limite de 50 MiB (52.428.800 bytes) del bucket `app-releases`, asi que la 0.9.12 no se pudo publicar en `latest.json`. La 0.9.13 vuelve al reproductor del sistema y a un video mas liviano (APK de 52,28 MB, unos 150 KB por debajo del limite). Antes de agregar dependencias o recursos grandes hay que liberar espacio en el APK.
 - `MainActivity` no monta la app hasta que la intro termina (`snapshotFlow { intro.value }.first { !it }`, despues de `esperarContenedor`): durante los 3 s no hay composicion de la app, mapa ni escena 3D.
 - Si el reproductor da error o no se puede crear, la intro cae al dibujo Compose Canvas (`IntroMarcaEAnimada`) con las mismas reglas de tope y toque para saltar.
 
-`core/ui/.../ui/intro/Marca.kt` conserva la paleta y la silueta de la gacela que usa el icono dibujado en la app.
+`core/ui/.../ui/intro/Marca.kt` guarda la paleta y convierte los trazos de `TrazosMarca.kt` en `Path`.
 
 #### Causa del fallo de la v0.8.1 (corregido en la v0.8.2)
 
@@ -135,15 +158,16 @@ La intro es un `<video autoplay muted playsinline preload="auto">` en `index.htm
 
 ## Logo dentro de la app
 
-El logo anterior (cuadro naranja con el corredor de Material o el simbolo `sprint`, y el PNG naranja `82a3eb8346b4.png` / `compartir_logo.png`) se reemplazo por el icono A en todas las pantallas:
+Todas las pantallas dibujan el logotipo como vector, con los trazos generados, y ninguna escribe RUNCITY con una fuente al lado del icono:
 
-- Android: `IconoGacelas` y `MarcaGacelasA` (core/ui `components/IconoGacelas.kt`), dibujados en Compose con la misma gacela que la intro. Se usan en `MarcaGacelas`, la cabecera de acceso (`MarcaC4`: bienvenida, inicio de sesion, registro), la cabecera del modal de actualizacion, el dialogo Acerca de e `InicioComun` (iOS).
-- Web: `IconoGacelas` y `LogoGacelas` (`src/shared/ui/LogoGacelas.tsx`, usa `/favicon.svg`) en bienvenida, inicio de sesion y registro.
-- Imagenes de compartir: `compartir_logo.png` (Android) y `public/marca/logo-compartir.png` (web), generados desde el icono A.
-- Tarjeta Open Graph `public/og-default.png` (1200 x 630): icono A con la palabra GACELAS.
+- Android: `LogotipoRuncity(alto)` y `MarcaGacelasA` (logotipo y subtitulo), en core/ui `components/LogotipoRuncity.kt`. Se usan en la barra superior, `MarcaGacelas`, la cabecera de acceso (`MarcaC4`), el modal de actualizacion, el dialogo Acerca de e `InicioComun` (iOS).
+- Web: `LogotipoRuncity` y `LogoGacelas` (logotipo y subtitulo), en `src/shared/ui/LogoGacelas.tsx`. Se usan en la portada, bienvenida, inicio de sesion, registro, documentos legales y acceso del panel.
+- El logotipo sigue el modo claro u oscuro. `sobreOscuro` fija los colores claros donde el fondo es siempre oscuro: el mapa de bienvenida e inicio de sesion, y el acceso del panel.
+- Imagenes de compartir: `compartir_logo.png` (Android) y `public/marca/logo-compartir.png` (web), con el icono. Estas imagenes si escriben RUNCITY con la fuente de titulares.
+- Tarjeta Open Graph `public/og-default.png` (1200 x 630): logotipo sobre el fondo de marca.
 - Las plantillas de correo (`supabase/templates`) no llevan logo grafico.
 
-Todo sale de `python3 tools/marca/generar.py`. Capturas antes y despues: `/workspace/gacelas/marca/implementado/logo-interno/`.
+Todo sale de `python3 tools/marca/generar.py`.
 
 ## Movimiento
 
@@ -186,11 +210,11 @@ Fuente unica: `core/ui/.../movimiento/MovimientoC2.kt` (Android e iOS) y
 
 ## Pruebas
 
-| Prueba                             | Que verifica                                                                                                                                         |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/ui` `IntroArranqueTest`      | arranque en frio, regla de 30 s, ciclo salir y volver, animaciones desactivadas, saltar, duracion, tope de 4,2 s                                     |
-| `app` `IntroMarcaTest` (Roborazzi) | `ControlIntro` (un solo fin), duracion de 3,0 s y tope, cuadros de la intro E, no se corta a mitad, salto con toque y fundido, fondo igual al splash |
-| web `introVideo.test.ts`           | regla de 30 s, fin por `ended`, salto con clic y tecla, fallback sin primer cuadro y por error, tope de seguridad                                    |
-| web `e2e/intro.spec.ts`            | aparece sobre `#0C1322`, se salta, no reaparece al recargar enseguida, termina sola, fallback sin video, movimiento reducido, manifest e iconos      |
+| Prueba                             | Que verifica                                                                                                                                       |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/ui` `IntroArranqueTest`      | arranque en frio, regla de 30 s, ciclo salir y volver, animaciones desactivadas, saltar, duracion, tope de 4,2 s                                   |
+| `app` `IntroMarcaTest` (Roborazzi) | `ControlIntro` (un solo fin), duracion de 3,0 s y tope, cuadros de la intro, no se corta a mitad, salto con toque y fundido, fondo igual al splash |
+| web `introVideo.test.ts`           | regla de 30 s, fin por `ended`, salto con clic y tecla, fallback sin primer cuadro y por error, tope de seguridad                                  |
+| web `e2e/intro.spec.ts`            | aparece sobre `#0C1322`, se salta, no reaparece al recargar enseguida, termina sola, fallback sin video, movimiento reducido, manifest e iconos    |
 
 Los demas e2e dan la intro por vista (`e2e/ayuda.ts`). Capturas de Roborazzi: `./gradlew :app:testDebugUnitTest --tests '*IntroMarca*' -Proborazzi.test.record=true -Pgacelas.shots=<carpeta>`.
