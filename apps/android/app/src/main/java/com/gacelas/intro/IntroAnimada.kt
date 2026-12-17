@@ -31,7 +31,7 @@ class ControlIntro(private val alTerminar: () -> Unit) {
 }
 
 /**
- * Intro de marca "Opcion E" (3,0 s): Compose Canvas con un solo reloj (IntroMarcaEAnimada, en
+ * Intro de marca (3,0 s): Compose Canvas con un solo reloj (IntroMarcaEAnimada, en
  * core/ui commonMain, comun con iOS). Es una vista encima del contenido de la actividad para que
  * aparezca en cuanto la ventana dibuja, sin esperar a que se monte la app (docs/MARCA.md).
  */

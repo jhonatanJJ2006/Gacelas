@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 /** Igual que core/sensores/Rumbo.kt de Android: brujula quieto o lento, curso GPS corriendo. */
 export const VEL_SENSOR_MS = 0.6
@@ -30,12 +30,58 @@ export function combinar(
 }
 
 type EventoOrientacion = DeviceOrientationEvent & { webkitCompassHeading?: number }
+type OrientacionConPermiso = { requestPermission?: () => Promise<'granted' | 'denied'> }
+
+type EstadoPermiso = 'sin-pedir' | 'concedido' | 'negado'
+let permiso: EstadoPermiso = 'sin-pedir'
+const oyentesPermiso = new Set<() => void>()
+
+function pedirFuncion() {
+  if (typeof window === 'undefined' || typeof DeviceOrientationEvent === 'undefined') return null
+  const f = (DeviceOrientationEvent as unknown as OrientacionConPermiso).requestPermission
+  return typeof f === 'function' ? f : null
+}
+
+/** El iPhone (Safari) solo entrega la brujula despues de pedirla dentro de un toque. */
+export const brujulaPideToque = () => pedirFuncion() != null
+
+/**
+ * Pide permiso para la brujula. Hay que llamarla dentro del toque del usuario (en el iPhone el
+ * permiso solo se puede pedir asi). En Android y escritorio no hace falta y devuelve true.
+ */
+export async function pedirPermisoBrujula(): Promise<boolean> {
+  const pedir = pedirFuncion()
+  if (!pedir) return true
+  if (permiso === 'concedido') return true
+  try {
+    const r = await pedir.call(DeviceOrientationEvent)
+    permiso = r === 'granted' ? 'concedido' : 'negado'
+  } catch {
+    permiso = 'negado'
+  }
+  oyentesPermiso.forEach((f) => f())
+  return permiso === 'concedido'
+}
+
+/** Estado del permiso de la brujula ('concedido' donde no hace falta pedirlo). */
+export function usePermisoBrujula(): EstadoPermiso {
+  return useSyncExternalStore(
+    (f) => {
+      oyentesPermiso.add(f)
+      return () => oyentesPermiso.delete(f)
+    },
+    () => (brujulaPideToque() ? permiso : 'concedido'),
+    () => 'concedido'
+  )
+}
 
 /** Rumbo de la brujula del telefono (grados desde el norte) o null si no hay sensor. */
 export function useRumboSensor(activo: boolean): number | null {
   const [rumbo, setRumbo] = useState<number | null>(null)
+  // En el iPhone los eventos llegan solo despues del permiso: se vuelve a escuchar al concederlo.
+  const permisoBrujula = usePermisoBrujula()
   useEffect(() => {
-    if (!activo || typeof window === 'undefined') return
+    if (!activo || typeof window === 'undefined' || permisoBrujula === 'negado') return
     let previo: number | null = null
     const manejar = (e: Event) => {
       const ev = e as EventoOrientacion
@@ -57,6 +103,6 @@ export function useRumboSensor(activo: boolean): number | null {
       window.removeEventListener(tipo, manejar)
       setRumbo(null)
     }
-  }, [activo])
+  }, [activo, permisoBrujula])
   return rumbo
 }

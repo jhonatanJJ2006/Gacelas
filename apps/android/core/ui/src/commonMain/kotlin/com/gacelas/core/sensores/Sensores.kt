@@ -65,7 +65,7 @@ class SeguimientoSensores(
     val estado: StateFlow<EstadoSensores> = _estado.asStateFlow()
 
     fun alLeer(l: LecturaGps) {
-        tracker.registrarPunto(l.aPunto())
+        tracker.registrarPunto(l.aPunto(), l.velocidadMs, l.cursoGrados)
         _estado.update { it.copy(lectura = l, lecturas = it.lecturas + 1, rumbo = combinado(it.rumboSensor, l), carrera = tracker.estado.value) }
     }
 

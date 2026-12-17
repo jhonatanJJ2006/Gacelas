@@ -23,6 +23,15 @@ export const gpsNavegador: FuenteUbicacion = {
           tiempoMs: pos.timestamp ?? Date.now(),
           precisionM: pos.coords.accuracy ?? 0,
           altitudM: pos.coords.altitude ?? null,
+          velocidadMs:
+            pos.coords.speed != null && Number.isFinite(pos.coords.speed) ? pos.coords.speed : null,
+          // El curso solo vale en movimiento; quieto el navegador da NaN o un valor viejo.
+          rumboGps:
+            pos.coords.heading != null &&
+            Number.isFinite(pos.coords.heading) &&
+            (pos.coords.speed ?? 0) >= 1
+              ? pos.coords.heading
+              : null,
         }),
       (e) => alError(mensajeErrorGps(e)),
       { enableHighAccuracy: precisa, maximumAge: 1000, timeout: 20_000 }

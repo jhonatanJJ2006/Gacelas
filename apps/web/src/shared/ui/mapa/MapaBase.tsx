@@ -217,50 +217,72 @@ function PortalDiv({ div, children }: { div: HTMLElement; children: ReactNode })
   )
 }
 
-/** "Estas aqui": punto naranja, aro blanco, halo de precision pulsante y cono de direccion. */
+/** Metros por pixel de Google Maps a un zoom y latitud. */
+const metrosPorPixel = (lat: number, zoom: number) =>
+  (156_543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom)
+
+/**
+ * "Estas aqui": punto violeta con aro blanco y una flecha pegada (sin cola ni cono) que apunta
+ * hacia donde mira el corredor. El halo muestra la precision del GPS a escala del mapa.
+ */
 export function Puck({
   pos,
   rumbo,
+  precisionM = null,
   precisionPx = 34,
 }: {
   pos: Coordenada
   rumbo?: number | null
+  /** Precision del GPS en metros; si llega, el halo se dibuja a escala. */
+  precisionM?: number | null
   precisionPx?: number
 }) {
-  const suave = usePosicionSuave(pos)
+  const mapa = useMap()
+  const suave = usePosicionSuave(pos, 600)
   const [giro, setGiro] = useState(rumbo ?? 0)
   useEffect(() => {
     if (rumbo != null) setGiro((g) => g + deltaAngulo(g, rumbo))
   }, [rumbo])
   if (!suave) return null
+  const zoom = mapa?.getZoom()
+  const halo =
+    precisionM != null && zoom != null
+      ? Math.min(80, Math.max(16, precisionM / metrosPorPixel(suave.lat, zoom)))
+      : precisionPx
+  // La caja mide lo mismo con o sin halo grande para que la flecha quede pegada al punto.
+  const caja = Math.max(halo, 34)
   return (
     <MarcadorHtml pos={suave} z={50}>
-      <div
-        className="relative"
-        style={{ width: precisionPx * 2, height: precisionPx * 2 }}
-        data-testid="puck"
-      >
+      <div className="relative" style={{ width: caja * 2, height: caja * 2 }} data-testid="puck">
         <span
-          className="absolute inset-0 rounded-full bg-[#FF6A13]/20 animate-ping"
-          style={{ animationDuration: '2.4s' }}
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-c2-violeta/15 border border-c2-violeta/40 transition-[width,height] duration-500"
+          style={{ width: halo * 2, height: halo * 2 }}
         />
-        <span className="absolute inset-0 rounded-full bg-[#FF6A13]/10 border border-[#FF6A13]/30" />
         {rumbo != null && (
           <span
-            className="absolute left-1/2 top-1/2 transition-transform duration-500"
-            style={{
-              width: 0,
-              height: 0,
-              transform: `translate(-50%, -100%) rotate(${giro}deg)`,
-              transformOrigin: '50% 100%',
-              borderLeft: '16px solid transparent',
-              borderRight: '16px solid transparent',
-              borderBottom: `38px solid rgba(255,106,19,0.45)`,
-              filter: 'blur(1px)',
-            }}
-          />
+            className="absolute inset-0 transition-transform duration-300 ease-out"
+            style={{ transform: `rotate(${giro}deg)` }}
+            data-testid="puck-flecha"
+          >
+            <svg
+              className="absolute left-1/2 -translate-x-1/2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
+              style={{ top: caja - 23 }}
+              width="22"
+              height="14"
+              viewBox="0 0 22 14"
+              aria-hidden="true"
+            >
+              <path
+                d="M11 1 L20.5 13 Q11 9.6 1.5 13 Z"
+                fill="#FFFFFF"
+                stroke="#A855F7"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
         )}
-        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[18px] h-[18px] rounded-full bg-[#FF6A13] border-[3px] border-white shadow-[0_0_12px_rgba(255,106,19,0.9)]" />
+        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-c2-morado border-[3px] border-white shadow-[0_0_12px_rgba(168,85,247,0.85)]" />
       </div>
     </MarcadorHtml>
   )
@@ -376,6 +398,46 @@ export function RutaPlan({ camino }: { camino: Coordenada[] }) {
   return null
 }
 
+/** Linea punteada (por ejemplo, del corredor al inicio de la ruta). */
+export function LineaPunteada({
+  camino,
+  color = '#68DBA9',
+}: {
+  camino: Coordenada[]
+  color?: string
+}) {
+  const mapa = useMap()
+  const clave = camino.map((c) => `${c.lat.toFixed(6)},${c.lng.toFixed(6)}`).join(';')
+  useEffect(() => {
+    if (!mapa || camino.length < 2) return
+    const linea = new google.maps.Polyline({
+      path: camino,
+      strokeOpacity: 0,
+      icons: [
+        {
+          icon: {
+            path: 'M 0,-1 0,1',
+            strokeOpacity: 1,
+            strokeColor: color,
+            strokeWeight: 4,
+            scale: 3,
+          },
+          offset: '0',
+          repeat: '14px',
+        },
+      ],
+      map: mapa,
+      zIndex: 2,
+    })
+    return () => linea.setMap(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapa, clave, color])
+  return null
+}
+
+/** Inclinacion de la camara 3D que sigue al corredor. */
+export const INCLINACION_3D = 50
+
 /**
  * Camara que sigue al corredor. En 3D va detras, inclinada y con el rumbo hacia arriba
  * (estilo navegacion). Deja de seguir si el usuario arrastra el mapa.
@@ -409,13 +471,17 @@ export function SeguirCamara({
       // Corredor abajo al centro: la camara mira unos metros por delante, con el rumbo arriba.
       const zoom = Math.max(mapa.getZoom() ?? 18.5, 17)
       const h = rumbo ?? mapa.getHeading() ?? 0
+      // 50 grados: se ve la calle de adelante sin que el horizonte se coma media pantalla.
       mapa.moveCamera({
         center: desplazar(suave, h, adelanteM * Math.pow(2, 18 - zoom)),
         heading: h,
-        tilt: 65,
+        tilt: INCLINACION_3D,
         zoom,
       })
-    } else mapa.moveCamera({ center: suave })
+    } else {
+      // En 2D el norte queda arriba: gira la flecha, no el mapa.
+      mapa.moveCamera({ center: suave, heading: 0, tilt: 0 })
+    }
   }, [mapa, suave, rumbo, modo3d, siguiendo, adelanteM])
   return null
 }

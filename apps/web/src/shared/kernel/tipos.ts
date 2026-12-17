@@ -21,6 +21,8 @@ export interface CarreraGuardada {
   desnivelM: number
   parciales: Parcial[]
   puntos: PuntoGps[]
+  /** Como se sintio al terminar, de 1 (muy mal) a 5 (genial). Sin respuesta, no esta. */
+  sensacion?: number
 }
 
 export interface Perfil {
@@ -105,6 +107,9 @@ export interface Ajustes {
   contactosEmergencia: ContactoEmergencia[]
   /** Alertas al acercarse a reportes de inseguridad durante la carrera (prefs.alertasZona, igual en Android). */
   alertasZona: boolean
+  /** Objetivo elegido en Correr: libre, distancia (m), tiempo (s) o ritmo (s/km). Igual que en Android. */
+  objetivoTipo: string
+  objetivoValor: number
 }
 
 /** Contacto de confianza que recibe el enlace del SOS por SMS o WhatsApp. */
@@ -149,4 +154,6 @@ export const AJUSTES_POR_DEFECTO: Ajustes = {
   compartirEnVivo: null,
   contactosEmergencia: [],
   alertasZona: true,
+  objetivoTipo: 'libre',
+  objetivoValor: 0,
 }

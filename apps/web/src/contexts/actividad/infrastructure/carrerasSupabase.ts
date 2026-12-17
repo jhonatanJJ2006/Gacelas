@@ -31,7 +31,18 @@ export const filaDesdeCarrera = (c: CarreraGuardada, userId: string) => ({
   avg_pace_seconds_per_km: c.distanciaKm > 0 ? Math.round(c.segundos / c.distanciaKm) : null,
   elevation_gain_meters: Math.round(c.desnivelM),
   splits: c.parciales,
+  // Columna de la migracion 059. Solo se manda si hubo respuesta.
+  ...(c.sensacion != null ? { feeling: c.sensacion } : {}),
 })
+
+/** El servidor aun no tiene la columna feeling (059 sin aplicar). */
+const faltaSensacion = (e: { message?: string; code?: string } | null) =>
+  !!e && (e.code === 'PGRST204' || e.code === '42703') && /feeling/.test(e.message ?? '')
+
+const sensacionDe = (v: unknown) => {
+  const n = Number(v)
+  return v != null && Number.isInteger(n) && n >= 1 && n <= 5 ? n : undefined
+}
 
 export function carreraDesdeFila(fila: Fila, puntos: CarreraGuardada['puntos']): CarreraGuardada {
   return {
@@ -47,6 +58,7 @@ export function carreraDesdeFila(fila: Fila, puntos: CarreraGuardada['puntos']):
     desnivelM: fila.verificada === false ? 0 : Number(fila.elevation_gain_meters ?? 0),
     parciales: (fila.splits as CarreraGuardada['parciales']) ?? [],
     puntos,
+    ...(sensacionDe(fila.feeling) != null ? { sensacion: sensacionDe(fila.feeling) } : {}),
   }
 }
 
@@ -69,11 +81,20 @@ export class SupabaseCarrerasRepository implements CarrerasRepository {
       if (error) throw error
       return
     }
-    const { data, error } = await this.sb
-      .from('activities')
-      .upsert(filaDesdeCarrera(op.carrera, userId), { onConflict: 'user_id,client_id' })
-      .select('id')
-      .single()
+    const enviar = (fila: Fila) =>
+      this.sb
+        .from('activities')
+        .upsert(fila, { onConflict: 'user_id,client_id' })
+        .select('id')
+        .single()
+    const fila: Fila = filaDesdeCarrera(op.carrera, userId)
+    let { data, error } = await enviar(fila)
+    if (faltaSensacion(error)) {
+      // Sin la migracion 059 la carrera se guarda igual, sin la sensacion.
+      const resto: Fila = { ...fila }
+      delete resto.feeling
+      ;({ data, error } = await enviar(resto))
+    }
     if (error || !data) throw error ?? new Error('sin id')
     const { error: e2 } = await this.sb
       .from('activity_tracks')
@@ -151,6 +172,34 @@ export class SupabaseCarrerasRepository implements CarrerasRepository {
     ])
     await this.sincronizar()
     return lista
+  }
+
+  /** Sube la foto a post-images y la enlaza en post_images, como las fotos del feed. */
+  async subirFoto(id: string, archivo: File) {
+    const user = await usuario(this.sb)
+    if (!user) return false
+    if (this.cola().some((o) => o.tipo === 'guardar' && o.carrera.id === id)) return false
+    const { data } = await this.sb
+      .from('activities')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('client_id', id)
+      .maybeSingle()
+    const actividad = (data as Fila | null)?.id as string | undefined
+    if (!actividad) return false
+    const ext = (archivo.name.split('.').pop() || 'jpg').toLowerCase()
+    const ruta = `${user.id}/${actividad}/${Date.now()}-resumen.${ext}`
+    const sub = await this.sb.storage
+      .from('post-images')
+      .upload(ruta, archivo, { contentType: archivo.type || 'image/jpeg' })
+    if (sub.error) return false
+    const { error } = await this.sb.from('post_images').insert({
+      activity_id: actividad,
+      user_id: user.id,
+      path: `post-images/${ruta}`,
+      position: 0,
+    })
+    return !error
   }
 
   async eliminar(id: string) {

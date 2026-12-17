@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import com.gacelas.actividad.domain.modelo.Carrera
 import com.gacelas.actividad.domain.modelo.Parcial
 import com.gacelas.actividad.domain.modelo.PuntoGps
+import com.gacelas.actividad.domain.reglas.ResumenCarrera
 import com.gacelas.actividad.domain.repositorio.CarrerasRepository
 import com.gacelas.data.ValorJson
 import com.gacelas.data.jsonGacelas
@@ -22,6 +23,7 @@ import com.gacelas.data.remoto.entero
 import com.gacelas.data.remoto.logico
 import com.gacelas.data.remoto.numero
 import com.gacelas.data.remoto.texto
+import com.gacelas.shared.ahoraMs
 import com.gacelas.shared.redondear
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -49,6 +51,7 @@ fun filaDesdeCarrera(c: Carrera, userId: String): JsonObject = buildJsonObject {
     c.ritmoSegKm?.let { put("avg_pace_seconds_per_km", it) }
     put("elevation_gain_meters", c.desnivelM)
     put("splits", jsonGacelas.encodeToJsonElement(ListSerializer(Parcial.serializer()), c.parciales))
+    ResumenCarrera.sensacionValida(c.sensacion)?.let { put("feeling", it) }
 }
 
 fun carreraDesdeFila(f: JsonObject, puntos: List<PuntoGps>): Carrera = Carrera(
@@ -64,6 +67,7 @@ fun carreraDesdeFila(f: JsonObject, puntos: List<PuntoGps>): Carrera = Carrera(
     desnivelM = if (f.logico("verificada") == false) 0 else f.entero("elevation_gain_meters") ?: 0,
     parciales = f["splits"]?.let { runCatching { jsonGacelas.decodeFromJsonElement(ListSerializer(Parcial.serializer()), it) }.getOrNull() } ?: emptyList(),
     puntos = puntos,
+    sensacion = ResumenCarrera.sensacionValida(f.entero("feeling")),
 )
 
 class SupabaseCarrerasRepository(
@@ -87,7 +91,17 @@ class SupabaseCarrerasRepository(
             return
         }
         val c = op.carrera ?: return
-        val fila = backend.upsert("activities", listOf(filaDesdeCarrera(c, uid)), "user_id,client_id").first()
+        val datos = filaDesdeCarrera(c, uid)
+        val fila = try {
+            backend.upsert("activities", listOf(datos), "user_id,client_id").first()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Sin la migracion 059 la base no tiene la columna feeling: se guarda la carrera sin
+            // la sensacion antes que dejarla en la cola. Sin red, el reintento falla igual.
+            if ("feeling" !in datos) throw e
+            backend.upsert("activities", listOf(JsonObject(datos - "feeling")), "user_id,client_id").first()
+        }
         backend.upsert("activity_tracks", listOf(buildJsonObject {
             put("activity_id", fila.texto("id").orEmpty())
             put("user_id", uid)
@@ -164,6 +178,30 @@ class SupabaseCarrerasRepository(
         cache.actualizar { lista -> listOf(carrera) + lista.filterNot { it.id == carrera.id } }
         cola.actualizar { it.filterNot { o -> o.carrera?.id == carrera.id } + OperacionPendiente("guardar", carrera = carrera) }
         if (sincronizar() > 0) alEncolar()
+    }
+
+    /**
+     * Foto del resumen: va al bucket post-images y a post_images con el id de servidor de la
+     * carrera, como las fotos de Comunidad. False sin sesion, si la carrera sigue en la cola
+     * o si la subida falla.
+     */
+    override suspend fun subirFoto(id: String, bytes: ByteArray, tipo: String): Boolean {
+        val uid = userId() ?: return false
+        return try {
+            if (cola.flujo.first().any { it.carrera?.id == id }) return false
+            val actividad = backend.select("activities", mapOf("user_id" to uid, "client_id" to id)).firstOrNull()?.texto("id") ?: return false
+            val ext = if ("png" in tipo) "png" else if ("webp" in tipo) "webp" else "jpg"
+            val ruta = "$uid/$actividad/${ahoraMs()}-resumen.$ext"
+            backend.subirArchivo("post-images", ruta, bytes, tipo)
+            backend.insert("post_images", listOf(buildJsonObject {
+                put("activity_id", actividad); put("user_id", uid); put("path", "post-images/$ruta"); put("position", 0)
+            }))
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
     }
 
     override suspend fun eliminar(id: String) {

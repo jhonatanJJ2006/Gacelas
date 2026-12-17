@@ -85,10 +85,12 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
   const m = useCarga(() => f.metricas(), [f])
   const sos = useCarga(() => f.sos(), [f])
   const pendientes = m.datos?.reportes_pendientes
+  const pagos = useCarga(() => f.comprobantes('pendiente'), [f])
   const sosActivas = (sos.datos ?? []).filter((a) => a.activa).length
-  // Una seccion por dominio. En movil van todas en la barra desplazable y en el lanzador del Resumen.
+  const pagosPendientes = pagos.datos?.length
+  // Una seccion por dominio. En movil van Inicio, Casos, En vivo y Eventos; el resto en "Más".
   const destinos: Destino[] = [
-    { ruta: '', etiqueta: 'Resumen', icono: 'dashboard', grupo: 'operacion' },
+    { ruta: '', etiqueta: 'Inicio', icono: 'home', grupo: 'operacion' },
     {
       ruta: 'en-vivo',
       etiqueta: 'SOS y en vivo',
@@ -97,9 +99,7 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
       grupo: 'operacion',
       tambien: ['mapa'],
       insignia: sosActivas || undefined,
-      globo: sosActivas
-        ? `SOS y en vivo · ${sosActivas} ${sosActivas === 1 ? 'SOS activo' : 'SOS activos'}`
-        : undefined,
+      tonoInsignia: 'peligro',
     },
     {
       ruta: 'moderacion',
@@ -107,9 +107,6 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
       icono: 'shield',
       grupo: 'operacion',
       insignia: pendientes,
-      globo: pendientes
-        ? `Moderación · ${pendientes} ${pendientes === 1 ? 'caso' : 'casos'}`
-        : undefined,
     },
     {
       ruta: 'usuarios',
@@ -119,7 +116,14 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
       tambien: ['comunidad', 'rachas'],
     },
     { ruta: 'rutas', etiqueta: 'Rutas', icono: 'route', grupo: 'comunidad' },
-    { ruta: 'eventos', etiqueta: 'Eventos', icono: 'event', grupo: 'comunidad' },
+    {
+      ruta: 'eventos',
+      etiqueta: 'Eventos',
+      icono: 'event',
+      grupo: 'comunidad',
+      insignia: pagosPendientes || undefined,
+      tonoInsignia: 'ambar',
+    },
     { ruta: 'clubes', etiqueta: 'Clubes', icono: 'groups', grupo: 'comunidad' },
     {
       ruta: 'estadisticas',
@@ -136,6 +140,7 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
       grupo: 'analisis',
     },
   ]
+  const enInicio = lugar.pathname.replace(/\/+$/, '') === '/admin'
   return (
     <div className="adm adm-app">
       <NavegacionAdmin
@@ -144,14 +149,12 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
         sufijo={sufijo}
       />
       <main key={lugar.pathname} className="adm-main mov-escalon" style={estiloEscalon(0)}>
-        <BarraAdmin f={f} nombre={nombre} titulo={tituloSeccion(destinos, lugar.pathname)} />
+        {/* El Inicio trae su propia cabecera con el saludo, la campana y la cuenta. */}
+        {!enInicio && (
+          <BarraAdmin f={f} nombre={nombre} titulo={tituloSeccion(destinos, lugar.pathname)} />
+        )}
         <Routes>
-          <Route
-            index
-            element={
-              <Resumen f={f} nombre={nombre.split(' ')[0]} sufijo={sufijo} secciones={destinos} />
-            }
-          />
+          <Route index element={<Resumen f={f} nombre={nombre} />} />
           <Route path="en-vivo" element={<EnVivo f={f} />} />
           <Route path="mapa" element={<Redirigir a="en-vivo" />} />
           <Route path="usuarios" element={<UsuariosDominio f={f} />} />
@@ -199,10 +202,10 @@ function Panel({ f, nombre, sufijo }: { f: FuenteAdmin; nombre: string; sufijo: 
 function tituloSeccion(destinos: Destino[], ruta: string): string {
   const vista = ruta.replace(/^\/admin\/?/, '').split('/')[0]
   const d = destinos.find((x) => x.ruta === vista || x.tambien?.includes(vista))
-  return d?.etiqueta ?? 'Resumen'
+  return d?.etiqueta ?? 'Inicio'
 }
 
-/** Barra superior fina: seccion actual, campana de notificaciones y la cuenta. */
+/** Barra superior de las secciones: fecha, titulo grande como en la app, campana y cuenta. */
 function BarraAdmin({ f, nombre, titulo }: { f: FuenteAdmin; nombre: string; titulo: string }) {
   const fecha = new Date().toLocaleDateString('es-EC', {
     weekday: 'long',
@@ -210,14 +213,23 @@ function BarraAdmin({ f, nombre, titulo }: { f: FuenteAdmin; nombre: string; tit
     month: 'long',
   })
   return (
-    <div className="adm-topbar" data-testid="barra-admin">
-      <div className="adm-topbar-txt">
-        <span className="adm-topbar-k">{fecha}</span>
-        <span className="adm-topbar-t">{titulo}</span>
+    <div
+      className="sticky top-0 z-40 -mx-4 -mt-5 mb-4 lg:-mx-5 lg:-mt-4 px-4 lg:px-5 py-3 flex items-center justify-between gap-3 bg-c2-bg/95 border-b border-c2-linea/60"
+      data-testid="barra-admin"
+    >
+      <div className="flex flex-col min-w-0">
+        <span className="text-[11px] font-bold tracking-[0.1em] uppercase text-c2-violeta truncate">
+          {fecha}
+        </span>
+        <span className="font-display text-2xl uppercase text-text-primary truncate">{titulo}</span>
       </div>
-      <div className="adm-topbar-acc">
+      <div className="flex items-center gap-2">
         <CampanaAdmin f={f} />
-        <span className="adm-topbar-yo" title={nombre} aria-hidden>
+        <span
+          className="w-10 h-10 rounded-full bg-gradient-to-br from-c2-morado to-fuchsia-500 text-white text-xs font-bold flex items-center justify-center"
+          title={nombre}
+          aria-hidden
+        >
           {iniciales(nombre)}
         </span>
       </div>

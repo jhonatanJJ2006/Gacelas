@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { LecturaGps } from '../../../shared/lib/geo'
 import type { BloqueoPantalla, FuenteUbicacion } from '../domain/puertos'
 import { RunTracker, estaActiva, type EstadoCarrera } from '../domain/runTracker'
 import {
@@ -51,6 +52,26 @@ export function detenerSeguimiento() {
   if (reloj) clearInterval(reloj)
   reloj = null
   pantalla.liberar()
+}
+
+/**
+ * Observa la posicion sin grabar nada, por ejemplo mientras el corredor camina al inicio de una
+ * ruta. Devuelve la funcion para dejar de observar.
+ */
+export function observarPosicion(opciones: {
+  precisa: boolean
+  alPunto: (p: LecturaGps) => void
+  alError?: (mensaje: string) => void
+}): () => void {
+  if (!gps.disponible()) {
+    opciones.alError?.('Este navegador no tiene GPS.')
+    return () => undefined
+  }
+  return gps.observar({
+    precisa: opciones.precisa,
+    alPunto: opciones.alPunto,
+    alError: (m) => opciones.alError?.(m),
+  })
 }
 
 /** Caso de uso TerminarCarrera: deja el resultado listo para el resumen. */

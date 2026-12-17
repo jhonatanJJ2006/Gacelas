@@ -1,41 +1,32 @@
 /*
- * Capa "limpia" del panel (GAC-37). Referencia: tableros oscuros de alto contraste con negro
- * puro, tarjetas planas con un brillo de acento en una esquina, un solo acento vivo (aqui el
- * violeta de Runcity) y titulos de tarjeta en sans limpia. Va despues de tablero.css y
- * secciones.css. Incluye la barra superior y la campana de notificaciones.
+ * Capa del panel con los colores de la app de usuario: fondo azul noche, tarjetas c2, un solo
+ * acento vivo (el violeta de Gacelas) y titulos de tarjeta en sans limpia. Va despues de
+ * secciones.css. Incluye la campana de notificaciones. Las pantallas que ya pasaron a Tailwind
+ * no usan estas clases; se quitan a medida que se rediseña cada seccion.
  */
 
-/* 1. Negro mas puro y tarjetas planas con brillo de esquina (tema oscuro). */
+/* 1. Fondo azul noche y tarjetas de la app de usuario (tokens c2 de index.css), tema oscuro. */
 html:not(.tema-claro) .adm-app:not([data-tema='claro']) {
-  background: #040306;
+  background: rgb(var(--c-c2-bg));
 }
 html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main {
-  --superficie: 270 12% 6.5%;
-  --superficie-elevada: 270 10% 10%;
-  --borde: 270 8% 13%;
-  --linea: hsl(0 0% 100% / 0.065);
+  --superficie: 222 31% 14%;
+  --superficie-elevada: 220 25% 18%;
+  --borde: 222 23% 22%;
+  --linea: hsl(0 0% 100% / 0.07);
   background:
-    radial-gradient(800px 420px at 100% -8%, hsl(271 91% 55% / 0.09), transparent 62%), #040306;
+    radial-gradient(800px 420px at 100% -8%, hsl(271 91% 55% / 0.12), transparent 62%),
+    rgb(var(--c-c2-bg));
 }
 html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-card,
 html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-kpi {
-  background:
-    radial-gradient(260px 160px at 100% 0%, hsl(271 91% 60% / 0.1), transparent 70%), #0b0a0e;
-  border-color: hsl(0 0% 100% / 0.065);
-  box-shadow: 0 20px 44px -30px rgb(0 0 0 / 0.9);
+  background: rgb(var(--c-c2-card));
+  border-color: hsl(0 0% 100% / 0.07);
+  box-shadow: 0 20px 44px -30px rgb(0 0 0 / 0.7);
 }
 .adm-main .adm-card,
 .adm-main .adm-kpi {
   border-radius: 20px;
-}
-
-/* Tarjeta principal: degradado vivo violeta a negro, como la tarjeta de saldo de la referencia. */
-html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-tb-hero {
-  background:
-    radial-gradient(520px 360px at 92% -10%, hsl(288 95% 62% / 0.5), transparent 62%),
-    radial-gradient(420px 300px at 70% 60%, hsl(271 91% 55% / 0.32), transparent 66%),
-    linear-gradient(145deg, #2b1052 0%, #150a24 48%, #09070c 100%);
-  border-color: hsl(271 91% 70% / 0.28);
 }
 
 /* Titulos de tarjeta en sans limpia; el h1 de cada seccion conserva Anton. */
@@ -65,66 +56,6 @@ html:not(.tema-claro) .adm:not([data-tema='claro']) .adm-main .adm-tb-pild {
   background: #ffffff;
   border-color: #ebe8f0;
   box-shadow: 0 1px 2px rgb(20 10 40 / 0.04);
-}
-
-/* 2. Barra superior: fecha, seccion, campana y cuenta. */
-.adm-main .adm-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: -20px -16px 14px;
-  padding: 10px 16px;
-  /* Sin backdrop-filter: crearia un bloque contenedor y el menu fijo del movil quedaria atrapado. */
-  background: hsl(var(--fondo) / 0.94);
-  border-bottom: 1px solid var(--linea);
-}
-@media (min-width: 1024px) {
-  .adm-main .adm-topbar {
-    margin: -16px -20px 14px;
-    padding: 10px 20px;
-  }
-}
-.adm-topbar-txt {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.adm-topbar-k {
-  font-size: 11px;
-  font-weight: 600;
-  color: hsl(var(--texto-3));
-}
-.adm-topbar-k::first-letter {
-  text-transform: uppercase;
-}
-.adm-topbar-t {
-  font-size: 15px;
-  font-weight: 800;
-  color: hsl(var(--texto));
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.adm-topbar-acc {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.adm-topbar-yo {
-  width: 38px;
-  height: 38px;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #fff;
-  background: linear-gradient(135deg, hsl(271 91% 62%), hsl(318 85% 55%));
 }
 
 /* 3. Campana y desplegable. */

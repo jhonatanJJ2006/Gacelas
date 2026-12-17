@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.CloudOff
@@ -235,6 +237,65 @@ fun TarjetaLogros(carreras: List<Carrera>, hechos: Map<String, Long>, onVerTodos
             }
         }
         com.gacelas.ui.components.BotonSecundario("Ver todos los logros", onVerTodos, Modifier.testTag("ver-logros"), color = GColors.Primary400)
+    }
+    abierto?.let { l -> DetalleLogro(l, carreras, hechos[l.codigo]) { abierto = null } }
+}
+
+/**
+ * Pestaña Logros del Perfil: arriba el logro que tienes mas cerca ("Casi lo tienes") con su barra, y
+ * debajo todas las medallas por categoria. Cada medalla abre su detalle.
+ */
+@Composable
+fun LogrosPestanaPerfil(carreras: List<Carrera>) {
+    val hechos = estadoLogros(carreras)
+    var abierto by remember { mutableStateOf<Logro?>(null) }
+    val ahora = remember { System.currentTimeMillis() }
+    val siguiente = remember(carreras, hechos) {
+        Logro.entries.filter { it.codigo !in hechos && com.gacelas.social.progresoLogro(it, carreras, ahora) < it.meta }
+            .maxByOrNull { com.gacelas.social.progresoLogro(it, carreras, ahora).toFloat() / it.meta }
+    }
+    val conseguidos = Logro.entries.count { it.codigo in hechos || com.gacelas.social.progresoLogro(it, carreras, ahora) >= it.meta }
+    Column(Modifier.fillMaxWidth().testTag("logros"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        siguiente?.let { l ->
+            val actual = com.gacelas.social.progresoLogro(l, carreras, ahora)
+            val forma = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(forma).background(com.gacelas.ui.components.GradienteC2).clickable { abierto = l }
+                    .padding(14.dp).testTag("logro-siguiente"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(icono(l), null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp)) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("CASI LO TIENES", style = GType.labelMd, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
+                    Text(l.titulo, style = GType.titleMd, color = androidx.compose.ui.graphics.Color.White)
+                    com.gacelas.ui.components.BarraProgresoC2(
+                        actual.toFloat() / l.meta, Modifier.fillMaxWidth(),
+                        color = androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.White)),
+                    )
+                    Text(
+                        if (l.unidad.isBlank()) l.comoConseguirlo else "$actual de ${l.meta} ${l.unidad}",
+                        style = GType.bodySm, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
+                    )
+                }
+            }
+        }
+        Text("$conseguidos de ${Logro.entries.size} conseguidos", style = GType.bodyMd, color = GColors.C2Muted, modifier = Modifier.testTag("logros-conteo"))
+        com.gacelas.social.CategoriaLogro.entries.forEach { cat ->
+            val delGrupo = Logro.entries.filter { it.categoria == cat }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(cat.titulo, style = GType.titleMd, color = colorCategoria(cat), modifier = Modifier.weight(1f))
+                Text("${delGrupo.count { it.codigo in hechos || com.gacelas.social.progresoLogro(it, carreras, ahora) >= it.meta }}/${delGrupo.size}", style = GType.labelMd, color = GColors.C2Muted)
+            }
+            delGrupo.chunked(3).forEach { fila ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fila.forEach { l -> CeldaLogro(l, carreras, hechos[l.codigo], Modifier.weight(1f)) { abierto = l } }
+                    repeat(3 - fila.size) { Box(Modifier.weight(1f)) }
+                }
+            }
+        }
     }
     abierto?.let { l -> DetalleLogro(l, carreras, hechos[l.codigo]) { abierto = null } }
 }

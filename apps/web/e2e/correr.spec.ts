@@ -12,8 +12,8 @@ test.describe('Correr con GPS simulado', () => {
     supabase,
   }) => {
     test.setTimeout(90_000)
-    await page.getByRole('link', { name: /empezar a correr/i }).click()
-    await expect(page.getByText('GPS Activado')).toBeVisible()
+    await page.getByTestId('acceso-correr').click()
+    await expect(page.getByTestId('estado-gps')).toHaveText(/GPS listo/)
     await page.getByRole('button', { name: 'Comenzar carrera' }).click()
     await page.getByRole('button', { name: 'Aceptar y empezar' }).click()
     await expect(page).toHaveURL(/\/correr\/en-curso/)
@@ -41,7 +41,7 @@ test.describe('Correr con GPS simulado', () => {
     await expect(page.getByText('Carrera completada')).toBeVisible()
     await expect(page.getByTestId('celebracion-racha')).toContainText('Racha de 1 día')
     await page.getByLabel('Título de la carrera').fill('Prueba e2e')
-    await page.getByRole('button', { name: /guardar carrera/i }).click()
+    await page.getByRole('button', { name: /guardar (carrera|y publicar)/i }).click()
 
     // Guardar vuelve a Inicio con un aviso; la carrera aparece en Perfil.
     await expect(page).toHaveURL(/\/inicio$/)
@@ -64,10 +64,11 @@ test.describe('Correr con GPS simulado', () => {
     await expect(page.getByTestId('detalle-carrera')).toBeVisible()
     await expect(page).toHaveURL(/\/perfil\/carrera\//)
     await page.goto('/inicio')
-    await expect(page.getByTestId('insignia-racha')).toContainText('1')
-    await expect(page.getByTestId('semana-atletica')).toContainText('Meta semanal')
-    await expect(page.getByTestId('reto-mes')).toContainText('Termina en')
-    await expect(page.getByTestId('amigos-en-ruta')).toBeVisible()
+    // Inicio movil igual al de Android: racha, fila de semana y pasos, y widgets.
+    await expect(page.getByTestId('chip-racha')).toContainText('1')
+    await expect(page.getByTestId('widget-semana')).toContainText('Esta semana')
+    await expect(page.getByTestId('widget-racha')).toContainText('Hoy ya sumaste')
+    await expect(page.getByTestId('widget-pasos')).toContainText('Pasos de hoy')
   })
 
   test('cronómetro: vueltas, intervalos y metrónomo', async ({ page }) => {

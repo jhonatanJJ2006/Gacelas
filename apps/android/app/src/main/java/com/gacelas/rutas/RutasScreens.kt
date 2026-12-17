@@ -3,6 +3,8 @@ package com.gacelas.rutas
 import com.gacelas.shared.decimalEs
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import kotlin.math.roundToInt
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Map
@@ -127,8 +129,26 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
     var leidas by remember { mutableStateOf(false) }
     LaunchedEffect(repo) { if (repo != null && remotas == null) runCatching { repo.refrescar() }; leidas = true }
     // Seguridad real por ruta (seguridad_rutas, migracion 040); sin servidor no se muestra.
-    val seguridad by androidx.compose.runtime.produceState(emptyMap<String, String>(), c.incidentes) {
-        value = c.incidentes?.seguridadRutas().orEmpty().mapValues { it.value.texto }
+    val seguridadReal by androidx.compose.runtime.produceState(emptyMap<String, com.gacelas.seguridad.domain.SeguridadRuta>(), c.incidentes) {
+        value = c.incidentes?.seguridadRutas().orEmpty()
+    }
+    val seguridad = remember(seguridadReal) { seguridadReal.mapValues { it.value.texto } }
+    val rutasSeguras = remember(seguridadReal) { seguridadReal.filterValues { it.nivel == com.gacelas.seguridad.domain.NivelSeguridad.Bajo }.keys }
+    // Portada de Explorar: la misma ruta sugerida de Inicio (ruta_sugerida_hoy) y tu ritmo medio reciente.
+    val carreras by com.gacelas.ui.carrerasState()
+    val delDia by androidx.compose.runtime.produceState<com.gacelas.rutas.infrastructure.RutaDelDia?>(null, carreras.size) {
+        value = runCatching {
+            c.rutaSugerida.hoy(
+                MockData.rutas,
+                carreras.map { x -> com.gacelas.rutas.domain.reglas.CarreraSugerida(x.inicioMs, x.distanciaKm, x.puntos.firstOrNull()?.let { it.lat to it.lng }) },
+                System.currentTimeMillis(),
+            )
+        }.getOrNull()
+    }
+    val paraHoy = (delDia as? com.gacelas.rutas.infrastructure.RutaDelDia.Ok)?.ruta?.let { s -> lista.firstOrNull { it.id == s.id } ?: s }
+    val ritmo = remember(carreras) {
+        val recientes = carreras.filter { it.distanciaKm > 0.5 && it.segundos > 0 }.sortedByDescending { it.inicioMs }.take(10)
+        if (recientes.isEmpty()) null else (recientes.sumOf { it.segundos.toDouble() } / recientes.sumOf { it.distanciaKm }).toInt().takeIf { it in 150..900 }
     }
     // Rutas abre en Lista; el Mapa es la vista secundaria y "atras" desde el Mapa vuelve a la Lista.
     var comoLista by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
@@ -150,8 +170,11 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
     var hojaRuta by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val verHoja: (String) -> Unit = { hojaRuta = it }
     lista.firstOrNull { it.id == hojaRuta }?.let { r ->
+        // Fotos completas y quien la corrio (sin servidor, solo las fotos que trae la lista).
+        val fotos by androidx.compose.runtime.produceState(r.fotos, r.id, repo) { value = repo?.let { runCatching { it.fotos(r.id) }.getOrNull() }?.takeIf { it.isNotEmpty() } ?: r.fotos }
+        val corredores by androidx.compose.runtime.produceState<Pair<List<Pair<String, Int>>, Int>?>(null, r.id, repo) { value = repo?.let { runCatching { it.corredores(r.id) }.getOrNull() } }
         HojaRuta(
-            r, m, guardada = r.id in guardadas, seguridad = seguridad[r.id],
+            r, m, guardada = r.id in guardadas, seguridad = seguridad[r.id], fotos = fotos, corredores = corredores,
             onCerrar = { hojaRuta = null },
             onDetalle = { hojaRuta = null; onRuta(r.id) },
             onCorrer = { hojaRuta = null; com.gacelas.rutas.infrastructure.RutaActiva.id = r.id; onCorrerRuta() },
@@ -170,6 +193,8 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
             mapaRutas = { MapaRutasAgrupadas(lista, onRuta, it) },
             onVerMapa = { comoLista = false },
             imagen = { url, mod -> com.gacelas.ui.components.FotoRemotaC2(url, mod, "Foto de la ruta") },
+            onCorrer = { id -> com.gacelas.rutas.infrastructure.RutaActiva.id = id; onCorrerRuta() },
+            ritmoSegKm = ritmo, paraHoy = paraHoy, rutasSeguras = rutasSeguras,
         )
         return
     }
@@ -186,6 +211,7 @@ fun ListaRutasScreen(onBuscar: () -> Unit, onRuta: (String) -> Unit, onDibujar: 
         seguridad = seguridad, espacioInferior = espacio, cargando = cargando,
         mapa = { elegida, otras, alElegir -> MapaRutasTablero(elegida, otras, alElegir, zonaLibre) },
         alMedirZonaLibre = { arriba, abajo -> zonaLibre = arriba to abajo },
+        imagen = { url, mod -> com.gacelas.ui.components.FotoRemotaC2(url, mod, "Foto de la ruta") },
     )
 }
 
@@ -444,6 +470,12 @@ internal fun etiquetaOpcion(o: RutaNavegable, todas: List<RutaNavegable>): Strin
     return null
 }
 
+/** Ultimo pedido del camino a pie y si hay uno en curso (no es estado de la pantalla: no recompone). */
+private class PedidosCamino {
+    var ultimo: com.gacelas.rutas.domain.reglas.PedidoCamino? = null
+    var enCurso = false
+}
+
 @Composable
 fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolean) -> Unit) {
     val context = LocalContext.current
@@ -452,9 +484,11 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
     val ajustes by ajustesState()
     val m = ajustes.unidadesMetricas
     var vista3d by rememberSaveable { mutableStateOf(true) }
-    // Al entrar a la navegacion se empieza a grabar la carrera con GPS real si hay permiso.
-    LaunchedEffect(Unit) {
-        if (!estado.activa && LocationService.tienePermiso(context)) empezarCarrera(context, tracker)
+    // Con ruta, la carrera no se graba hasta llegar a su inicio (o hasta que el corredor decida
+    // empezar donde esta). Si ya habia una carrera en curso, se sigue grabando.
+    var irAlInicio by rememberSaveable { mutableStateOf(!tracker.estado.value.activa) }
+    LaunchedEffect(irAlInicio) {
+        if (!irAlInicio && !tracker.estado.value.activa && LocationService.tienePermiso(context)) empezarCarrera(context, tracker)
     }
     MantenerPantallaEncendida()
     RelojCarrera(tracker, estado)
@@ -467,14 +501,59 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
     val ruta = remember(remotas, locales, guardadas) { rutasNavegables(remotas, locales, guardadas).firstOrNull { it.id == idRuta } }
     val trazo = ruta?.trazo.orEmpty()
     val plan = remember(trazo) { trazo.map { org.maplibre.android.geometry.LatLng(it.first, it.second) } }
-    val ultimo = estado.puntos.lastOrNull()
-    val guia = remember(trazo, ultimo) { com.gacelas.rutas.domain.reglas.Guia.calcular(trazo, ultimo?.let { it.lat to it.lng }) }
+    // Camino al inicio: solo se observa la posicion, sin grabar.
+    val antes by com.gacelas.core.location.rememberUbicacionEnVivo(irAlInicio)
+    // Camino a pie por calles hasta el inicio. Sin red o si el servicio falla, linea recta.
+    val servicioCamino = remember { com.gacelas.rutas.infrastructure.CaminoAPie() }
+    val pedidos = remember { PedidosCamino() }
+    val alcanceCamino = rememberCoroutineScope()
+    var calles by remember { mutableStateOf<com.gacelas.rutas.domain.reglas.CaminoCalles?>(null) }
+    val posCruda = antes?.takeIf { irAlInicio }?.cruda?.let { it.lat to it.lng }
+    val inicioRuta = trazo.firstOrNull()
+    LaunchedEffect(posCruda, inicioRuta) {
+        val p = posCruda ?: return@LaunchedEffect
+        val inicio = inicioRuta ?: return@LaunchedEffect
+        // En las pruebas JVM no hay mapa ni red: se queda la linea recta.
+        if (pedidos.enCurso || !Mapas.configurado()) return@LaunchedEffect
+        val ahora = com.gacelas.shared.relojMonotonoMs()
+        if (!com.gacelas.rutas.domain.reglas.Guia.debePedirCamino(calles, inicio, p, pedidos.ultimo, ahora)) return@LaunchedEffect
+        pedidos.enCurso = true
+        pedidos.ultimo = com.gacelas.rutas.domain.reglas.PedidoCamino(ahora, false)
+        // Fuera del efecto: una nueva lectura del GPS no debe cancelar el pedido en curso.
+        alcanceCamino.launch {
+            try {
+                val c = servicioCamino.buscar(p, inicio)
+                pedidos.ultimo = com.gacelas.rutas.domain.reglas.PedidoCamino(ahora, c == null)
+                if (c != null) calles = c
+            } finally {
+                pedidos.enCurso = false
+            }
+        }
+    }
+    // Para decidir la llegada vale la lectura cruda (el filtro va unos metros por detras).
+    val alInicio = posCruda?.let { com.gacelas.rutas.domain.reglas.Guia.caminoAlInicio(trazo, it, calles) }
+    val llego = alInicio?.llegaste == true && (antes?.cruda?.precisionM ?: 99f) <= com.gacelas.actividad.domain.reglas.ReglasGps.PRECISION_MAX_M
+    // Al llegar al inicio la carrera empieza sola.
+    LaunchedEffect(llego) { if (llego) irAlInicio = false }
+    // Posicion del corredor: la filtrada en vivo y, si aun no hay, el ultimo punto grabado.
+    val ultimo = estado.posicion?.let { it.lat to it.lng } ?: estado.puntos.lastOrNull()?.let { it.lat to it.lng }
+    val guia = remember(trazo, ultimo, irAlInicio) { if (irAlInicio) null else com.gacelas.rutas.domain.reglas.Guia.calcular(trazo, ultimo) }
     val fueraDeRuta = guia != null && ultimo != null && guia.desvioM > com.gacelas.rutas.domain.reglas.Guia.DESVIO_M
+    val vivo = if (irAlInicio) antes?.vivo else estado.posicion
     Box(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
         val clip = MapaMat.clipPorRitmo(estado.ritmoActualSegKm)
         if (Mapas.configurado()) {
             // Estilo navegacion: mapa inclinado con el rumbo arriba, ruta brillante por delante y el corredor 3D en el mapa.
-            MapaGacelas(estado.puntos.aLatLng(), Modifier.fillMaxSize(), seguir = true, zoom = 17f, modo3d = vista3d, ritmoSegKm = estado.ritmoActualSegKm, plan = plan, adelanteM = 120.0) { }
+            val aqui = vivo?.let { org.maplibre.android.geometry.LatLng(it.lat, it.lng) }
+            MapaGacelas(
+                estado.puntos.aLatLng(), Modifier.fillMaxSize(), seguir = true, zoom = 17f, modo3d = vista3d && !irAlInicio,
+                ritmoSegKm = estado.ritmoActualSegKm, plan = plan, adelanteM = 120.0,
+                posicion = aqui, precisionM = vivo?.precisionM, rumboGpsVivo = vivo?.rumboGps, velocidadVivoMs = vivo?.velocidadMs,
+                inicioPlan = true,
+                lineaAlInicio = if (irAlInicio && aqui != null && alInicio != null) {
+                    listOf(aqui) + alInicio.linea.drop(1).map { org.maplibre.android.geometry.LatLng(it.first, it.second) }
+                } else emptyList(),
+            ) { }
         } else {
             MapaPlaceholder(rutaPrincipal = true)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, GColors.BgPrimary.copy(alpha = 0.6f)))))
@@ -488,7 +567,30 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
                 if (estado.segundos > 0) terminarCarrera(context, tracker) else descartarCarrera(context, tracker)
                 onCerrar(estado.segundos > 0)
             })
-            Tarjeta(fondo = GColors.Secondary700, borde = null) {
+            if (irAlInicio) Tarjeta(fondo = GColors.C2Card, borde = null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // La flecha apunta hacia el inicio (rumbo desde el norte).
+                    Box(Modifier.rotate((alInicio?.rumbo ?: 0.0).toFloat())) {
+                        IconoCirculo(Icons.Filled.Navigation, GColors.C2Menta.copy(alpha = 0.2f), GColors.C2Menta, 44.dp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            alInicio?.let { metrosTexto(it.distanciaM) } ?: "Ir al inicio",
+                            style = GType.headlineSm, color = GColors.C2Menta, modifier = Modifier.testTag("distancia-inicio"),
+                        )
+                        Text(
+                            when {
+                                alInicio != null -> (if (alInicio.porCalles) "Sigue el camino" else "Camina") +
+                                    " ${com.gacelas.rutas.domain.reglas.Guia.haciaDonde(alInicio.rumbo)} hasta el inicio · ${alInicio.minutosCaminando} min a pie"
+                                !LocationService.tienePermiso(context) -> "Activa la ubicación para guiarte al inicio"
+                                else -> "Buscando tu ubicación…"
+                            },
+                            style = GType.bodyMd, color = GColors.TextPrimary,
+                        )
+                    }
+                }
+            } else Tarjeta(fondo = GColors.Secondary700, borde = null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconoCirculo(Icons.Filled.Navigation, GColors.TextPrimary.copy(alpha = 0.2f), GColors.TextPrimary, 44.dp)
                     Spacer(Modifier.width(12.dp))
@@ -499,7 +601,7 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
                                 guia == null -> "--"
                                 guia.llegada -> "Destino"
                                 fueraDeRuta -> "Fuera de ruta"
-                                else -> "${guia.hastaGiroM.toInt()} metros"
+                                else -> metrosTexto(guia.hastaGiroM)
                             },
                             style = GType.headlineSm, color = GColors.TextPrimary,
                         )
@@ -516,13 +618,28 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (Mapas.configurado()) {
+                if (Mapas.configurado() && !irAlInicio) {
                     Pastilla("3D", vista3d, { vista3d = true })
                     Pastilla("2D", !vista3d, { vista3d = false })
                 }
             }
         }
-        Column(
+        if (irAlInicio) Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(GColors.BgSecondary.copy(alpha = 0.95f)).navigationBarsPadding().padding(16.dp).testTag("hoja-ir-al-inicio"),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Ir al inicio de la ruta", style = GType.headlineSm, color = GColors.TextPrimary)
+            Text(
+                (if (alInicio?.porCalles == true) "Sigue el camino punteado por las calles hasta el punto verde." else "Sigue la línea punteada hasta el punto verde.") +
+                    " La carrera empieza sola cuando llegas al inicio.",
+                style = GType.bodyMd, color = GColors.TextSecondary,
+            )
+            if (alInicio?.porCalles == true) {
+                Text(com.gacelas.rutas.infrastructure.CaminoAPie.ATRIBUCION, style = GType.bodySm, color = GColors.TextSecondary.copy(alpha = 0.8f), modifier = Modifier.testTag("atribucion-camino"))
+            }
+            com.gacelas.ui.components.BotonPrimario("Empezar desde aquí", { irAlInicio = false }, Modifier.fillMaxWidth().testTag("empezar-desde-aqui"))
+        } else Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(GColors.BgSecondary.copy(alpha = 0.95f)).navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -551,12 +668,17 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
     }
 }
 
+/** "250 m" (redondeado a 10 m) o "1,6 km", como el banner de la web. */
+internal fun metrosTexto(m: Double): String =
+    if (m < 1000) "${((m / 10).roundToInt() * 10)} m" else "${((m / 100).roundToInt() / 10.0).toString().replace('.', ',')} km"
+
 /** Hoja modal con el resumen de la ruta: cifras, descripcion y acciones (correr, guardar, detalle completo). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun HojaRuta(
     r: com.gacelas.rutas.domain.modelo.Ruta, m: Boolean, guardada: Boolean, seguridad: String?,
     onCerrar: () -> Unit, onDetalle: () -> Unit, onCorrer: () -> Unit, onGuardar: () -> Unit,
+    fotos: List<String> = r.fotos, corredores: Pair<List<Pair<String, Int>>, Int>? = null,
 ) {
     val estado = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
     androidx.compose.material3.ModalBottomSheet(
@@ -564,11 +686,31 @@ private fun HojaRuta(
         containerColor = com.gacelas.ui.theme.GColors.C2Card,
         modifier = Modifier.testTag("hoja-ruta"),
     ) {
+        // Cabecera: galeria de fotos con el mini mapa encima; sin fotos, el trazo en grande (paridad con la web).
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            if (fotos.isNotEmpty()) {
+                com.gacelas.ui.components.GaleriaC2(fotos.size, alto = 240.dp, tag = "galeria-hoja-ruta") { i ->
+                    com.gacelas.ui.components.FotoRemotaC2(fotos[i], Modifier.fillMaxSize(), "Foto ${i + 1} de ${r.nombre}")
+                }
+                if (r.puntos.size >= 2) com.gacelas.ui.components.MiniTrazoC2(
+                    r.puntos,
+                    Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(10.dp).size(width = 104.dp, height = 76.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+                    grosor = 2.5.dp,
+                )
+            } else if (r.puntos.size >= 2) com.gacelas.ui.components.MiniTrazoC2(
+                r.puntos, Modifier.fillMaxWidth().height(200.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)), grosor = 4.dp,
+            )
+        }
         androidx.compose.foundation.layout.Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
         ) {
-            androidx.compose.material3.Text(r.dificultad.etiqueta.uppercase(), style = com.gacelas.ui.theme.GType.labelMd, color = com.gacelas.ui.theme.GColors.C2Violeta)
+            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                ChipDificultadC2(r.dificultad)
+                if (r.oficial) InsigniaOficial()
+                if (fotos.isNotEmpty()) androidx.compose.material3.Text("${fotos.size} ${if (fotos.size == 1) "foto" else "fotos"}", style = com.gacelas.ui.theme.GType.labelMd, color = com.gacelas.ui.theme.GColors.C2Muted)
+            }
             androidx.compose.material3.Text(r.nombre, style = com.gacelas.ui.theme.GType.headlineSm, color = com.gacelas.ui.theme.GColors.TextPrimary)
             androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 listOf(
@@ -582,6 +724,27 @@ private fun HojaRuta(
                         androidx.compose.material3.Text(v, style = com.gacelas.ui.theme.GType.titleMd, color = com.gacelas.ui.theme.GColors.TextPrimary, maxLines = 1)
                         androidx.compose.material3.Text(t, style = com.gacelas.ui.theme.GType.labelMd, color = com.gacelas.ui.theme.GColors.C2Muted)
                     }
+                }
+            }
+            corredores?.takeIf { it.second > 0 }?.let { (visibles, total) ->
+                androidx.compose.foundation.layout.Row(
+                    Modifier.testTag("hoja-ruta-corredores"),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                ) {
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy((-8).dp)) {
+                        visibles.take(5).forEach { (nombre, _) ->
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).background(com.gacelas.ui.theme.GColors.C2Morado.copy(alpha = 0.5f)),
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                            ) {
+                                androidx.compose.material3.Text(
+                                    nombre.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() },
+                                    style = com.gacelas.ui.theme.GType.labelMd, color = Color.White,
+                                )
+                            }
+                        }
+                    }
+                    androidx.compose.material3.Text("La corrieron $total ${if (total == 1) "corredor" else "corredores"}", style = com.gacelas.ui.theme.GType.labelLg, color = com.gacelas.ui.theme.GColors.TextPrimary)
                 }
             }
             seguridad?.let { androidx.compose.material3.Text("Seguridad: " + it, style = com.gacelas.ui.theme.GType.bodySm, color = com.gacelas.ui.theme.GColors.C2Muted) }

@@ -283,32 +283,30 @@ private fun HojaMetricasC4(
             if (enVivo) Row(Modifier.weight(1f).testTag("chip-en-vivo"), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Sensors, null, tint = GColorsC2.Menta, modifier = Modifier.size(14.dp))
                 Text(" En vivo · seguidores", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Bold), color = GColorsC2.Menta, maxLines = 1)
-            } else Text(if (e.pausada) "En pausa" else "Grabando", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Bold), color = K1.Secondary, modifier = Modifier.weight(1f))
+            } else Box(Modifier.weight(1f)) {
+                if (e.pausada) Text("En pausa", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Bold), color = Color(0xFFFBBF24),
+                    modifier = Modifier.clip(CircleShape).background(Color(0xFFFBBF24).copy(alpha = 0.15f)).border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.5f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp))
+                else Text("Grabando", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Bold), color = K1.Secondary)
+            }
             if (onVoz != null) ChipHoja(if (vozActiva) "Voz sí" else "Voz no", if (vozActiva) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                 if (vozActiva) "Apagar avisos de voz" else "Activar avisos de voz", onVoz, "boton-voz")
             ChipHoja("Crono", Icons.Filled.Timer, "Ver cronómetro y parciales", onCrono, "boton-cronometro")
         }
         val km = e.parciales.filter { !it.manual }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(espacio)) {
-            // Distancia en degradado (con la barra del objetivo si hay) y ritmo y tiempo al lado.
-            Column(
-                Modifier.weight(1.3f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(com.gacelas.ui.components.GradienteC2)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                com.gacelas.ui.components.RotuloWidget(if (e.pausada) "En pausa" else "Distancia", color = GColors.OnPrimary.copy(alpha = 0.85f))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    com.gacelas.ui.components.TextoAjustableC2(Unidades.texto(e.distanciaKm, m).replace('.', ','), TextStyle(fontFamily = num, fontSize = if (bajo) 34.sp else 40.sp, lineHeight = if (bajo) 36.sp else 42.sp), GColors.OnPrimary,
-                        Modifier.weight(1f, fill = false).testTag("distancia"), minimo = 0.6f)
-                    Text(if (m) " km" else " mi", style = TextStyle(fontFamily = Inter, fontSize = 13.sp, fontWeight = FontWeight.Bold), color = GColors.OnPrimary.copy(alpha = 0.85f), modifier = Modifier.padding(bottom = 5.dp))
-                }
-                if (objetivo != null && objetivo.activo) objetivo.progreso(e)?.let {
-                    com.gacelas.ui.components.BarraProgresoTablero(it, Modifier.padding(top = 4.dp).testTag("objetivo-carrera"), color = GColors.OnPrimary, fondo = GColors.OnPrimary.copy(alpha = 0.25f))
-                }
-            }
-            com.gacelas.ui.components.CeldaTablero("Ritmo", formatearRitmo(Unidades.ritmo(e.ritmoActualSegKm ?: e.ritmoPromedioSegKm, m)), Modifier.weight(1f).fillMaxHeight(), unidad = Unidades.etiquetaRitmo(m),
-                color = GColorsC2.Menta, tamano = cifra, tag = "chip-Ritmo")
-            com.gacelas.ui.components.CeldaTablero("Tiempo", if (e.segundos < 3600) formatearMs(e.segundos) else e.tiempoTexto, Modifier.weight(1f).fillMaxHeight(), tamano = cifra, tag = "chip-Tiempo")
+        // Opcion A: tres cifras grandes en una sola fila, sin cajas, para leerlas de un vistazo
+        // corriendo y dejar libre casi todo el mapa.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Bottom) {
+            CifraHoja(if (e.pausada) "En pausa" else "Distancia", Unidades.texto(e.distanciaKm, m).replace('.', ','), if (m) "km" else "mi",
+                GColors.TextPrimary, if (bajo) 38 else 46, Modifier.weight(1.4f), tag = "distancia", grande = true)
+            SeparadorCifras()
+            CifraHoja("Ritmo", formatearRitmo(Unidades.ritmo(e.ritmoActualSegKm ?: e.ritmoPromedioSegKm, m)), Unidades.etiquetaRitmo(m),
+                GColorsC2.Menta, cifra + 4, Modifier.weight(1f), tag = "chip-Ritmo")
+            SeparadorCifras()
+            CifraHoja("Tiempo", if (e.segundos < 3600) formatearMs(e.segundos) else e.tiempoTexto, "",
+                GColors.TextPrimary, cifra + 4, Modifier.weight(1f), tag = "chip-Tiempo")
+        }
+        if (objetivo != null && objetivo.activo) objetivo.progreso(e)?.let {
+            com.gacelas.ui.components.BarraProgresoTablero(it, Modifier.testTag("objetivo-carrera"), color = GColorsC2.Violeta, fondo = GColors.TextPrimary.copy(alpha = 0.12f))
         }
         AnimatedVisibility(expandida, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -336,12 +334,39 @@ private fun HojaMetricasC4(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.gacelas.ui.components.BotonCuadroTablero("Bloquear", Icons.Filled.Lock, onBloquear, tag = "boton-bloqueo", descripcion = "Bloquear pantalla", alto = 52.dp)
+            com.gacelas.ui.components.BotonCuadroTablero("Bloquear", Icons.Filled.Lock, onBloquear, tag = "boton-bloqueo", descripcion = "Bloquear pantalla", ancho = 54.dp, alto = 54.dp)
+            // Maqueta 2026: Pausar / Reanudar es el boton con degradado; en pausa Terminar se marca en rosa.
             com.gacelas.ui.components.BotonTablero(if (e.pausada) "Reanudar" else "Pausar", onPausa, Modifier.weight(1f), icono = if (e.pausada) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                blanco = true, alto = 52.dp, tag = "boton-pausa")
-            com.gacelas.ui.components.BotonCuadroTablero("Terminar", Icons.Filled.Flag, onTerminar, tag = "boton-stop", descripcion = "Terminar carrera", alto = 52.dp)
+                alto = 54.dp, tag = "boton-pausa")
+            com.gacelas.ui.components.BotonCuadroTablero("Terminar", Icons.Filled.Flag, onTerminar, tag = "boton-stop", descripcion = "Terminar carrera", alto = 54.dp,
+                color = if (e.pausada) Color(0xFFFDA4AF) else GColors.TextPrimary)
         }
     }
+}
+
+/**
+ * Una cifra de la hoja de carrera: rotulo pequeno arriba y el numero grande en cursiva, con su unidad.
+ * [grande] usa el texto ajustable para que la distancia quepa aunque tenga muchos digitos.
+ */
+@Composable
+private fun CifraHoja(rotulo: String, valor: String, unidad: String, color: Color, tamano: Int, modifier: Modifier, tag: String, grande: Boolean = false) {
+    Column(modifier.padding(horizontal = 6.dp)) {
+        Text(rotulo.uppercase(), style = etiqueta.copy(fontWeight = FontWeight.ExtraBold), color = GColorsC2.Muted, maxLines = 1)
+        Row(verticalAlignment = Alignment.Bottom) {
+            val estilo = TextStyle(fontFamily = num, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.Black,
+                fontSize = tamano.sp, lineHeight = (tamano + 2).sp)
+            if (grande) com.gacelas.ui.components.TextoAjustableC2(valor, estilo, color, Modifier.weight(1f, fill = false).testTag(tag), minimo = 0.6f)
+            else Text(valor, style = estilo, color = color, maxLines = 1, modifier = Modifier.testTag(tag))
+            if (unidad.isNotEmpty()) Text(" $unidad", style = TextStyle(fontFamily = Inter, fontSize = 11.sp, fontWeight = FontWeight.Bold), color = GColorsC2.Muted,
+                maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+        }
+    }
+}
+
+/** Linea fina entre las cifras de la hoja. */
+@Composable
+private fun SeparadorCifras() {
+    Box(Modifier.padding(vertical = 4.dp).width(1.dp).fillMaxHeight().background(GColors.TextPrimary.copy(alpha = 0.12f)))
 }
 
 /** Chip pequeno de la cabecera de la hoja (Voz, Crono). */

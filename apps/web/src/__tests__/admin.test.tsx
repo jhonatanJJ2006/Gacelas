@@ -50,15 +50,14 @@ describe('panel de administración', () => {
     expect(screen.getAllByText('Reto nocturno vía a Cuenca').length).toBeGreaterThan(0)
   })
 
-  it('el resumen muestra cifras reales de la fuente y la accion rapida lleva al siguiente caso', async () => {
+  it('el inicio muestra Loja ahora con el SOS y la accion rapida lleva al siguiente caso', async () => {
     renderRuta('/admin?demo')
-    const kpis = await screen.findByTestId('kpis')
-    await waitFor(() => expect(kpis).toHaveTextContent('2.418'))
-    expect(kpis).toHaveTextContent('52')
-    expect(await screen.findAllByTestId('marca-corredor')).toHaveLength(17)
-    expect(screen.getAllByTestId('marca-incidente')).toHaveLength(9)
-    // El SOS activo sale en el mapa y en el aviso que lleva a SOS y en vivo.
-    await waitFor(() => expect(screen.getAllByTestId('marca-sos')).toHaveLength(1))
+    const ahora = await screen.findByRole('region', { name: 'Loja ahora' })
+    expect(await within(ahora).findAllByTestId('marca-corredor')).toHaveLength(17)
+    expect(within(ahora).getAllByTestId('marca-incidente')).toHaveLength(9)
+    await waitFor(() => expect(within(ahora).getAllByTestId('marca-sos')).toHaveLength(1))
+    await waitFor(() => expect(screen.getByTestId('cifras-ahora')).toHaveTextContent('17corriendo'))
+    // El SOS activo sale en el mapa y en la tarjeta que lleva a SOS y en vivo.
     expect(await screen.findByTestId('alerta-sos')).toHaveTextContent('Andrea Montaño')
     expect(screen.getByTestId('alerta-sos').getAttribute('href')).toBe('/admin/en-vivo?sos=s1&demo')
     const atender = await screen.findByTestId('atender-siguiente')
@@ -67,33 +66,34 @@ describe('panel de administración', () => {
     expect(await screen.findByTestId('detalle-caso')).toBeInTheDocument()
   })
 
-  it('el resumen Espejo muestra el banner de casos, la cola y los kilometros por dia', async () => {
+  it('el inicio saluda y reune lo que espera: casos, pagos y la cola de moderacion', async () => {
     renderRuta('/admin?demo')
-    const banner = await screen.findByRole('region', { name: 'Casos por revisar' })
-    await waitFor(() => expect(banner).toHaveTextContent(/Tienes \d+ casos?/))
-    expect(banner).toHaveTextContent('por revisar hoy')
-    expect(screen.getByTestId('kpis')).toHaveTextContent('Carreras 7 días')
-    const casos = await screen.findAllByTestId('caso-resumen')
-    expect(casos.length).toBeGreaterThan(0)
-    expect(casos.length).toBeLessThanOrEqual(3)
-    const km = screen.getByRole('region', { name: 'Kilómetros por día' })
-    expect(await within(km).findByRole('img')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Importación ECU 911' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^Hola, /)
+    await waitFor(() =>
+      expect(screen.getByTestId('esperan')).toHaveTextContent(/\d+ cosas? esperan? por ti hoy/)
+    )
+    const casos = screen.getByRole('article', { name: 'Casos por revisar' })
+    await waitFor(() => expect(casos).toHaveTextContent(/\d+ casos?/))
+    expect(screen.getByRole('article', { name: 'Pagos en revisión' })).toBeInTheDocument()
+    const filas = await screen.findAllByTestId('caso-resumen')
+    expect(filas.length).toBeGreaterThan(0)
+    expect(filas.length).toBeLessThanOrEqual(3)
+    expect(screen.getByRole('region', { name: 'Próximos eventos' })).toBeInTheDocument()
   })
 
-  it('el tablero del resumen dibuja anillos, dona por prioridad y la linea de carreras', async () => {
+  it('tu semana cambia entre km, carreras y nuevos con las pestanas', async () => {
     renderRuta('/admin?demo')
-    expect(await screen.findByRole('region', { name: 'Pulso de Loja' })).toBeInTheDocument()
-    const anillos = await screen.findByTestId('anillos-semana')
-    await waitFor(() =>
-      expect(within(anillos).getByRole('img').getAttribute('aria-label')).toMatch(
-        /Km: \d+%, Carreras: \d+%, Nuevos: \d+%/
-      )
+    const semana = await screen.findByRole('region', { name: 'Tu semana' })
+    const barras = await within(semana).findByTestId('barras-semana')
+    expect(barras.getAttribute('aria-label')).toMatch(/^Km por día en los últimos 14 días/)
+    fireEvent.click(within(semana).getByRole('tab', { name: 'Carreras' }))
+    expect(within(semana).getByRole('tab', { name: 'Carreras' })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
-    const dona = screen.getByTestId('dona-prioridad')
-    await waitFor(() => expect(dona).toHaveTextContent(/\d+casos?/))
-    expect(within(dona).getByRole('img').getAttribute('aria-label')).toContain('Alta:')
-    expect(await screen.findByTestId('carreras-dia')).toBeInTheDocument()
+    expect(within(semana).getByTestId('barras-semana').getAttribute('aria-label')).toMatch(
+      /^Carreras por día/
+    )
   })
 
   it('el enlace viejo /admin/mapa abre SOS y en vivo y la ficha de un SOS', async () => {
@@ -231,24 +231,30 @@ describe('panel de administración', () => {
     )
   })
 
-  it('el resumen enlaza cada caso, cifra y tarjeta conservando ?demo', async () => {
+  it('el inicio enlaza cada caso, cifra y tarjeta conservando ?demo', async () => {
     const cola = await fuenteDemo().reportes()
     renderRuta('/admin?demo')
     const [caso] = await screen.findAllByTestId('caso-resumen')
     const enlace = within(caso).getByRole('link')
     expect(enlace.getAttribute('href')).toMatch(/^\/admin\/moderacion\?caso=.+&demo$/)
     expect(cola.some((r) => enlace.getAttribute('href')!.includes(r.id))).toBe(true)
-    const kpis = screen.getByTestId('kpis')
-    const hrefs = within(kpis)
+    const hrefs = within(await screen.findByTestId('cifras-ahora'))
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-    expect(hrefs).toContain('/admin/usuarios?demo')
-    expect(hrefs).toContain('/admin/estadisticas?rango=7&demo')
-    expect(hrefs).toContain('/admin/eventos?demo')
-    expect(hrefs).toContain('/admin/clubes?demo')
-    expect(screen.getByRole('link', { name: 'Importación ECU 911' }).getAttribute('href')).toBe(
-      '/admin/estadisticas?demo#ecu911'
+    expect(hrefs).toEqual([
+      '/admin/en-vivo?capa=corredores&demo',
+      '/admin/en-vivo?capa=incidentes&demo',
+      '/admin/en-vivo?capa=sos&demo',
+    ])
+    const pagos = screen.getByRole('article', { name: 'Pagos en revisión' })
+    expect(within(pagos).getByRole('link').getAttribute('href')).toBe(
+      '/admin/eventos?vista=pagos&demo'
     )
+    expect(screen.getByRole('link', { name: 'Tu semana' }).getAttribute('href')).toBe(
+      '/admin/estadisticas?rango=7&demo'
+    )
+    for (const e of screen.queryAllByTestId('evento-resumen'))
+      expect(e.getAttribute('href')).toMatch(/^\/admin\/eventos\?evento=.+&demo$/)
   })
 
   it('SOS y en vivo abre el detalle de un SOS y resalta capas del mapa', async () => {
@@ -260,6 +266,39 @@ describe('panel de administración', () => {
       within(screen.getByTestId('escenario-cifras')).getByRole('button', { name: /Incidentes/ })
     )
     expect(screen.getByTestId('capa-mapa')).toHaveTextContent('incidentes de corredores')
+  })
+
+  it('SOS y en vivo enlaza el perfil de quien pidio ayuda y lleva el SOS al mapa', async () => {
+    renderRuta('/admin/en-vivo?sos=s1&demo')
+    const detalle = await screen.findByTestId('detalle-sos')
+    await waitFor(() => expect(detalle).toHaveTextContent('Andrea Montaño'))
+    expect(within(detalle).getByTestId('sos-ver-perfil').getAttribute('href')).toBe(
+      '/admin/usuarios?usuario=u0&demo'
+    )
+    fireEvent.click(within(detalle).getByRole('button', { name: 'Ver en el mapa' }))
+    expect(screen.getByTestId('capa-mapa')).toHaveTextContent('alertas SOS en 24 h')
+  })
+
+  it('SOS y en vivo en el telefono abre el SOS a pantalla completa y vuelve a la lista', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/en-vivo?demo')
+      const [fila] = await screen.findAllByTestId('fila-sos')
+      expect(screen.queryByTestId('detalle-sos')).not.toBeInTheDocument()
+      fireEvent.click(fila)
+      const sos = await screen.findByRole('dialog', { name: 'SOS de Andrea Montaño' })
+      expect(sos).toHaveAttribute('data-testid', 'detalle-sos')
+      expect(within(sos).getByRole('link', { name: 'Ver perfil' })).toBeInTheDocument()
+      fireEvent.click(within(sos).getByRole('button', { name: 'Volver a la lista' }))
+      await waitFor(() => expect(screen.queryByTestId('detalle-sos')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('moderacion abre el caso de ?caso= y enlaza la ficha del usuario reportado', async () => {
@@ -281,6 +320,28 @@ describe('panel de administración', () => {
     expect(detalle).toHaveTextContent('Prioridad alta')
   })
 
+  it('moderacion en el telefono abre el caso a pantalla completa y vuelve a la cola', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/moderacion?demo')
+      const tarjeta = (await screen.findByText('Richard Carapaz')).closest('button')!
+      expect(screen.queryByTestId('detalle-caso')).not.toBeInTheDocument()
+      fireEvent.click(tarjeta)
+      const caso = await screen.findByRole('dialog', { name: 'Richard Carapaz' })
+      expect(caso).toHaveAttribute('data-testid', 'detalle-caso')
+      expect(within(caso).getByLabelText('Nota de moderación')).toBeInTheDocument()
+      fireEvent.click(within(caso).getByRole('button', { name: 'Volver a la cola' }))
+      await waitFor(() => expect(screen.queryByTestId('detalle-caso')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('usuarios abre la ficha de ?usuario= y filtra desde las cifras', async () => {
     const daniela = (await fuenteDemo().usuarios()).find((u) => u.full_name === 'Daniela Cueva')!
     renderRuta(`/admin/usuarios?usuario=${daniela.id}&demo`)
@@ -289,6 +350,38 @@ describe('panel de administración', () => {
     fireEvent.click(screen.getByTitle('Mostrar: suspendidos'))
     await waitFor(() => expect(screen.getByTestId('ficha-usuario')).toHaveTextContent('Mateo'))
     expect(screen.queryByText('Andrea Montaño')).not.toBeInTheDocument()
+  })
+
+  it('usuarios en el telefono abre el perfil a pantalla completa y vuelve a la lista', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      const kevin = (await fuenteDemo().usuarios()).find((u) => u.full_name === 'Kevin Jaramillo')!
+      renderRuta('/admin/usuarios?demo')
+      const fila = await screen.findByTestId(`fila-usuario-${kevin.id}`)
+      expect(screen.queryByTestId('ficha-usuario')).not.toBeInTheDocument()
+      fireEvent.click(fila)
+      const perfil = await screen.findByRole('dialog', { name: 'Kevin Jaramillo' })
+      expect(perfil).toHaveAttribute('data-testid', 'ficha-usuario')
+      expect(within(perfil).getByRole('button', { name: 'Suspender' })).toBeInTheDocument()
+      fireEvent.click(within(perfil).getByRole('button', { name: 'Volver a la lista' }))
+      await waitFor(() => expect(screen.queryByTestId('ficha-usuario')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('usuarios muestra el rol de la cuenta en el control segmentado', async () => {
+    const daniela = (await fuenteDemo().usuarios()).find((u) => u.full_name === 'Daniela Cueva')!
+    renderRuta(`/admin/usuarios?usuario=${daniela.id}&demo`)
+    const ficha = await screen.findByTestId('ficha-usuario')
+    await waitFor(() => expect(ficha).toHaveTextContent('Daniela Cueva'))
+    const rol = within(ficha).getByRole('radiogroup', { name: 'Rol del usuario' })
+    expect(within(rol).getByRole('radio', { checked: true })).toHaveTextContent('Moderador')
   })
 
   it('usuarios selecciona con clic en toda la fila', async () => {
@@ -312,6 +405,134 @@ describe('panel de administración', () => {
     )
   })
 
+  it('rutas muestra en la ficha la seguridad, la valoracion y el perfil de elevacion', async () => {
+    renderRuta('/admin/rutas?demo')
+    const ficha = await screen.findByTestId('ficha-ruta')
+    expect(await within(ficha).findByText('Seguridad buena')).toBeInTheDocument()
+    expect(await within(ficha).findByTestId('perfil-elevacion')).toBeInTheDocument()
+    expect(within(ficha).getAllByText(/reseñas?/).length).toBeGreaterThan(0)
+    expect(within(ficha).getByTestId('editar-ruta')).toBeInTheDocument()
+    expect(
+      within(ficha).getByRole('button', { name: 'Eliminar Parque Recreacional Jipiro' })
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Comunitarias/ }))
+    const lista = screen.getByTestId('rutas-lista')
+    expect(within(lista).getByText('Mirador Las Pavas')).toBeInTheDocument()
+    expect(within(lista).queryByText('Subida al Villonaco')).not.toBeInTheDocument()
+  })
+
+  it('rutas en el telefono abre la ruta a pantalla completa y vuelve a la lista', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/rutas?demo')
+      const lista = await screen.findByTestId('rutas-lista')
+      expect(screen.queryByTestId('ficha-ruta')).not.toBeInTheDocument()
+      fireEvent.click(within(lista).getByText('Subida al Villonaco'))
+      const ruta = await screen.findByRole('dialog', { name: 'Subida al Villonaco' })
+      expect(ruta).toHaveAttribute('data-testid', 'ficha-ruta')
+      expect(within(ruta).getByTestId('archivar-ruta')).toBeInTheDocument()
+      fireEvent.click(within(ruta).getByRole('button', { name: 'Volver a la lista' }))
+      await waitFor(() => expect(screen.queryByTestId('ficha-ruta')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('clubes muestra en la ficha los dias de entrenamiento, los miembros con su rol y los eventos', async () => {
+    renderRuta('/admin/clubes?demo')
+    const ficha = await screen.findByTestId('ficha-club')
+    expect(within(ficha).getByText('Club Gacelas Loja')).toBeInTheDocument()
+    expect(await within(ficha).findByText('Todos los niveles')).toBeInTheDocument()
+    expect(within(ficha).getByRole('list', { name: /Días de entrenamiento/ })).toBeInTheDocument()
+    expect(within(ficha).getByText('Fundador')).toBeInTheDocument()
+    expect(within(ficha).getByText('instagram.com/runcityloja')).toHaveAttribute(
+      'href',
+      'https://instagram.com/runcityloja'
+    )
+    expect(within(ficha).getByTestId('editar-club')).toBeInTheDocument()
+    expect(
+      within(ficha).getByRole('button', { name: 'Eliminar Club Gacelas Loja' })
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Archivados/ }))
+    expect(await screen.findByText('No hay clubes aquí')).toBeInTheDocument()
+  })
+
+  it('clubes en el telefono abre el club a pantalla completa y vuelve a la lista', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/clubes?demo')
+      const lista = await screen.findByTestId('clubes-lista')
+      expect(screen.queryByTestId('ficha-club')).not.toBeInTheDocument()
+      fireEvent.click(within(lista).getByText('Trail Podocarpus'))
+      const club = await screen.findByRole('dialog', { name: 'Trail Podocarpus' })
+      expect(club).toHaveAttribute('data-testid', 'ficha-club')
+      expect(within(club).getByTestId('archivar-club')).toHaveTextContent('Archivar')
+      fireEvent.click(within(club).getByRole('button', { name: 'Volver a la lista' }))
+      await waitFor(() => expect(screen.queryByTestId('ficha-club')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('estadisticas muestra las cifras, los reportes por estado y los proximos eventos con enlaces', async () => {
+    renderRuta('/admin/estadisticas?demo')
+    const pantalla = await screen.findByTestId('estadisticas')
+    expect(
+      within(pantalla)
+        .getByRole('link', { name: /^Usuarios.*nuevos/ })
+        .getAttribute('href')
+    ).toMatch(/^\/admin\/usuarios/)
+    expect(within(pantalla).getByRole('button', { name: /Kilómetros/ })).toHaveTextContent(
+      '15.044,4'
+    )
+    const estados = screen.getByTestId('reportes-por-estado')
+    expect(within(estados).getByRole('link', { name: 'Pendiente 4' }).getAttribute('href')).toMatch(
+      /^\/admin\/moderacion\?estado=pendiente/
+    )
+    const eventos = await screen.findByTestId('eventos-proximos')
+    expect(eventos).toHaveTextContent('Media Maratón de Loja')
+    expect(within(eventos).getAllByRole('link')[0].getAttribute('href')).toMatch(
+      /^\/admin\/eventos\?evento=.+&demo$/
+    )
+    fireEvent.click(
+      within(screen.getByTestId('rango-estadisticas')).getByRole('button', { name: '30 días' })
+    )
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('rango-estadisticas')).getByRole('button', { name: '30 días' })
+      ).toHaveAttribute('aria-pressed', 'true')
+    )
+  })
+
+  it('estadisticas en el telefono deja exportar al final de la pantalla', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/estadisticas?demo')
+      const pantalla = await screen.findByTestId('pantalla-estadisticas')
+      await screen.findByTestId('estadisticas')
+      const csv = screen.getByTestId('estadisticas-csv')
+      expect(csv).toBeEnabled()
+      expect(pantalla.lastElementChild).toContainElement(csv)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('?tab= abre la pestana de eventos o clubes con su ficha preseleccionada', async () => {
     renderRuta('/admin/rutas?tab=eventos&demo')
     expect(await screen.findByTestId('ficha-evento')).toBeInTheDocument()
@@ -320,9 +541,9 @@ describe('panel de administración', () => {
     expect(await screen.findByTestId('ficha-club')).toHaveTextContent(/Club Gacelas Loja/i)
   })
 
-  it('cada dominio tiene su seccion en el riel y en movil las 9 estan a la vista, sin "Más"', async () => {
+  it('cada dominio tiene su seccion en el riel y en movil la barra lleva a todas con "Más"', async () => {
     renderRuta('/admin?demo')
-    for (const id of [
+    const ids = [
       'resumen',
       'en-vivo',
       'moderacion',
@@ -332,19 +553,21 @@ describe('panel de administración', () => {
       'clubes',
       'estadisticas',
       'ajustes',
-    ])
-      expect(await screen.findByTestId('nav-' + id)).toBeInTheDocument()
+    ]
+    for (const id of ids) expect(await screen.findByTestId('nav-' + id)).toBeInTheDocument()
     const barra = screen.getByTestId('nav-secciones')
-    expect(within(barra).getAllByRole('link')).toHaveLength(9)
-    expect(screen.queryByTestId('navm-mas')).toBeNull()
-    expect(screen.queryByTestId('nav-barra')).toBeNull()
     expect(within(barra).getByTestId('navm-resumen')).toHaveAttribute('aria-current', 'page')
+    expect(within(barra).getByTestId('navm-en-vivo')).toBeInTheDocument()
     expect(within(barra).getByTestId('navm-moderacion')).toHaveAttribute(
       'aria-label',
       expect.stringMatching(/Moderación, \d+ pendientes/)
     )
-    const lanzador = await screen.findByTestId('lanzador-secciones')
-    expect(within(lanzador).getAllByRole('link')).toHaveLength(9)
+    expect(screen.queryByTestId('hoja-mas')).toBeNull()
+    fireEvent.click(within(barra).getByTestId('navm-mas'))
+    const hoja = await screen.findByRole('dialog', { name: 'Todas las secciones' })
+    expect(within(hoja).getAllByRole('link')).toHaveLength(9)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('hoja-mas')).toBeNull())
   })
 
   it('los enlaces viejos de rachas y comunidad abren sus sub-pestanas de Usuarios', async () => {
@@ -411,6 +634,25 @@ describe('panel de administración', () => {
     expect(screen.queryAllByRole('button', { name: 'Ver detalle' })).toHaveLength(0)
   })
 
+  it('rachas destaca quien se corta hoy y publicaciones abre el menu de cada post', async () => {
+    renderRuta('/admin/usuarios?vista=rachas&demo')
+    const kpis = await screen.findByTestId('rachas-kpis')
+    await waitFor(() => expect(kpis).toHaveTextContent('Se cortan hoy2'))
+    const ranking = screen.getByTestId('rachas-ranking')
+    expect(within(ranking).getAllByRole('button').length).toBeGreaterThan(2)
+    renderRuta('/admin/usuarios?vista=publicaciones&demo')
+    const posts = await screen.findAllByTestId('publicacion')
+    const resumen = screen.getByRole('complementary', { name: 'Resumen del feed' })
+    await waitFor(() => expect(resumen).toHaveTextContent('Publicaciones' + posts.length))
+    const opciones = within(posts[0]).getByRole('button', { name: 'Opciones de la publicación' })
+    fireEvent.click(opciones)
+    expect(opciones).toHaveAttribute('aria-expanded', 'true')
+    const menu = within(posts[0]).getByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: 'Eliminar publicación' })).toBeInTheDocument()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Eliminar publicación' }))
+    expect(await screen.findByText('¿Eliminar la publicación?')).toBeInTheDocument()
+  })
+
   it('estadisticas usa ?rango= y baja a #ecu911', async () => {
     const bajar = vi.fn()
     Element.prototype.scrollIntoView = bajar
@@ -426,6 +668,32 @@ describe('panel de administración', () => {
     expect(within(top).getAllByRole('link')[0].getAttribute('href')).toMatch(
       /^\/admin\/rutas\?ruta=.+&demo$/
     )
+  })
+
+  it('ajustes cambia un interruptor tocando su tarjeta y edita una respuesta rapida', async () => {
+    renderRuta('/admin/ajustes?demo')
+    const interruptor = await screen.findByRole('switch', { name: 'registro_abierto' })
+    await waitFor(() => expect(interruptor).toHaveAttribute('aria-checked', 'true'))
+    fireEvent.click(screen.getByTestId('fila-ajuste-registro_abierto'))
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'registro_abierto' })).toHaveAttribute(
+        'aria-checked',
+        'false'
+      )
+    )
+    expect(screen.getByTestId('fila-ajuste-registro_abierto')).toHaveTextContent('Desactivado')
+    expect(screen.getByTestId('version-terminos')).toHaveTextContent(
+      'Igual que esta versión de la app'
+    )
+    const respuestas = await screen.findByTestId('respuestas-rapidas')
+    await waitFor(() => expect(respuestas).toHaveTextContent('Contenido retirado'))
+    fireEvent.click(within(respuestas).getAllByRole('button', { name: 'Editar' })[0])
+    const titulo = screen.getByLabelText('Título de la respuesta') as HTMLInputElement
+    expect(titulo.value).toBe('Contenido retirado')
+    fireEvent.change(titulo, { target: { value: 'Retirado por normas' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar respuesta' }))
+    await waitFor(() => expect(respuestas).toHaveTextContent('Retirado por normas'))
+    expect(screen.queryByTestId('editor-respuesta')).not.toBeInTheDocument()
   })
 
   it('ajustes enlaza a cada integrante del equipo', async () => {

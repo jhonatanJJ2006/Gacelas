@@ -126,6 +126,12 @@ const CompararCarreras = lazy(() =>
 const EditarPerfil = lazy(() =>
   import('../contexts/identidad/ui/perfil/EditarPerfil').then((m) => ({ default: m.EditarPerfil }))
 )
+const SemanaPagina = lazy(() =>
+  import('./inicio/DetallesInicio').then((m) => ({ default: m.SemanaPagina }))
+)
+const PasosPagina = lazy(() =>
+  import('./inicio/DetallesInicio').then((m) => ({ default: m.PasosPagina }))
+)
 const MisReportes = lazy(() =>
   import('../contexts/analitica/ui/MisReportes').then((m) => ({ default: m.MisReportes }))
 )
@@ -265,6 +271,8 @@ export function AppRoutes() {
               <Route path="perfil" element={<Perfil />} />
             </Route>
 
+            <Route path="/inicio/semana" element={<SemanaPagina />} />
+            <Route path="/inicio/pasos" element={<PasosPagina />} />
             <Route path="/mi-qr" element={<MiQR />} />
             <Route path="/seguir/:codigo" element={<SeguirQR />} />
             <Route path="/correr" element={<Correr />} />

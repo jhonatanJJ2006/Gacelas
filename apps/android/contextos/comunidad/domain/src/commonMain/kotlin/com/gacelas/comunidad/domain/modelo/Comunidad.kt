@@ -27,6 +27,14 @@ data class Evento(
     val precio: Double? = null,
     val moneda: String = "USD",
     val pagoInstrucciones: String = "",
+    /** Migracion 060: cuenta para transferir en campos separados; null si el organizador no la lleno. */
+    val pagoDatos: DatosPago? = null,
+    /** Ruta planificada del evento (route_id): de ella salen el mapa, el desnivel y el perfil. */
+    val rutaId: String? = null,
+    /** Migracion 061: evento oficial de Gacelas Running Team (solo el admin lo marca). */
+    val oficial: Boolean = false,
+    /** Publicacion de origen del evento (por ejemplo, el post de Instagram). */
+    val fuenteUrl: String? = null,
 ) {
     /** "Gratis" o el precio con su moneda ("USD 12.00"). */
     fun precioTexto(): String = if (!esPagado || (precio ?: 0.0) <= 0.0) "Gratis" else {
@@ -36,6 +44,18 @@ data class Evento(
         (if (moneda == "USD") "$" else moneda + " ") + (c / 100) + "." + dec
     }
 }
+
+/** Cuenta para transferir de un evento pagado (events.pago_*, migracion 060). Todo es opcional. */
+@Serializable
+data class DatosPago(
+    val banco: String? = null,
+    /** "ahorros" o "corriente". */
+    val tipoCuenta: String? = null,
+    val numeroCuenta: String? = null,
+    val titular: String? = null,
+    /** Cedula o RUC del titular. */
+    val identificacion: String? = null,
+)
 
 /** Comprobante de pago del usuario para un evento (event_payments). Estado: pendiente, aprobado o rechazado. */
 data class PagoEvento(val id: String, val estado: String, val motivo: String? = null, val monto: Double? = null, val referencia: String? = null)

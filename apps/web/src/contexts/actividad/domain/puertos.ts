@@ -1,6 +1,6 @@
 import type { Racha } from '../../../shared/kernel/rachas'
 import { type CarreraGuardada } from '../../../shared/kernel/tipos'
-import type { PuntoGps } from '../../../shared/lib/geo'
+import type { LecturaGps } from '../../../shared/lib/geo'
 
 /** Puerto de salida: fuente de posiciones GPS de la plataforma (navegador, Android, iOS). */
 export interface FuenteUbicacion {
@@ -8,7 +8,7 @@ export interface FuenteUbicacion {
   /** Empieza a observar posiciones. Devuelve la funcion para dejar de observar. */
   observar(opciones: {
     precisa: boolean
-    alPunto: (p: PuntoGps) => void
+    alPunto: (p: LecturaGps) => void
     alError: (mensaje: string) => void
   }): () => void
 }
@@ -24,6 +24,11 @@ export interface CarrerasRepository {
   listar(): Promise<CarreraGuardada[]>
   guardar(c: CarreraGuardada): Promise<CarreraGuardada[]>
   eliminar(id: string): Promise<CarreraGuardada[]>
+  /**
+   * Sube la foto de una carrera ya guardada (la del resumen al terminar). Devuelve false si
+   * la carrera aun no esta en la nube (sin sesion o sin red) y la foto no se pudo subir.
+   */
+  subirFoto?(id: string, archivo: File): Promise<boolean>
 }
 
 export interface RachasRepository {

@@ -9,7 +9,7 @@ data class FilaRanking(val nombre: String, val km: Double, val propio: Boolean)
 
 /** Kilometros de la semana. El club reutiliza la misma suma, limitada a sus miembros. */
 object Ranking {
-    fun semanal(propias: List<Carrera>, nombre: String, remotas: List<Publicacion>, ahora: Long): List<FilaRanking> {
+    fun semanal(propias: List<Carrera>, nombre: String, remotas: List<Publicacion>, ahora: Long, limite: Int = 5): List<FilaRanking> {
         val desde = Estadisticas.inicioSemana(ahora)
         val mapa = linkedMapOf<String, FilaRanking>()
         fun sumar(clave: String, n: String, km: Double, propio: Boolean) {
@@ -21,7 +21,7 @@ object Ranking {
             sumar(p.autorId ?: p.autor, p.autor, p.distanciaKm, false)
         }
         if ("yo" !in mapa) mapa["yo"] = FilaRanking(nombre, 0.0, true)
-        return mapa.values.sortedByDescending { it.km }.take(5)
+        return mapa.values.sortedByDescending { it.km }.take(limite)
     }
 
     fun club(

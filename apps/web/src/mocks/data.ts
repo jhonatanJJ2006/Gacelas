@@ -51,6 +51,8 @@ export interface Ruta {
   superficie?: 'pavimento' | 'tierra' | 'mixta' | 'tartan'
   /** Fuente y licencia del trazado. */
   fuente?: string
+  /** URLs de fotos de la ruta (route_photos), mas recientes primero. */
+  fotos?: string[]
 }
 
 export type CategoriaRuta = 'parque' | 'sendero' | 'montana' | 'urbana' | 'pista'
@@ -79,6 +81,22 @@ export interface Evento {
   precio?: number | null
   moneda?: string
   pagoInstrucciones?: string | null
+  /** Evento oficial de Gacelas Running Team (migracion 061); solo el admin lo marca. */
+  oficial?: boolean
+  /** Publicacion de origen del evento (por ejemplo, el post de Instagram). */
+  fuenteUrl?: string | null
+  /** Datos para transferir en campos separados (migracion 060); null si el organizador no los lleno. */
+  pagoDatos?: DatosPago | null
+}
+
+/** Cuenta del organizador para pagar un evento por transferencia (migracion 060). */
+export interface DatosPago {
+  banco: string | null
+  tipoCuenta: 'ahorros' | 'corriente' | null
+  numeroCuenta: string | null
+  titular: string | null
+  /** Cedula o RUC del titular. */
+  identificacion: string | null
 }
 
 export interface RutaSugerida {
@@ -261,6 +279,7 @@ export const eventosMock: Evento[] = [
     tipo: 'grupal',
     rutaId: 'loja-jipiro',
     portada: PORTADA_EJEMPLO,
+    oficial: true,
   },
   {
     id: '2',
@@ -291,6 +310,7 @@ export const eventosMock: Evento[] = [
     cupo: 25,
     tipo: 'entrenamiento',
     portada: portadaRonda2('villonaco-series'),
+    oficial: true,
   },
   {
     id: '4',

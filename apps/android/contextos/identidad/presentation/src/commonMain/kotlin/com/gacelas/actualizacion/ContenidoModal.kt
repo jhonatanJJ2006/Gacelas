@@ -152,10 +152,8 @@ fun ContenidoModal(
 @Composable
 private fun Cabecera(actual: String, nueva: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        com.gacelas.ui.components.IconoGacelas(32.dp)
-        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text("RUNCITY", style = TextStyle(fontFamily = display, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.05.em), color = GColors.TextPrimary)
+            com.gacelas.ui.components.LogotipoRuncity(28.dp)
             Text("LOJA RUNNING CO.", style = TextStyle(fontFamily = Inter, fontSize = 8.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.1.em), color = M3.Secondary.copy(alpha = 0.8f))
         }
         Row(

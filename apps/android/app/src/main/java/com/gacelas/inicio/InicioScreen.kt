@@ -73,6 +73,7 @@ fun InicioScreen(
     onProgreso: () -> Unit = {},
     onMapaVivo: () -> Unit = {},
     onSemana: () -> Unit = onProgreso,
+    onPasos: () -> Unit = {},
     onClima: (() -> Unit)? = null,
     onSeguridad: () -> Unit = onMapaVivo,
     onClubes: () -> Unit = onComunidad,
@@ -115,6 +116,7 @@ fun InicioScreen(
     val racha = com.gacelas.ui.rachaState()
     var verRacha by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (verRacha) com.gacelas.ui.components.HojaRachaC2(racha, carreras, onCerrar = { verRacha = false }) { verRacha = false; onCorrer() }
+    val (pasos, activarPasos) = com.gacelas.core.sensores.pasosInicioState()
     InicioTablero(
         semana = semana, hoy = hoy, m = m, racha = racha,
         // Detras del corredor, el escenario de la version anterior (0.9.16), no el mapa: lo pidio el usuario.
@@ -151,6 +153,7 @@ fun InicioScreen(
         nombre = perfil?.nombre?.substringBefore(' ')?.takeIf { it.isNotBlank() },
         onEventos = onEventos,
         eventosProximos = todos.count { !it.yaPaso() },
+        pasos = pasos, onActivarPasos = activarPasos, onPasos = onPasos,
     )
 }
 

@@ -8,6 +8,24 @@ export interface PuntoGps {
   altitudM: number | null
 }
 
+/** Lectura del GPS tal como llega del sensor: el punto mas velocidad y curso si el equipo los da. */
+export interface LecturaGps extends PuntoGps {
+  /** Velocidad que mide el propio GPS (m/s), o null si no la da. */
+  velocidadMs?: number | null
+  /** Curso que mide el propio GPS (grados desde el norte), o null si no lo da. */
+  rumboGps?: number | null
+}
+
+/** Donde esta el corredor ahora: posicion filtrada para el mapa (no cuenta para la distancia). */
+export interface PosicionVivo {
+  lat: number
+  lng: number
+  tiempoMs: number
+  precisionM: number
+  velocidadMs: number | null
+  rumboGps: number | null
+}
+
 const RADIO_TIERRA_M = 6_371_000
 export const KM_POR_MILLA = 1.609344
 

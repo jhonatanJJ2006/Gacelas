@@ -106,6 +106,8 @@ fun RutasTablero(
     onVerLista: () -> Unit,
     /** Texto de seguridad real por ruta ("seguridad 92", "riesgo bajo"); vacio sin servidor. */
     seguridad: Map<String, String> = emptyMap(),
+    /** Foto remota (Coil en Android): las tarjetas del carrusel muestran la foto de la ruta. */
+    imagen: (@Composable (url: String, modifier: Modifier) -> Unit)? = null,
     /** Mapa: recibe la ruta elegida y el resto; dibuja sus propios controles (columna MAPA y REPORTAR). */
     mapa: @Composable BoxScope.(elegida: Ruta?, otras: List<Ruta>, alElegir: (String) -> Unit) -> Unit,
     /** Espacio del dock flotante (el carrusel queda encima). */
@@ -200,6 +202,7 @@ fun RutasTablero(
                         onTocar = { if (elegida?.id == r.id) onRuta(r.id) else elegidaId = r.id },
                         onCorrer = { onCorrerRuta(r.id) },
                         onGuardar = { onAlternarGuardada(r.id, r.id in guardadas) },
+                        imagen = imagen,
                     )
                     }
                 }
@@ -213,6 +216,7 @@ fun RutasTablero(
 private fun TarjetaCarrusel(
     r: Ruta, elegida: Boolean, guardada: Boolean, m: Boolean, seguridad: String?, distanciaCerca: Double?,
     onTocar: () -> Unit, onCorrer: () -> Unit, onGuardar: () -> Unit,
+    imagen: (@Composable (String, Modifier) -> Unit)? = null,
 ) {
     val forma = RoundedCornerShape(24.dp)
     // Misma sensacion que el buscador de Inicio: la tarjeta elegida crece un poco y su borde se enciende.
@@ -229,7 +233,8 @@ private fun TarjetaCarrusel(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            MiniTrazoC2(r.puntos, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)), cuadricula = false, grosor = 2.5.dp)
+            if (imagen != null && r.fotos.isNotEmpty()) PortadaRutaC2(r, imagen, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)), degradado = false)
+            else MiniTrazoC2(r.puntos, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)), cuadricula = false, grosor = 2.5.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     val color = colorDificultad(r.dificultad)
