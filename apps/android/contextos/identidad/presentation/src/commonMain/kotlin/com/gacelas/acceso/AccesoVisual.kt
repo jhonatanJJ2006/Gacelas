@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -130,17 +129,14 @@ fun Modifier.cerrarTecladoAlTocarFuera(): Modifier {
     return this.pointerInput(Unit) { detectTapGestures { foco.clearFocus(); teclado?.hide() } }
 }
 
-/** Marca de la cabecera C4: cuadro naranja 32dp r8 + RUNCITY / LOJA RUNNING CO. */
+/** Marca de la cabecera C4: logotipo RUNCITY / LOJA RUNNING CO., siempre sobre el mapa oscuro. */
 @Composable
 fun MarcaC4() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        com.gacelas.ui.components.IconoGacelas(36.dp)
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text("RUNCITY", style = C4Texto.headlineSm.copy(letterSpacing = 0.015.em), color = GColors.TextPrimary)
-            Text("LOJA RUNNING CO.", style = TextStyle(fontFamily = Inter, fontSize = 9.sp, lineHeight = 12.sp, letterSpacing = 0.14.em, fontWeight = FontWeight.SemiBold),
-                color = C4.Secondary, modifier = Modifier.offset(y = (-4).dp))
-        }
+    Column {
+        com.gacelas.ui.components.LogotipoRuncity(34.dp, sobreOscuro = true)
+        Spacer(Modifier.height(2.dp))
+        Text("LOJA RUNNING CO.", style = TextStyle(fontFamily = Inter, fontSize = 9.sp, lineHeight = 12.sp, letterSpacing = 0.14.em, fontWeight = FontWeight.SemiBold),
+            color = Color.White.copy(alpha = 0.7f))
     }
 }
 

@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -448,18 +449,26 @@ fun EventosContenido(
     /** Primera lectura de eventos aun en curso: esqueleto en lugar de "No hay eventos". */
     cargando: Boolean = false,
     trazoRuta: (String) -> TrazoEvento? = { null },
+    /** Comparte el texto del pase al inscribirse. */
+    onCompartir: (String) -> Unit = {},
 ) {
     val pestana by vm.pestana.collectAsState()
     var creando by remember { mutableStateOf(clubId != null) }
     var uniendo by remember { mutableStateOf<Evento?>(null) }
     var calendario by rememberSaveable { mutableStateOf(false) }
     var tipo by rememberSaveable { mutableStateOf<String?>(null) }
+    var soloGacelas by rememberSaveable { mutableStateOf(false) }
+    val abrirEnlace = androidx.compose.ui.platform.LocalUriHandler.current
     val ahora = com.gacelas.shared.ahoraMs()
-    val lista = vm.visibles(eventos, inscritos).filter { tipo == null || it.tipo == tipo }
+    val lista = vm.visibles(eventos, inscritos).filter { (tipo == null || it.tipo == tipo) && (!soloGacelas || it.oficial) }
+    // En Proximos, los eventos oficiales de Gacelas van primero en su propio carrusel.
+    val (carrusel, comunidad) =
+        if (pestana == PestanaEventos.Proximos && !soloGacelas) com.gacelas.comunidad.domain.reglas.separarOficiales(lista)
+        else emptyList<Evento>() to lista
     val trazo = { e: Evento -> e.rutaId?.let(trazoRuta) }
     val inscribir = { e: Evento ->
         if (e.id in inscritos) { vm.alternarInscripcion(e.id); onAviso("Inscripción cancelada") }
-        else if (e.esPagado) onEvento(e.id) // pagado: el detalle tiene el pago y el comprobante
+        else if (e.esPagado) onEvento(e.id) // pagado: el detalle abre los pasos del pago
         else uniendo = e
     }
     val accion: @Composable (Evento) -> Unit = { e ->
@@ -467,12 +476,23 @@ fun EventosContenido(
         else com.gacelas.ui.components.BotonChipC2(if (e.id in inscritos) "Inscrito" else "Inscribirse", { inscribir(e) }, activo = e.id in inscritos)
     }
     val fila: @Composable (Evento) -> Unit = { e -> FilaEvento(e, trazo(e), e.id in inscritos, onClick = { onEvento(e.id) }) { accion(e) } }
-    val proximas = eventos.count { !it.yaPaso(ahora) && (it.inicioMs ?: Long.MAX_VALUE) - ahora <= 21 * com.gacelas.comunidad.domain.reglas.DIA_MS }
+    val enTresSemanas = eventos.filter { !it.yaPaso(ahora) && (it.inicioMs ?: Long.MAX_VALUE) - ahora <= 21 * com.gacelas.comunidad.domain.reglas.DIA_MS }
+    val proximas = enTresSemanas.size
+    val deGacelas = enTresSemanas.count { it.oficial }
+    val proximosGacelas = eventos.count { it.oficial && !it.yaPaso(ahora) }
     Pantalla {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("EVENTOS", style = GType.headlineLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = GColors.TextPrimary)
-                Text("Loja · " + (if (proximas == 1) "1 evento" else "$proximas eventos") + " en las próximas 3 semanas", style = GType.bodySm, color = GColors.C2Muted)
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append("Loja · " + (if (proximas == 1) "1 evento" else "$proximas eventos") + " en las próximas 3 semanas")
+                        if (deGacelas > 0) withStyle(androidx.compose.ui.text.SpanStyle(color = GColors.C2Menta, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) {
+                            append(" · " + if (deGacelas == proximas && proximas > 1) "todos de Gacelas" else "$deGacelas de Gacelas")
+                        }
+                    },
+                    style = GType.bodySm, color = GColors.C2Muted,
+                )
             }
             if (conClubes) IconButton(onClick = onClubes, modifier = Modifier.clip(CircleShape).background(GColors.C2S2)) { Icon(Icons.Filled.Groups, "Clubes", tint = GColors.TextPrimary) }
             Spacer(Modifier.width(6.dp))
@@ -491,16 +511,53 @@ fun EventosContenido(
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChipFiltroTipo("Todos", null, tipo == null, { tipo = null }, tag = "tipo-todos")
+            ChipFiltroGacelas(soloGacelas) { soloGacelas = !soloGacelas }
+            ChipFiltroTipo("Todos", null, tipo == null && !soloGacelas, { tipo = null; soloGacelas = false }, tag = "tipo-todos")
             TIPOS_EVENTO.forEach { (k, v) -> ChipFiltroTipo(v, k, tipo == k, { tipo = if (tipo == k) null else k }, tag = "tipo-$k") }
         }
         if (calendario) {
             // Solo el calendario: los eventos del dia elegido salen debajo como filas.
             CalendarioEventos(eventos.filter { tipo == null || it.tipo == tipo }, inscritos, onEvento, fila = fila)
         } else if (cargando && lista.isEmpty()) com.gacelas.ui.components.EsqueletoTarjetas(3, etiqueta = "Cargando eventos")
-        else if (lista.isEmpty()) Tarjeta { Text(if (pestana == PestanaEventos.MisEventos) "Aún no te inscribes a ningún evento." else "No hay eventos.", style = GType.bodyMd, color = GColors.TextSecondary) }
-        else {
-            val principal = lista.first().takeIf { pestana == PestanaEventos.Proximos && tipo == null }
+        else if (lista.isEmpty()) {
+            if (soloGacelas) TarjetaEquipo(proximosGacelas) { runCatching { abrirEnlace.openUri(com.gacelas.comunidad.domain.reglas.EquipoGacelas.INSTAGRAM) } }
+            Tarjeta {
+                Text(
+                    when {
+                        soloGacelas -> "Gacelas no tiene eventos aquí por ahora. Mira su Instagram para lo próximo."
+                        pestana == PestanaEventos.MisEventos -> "Aún no te inscribes a ningún evento."
+                        else -> "No hay eventos."
+                    },
+                    style = GType.bodyMd, color = GColors.TextSecondary,
+                )
+            }
+        } else {
+            if (soloGacelas) TarjetaEquipo(proximosGacelas) { runCatching { abrirEnlace.openUri(com.gacelas.comunidad.domain.reglas.EquipoGacelas.INSTAGRAM) } }
+            if (carrusel.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("seccion-gacelas")) {
+                    LogoGacelas(36.dp)
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("De " + com.gacelas.comunidad.domain.reglas.EquipoGacelas.NOMBRE, style = GType.labelLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = GColors.TextPrimary, maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            InsigniaVerificado()
+                        }
+                        Text("Eventos oficiales · también en Instagram", style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
+                    }
+                    com.gacelas.ui.components.BotonChipC2("Ver ${carrusel.size}", { soloGacelas = true }, activo = true)
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    carrusel.forEachIndexed { i, e ->
+                        Box(Modifier.entradaLista(i)) { TarjetaOficial(e, trazo(e), e.id in inscritos, onClick = { onEvento(e.id) }, accion = { accion(e) }) }
+                    }
+                }
+                if (comunidad.isNotEmpty()) Text(
+                    "DE LA COMUNIDAD",
+                    style = GType.titleMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                    color = GColors.TextPrimary,
+                )
+            }
+            val principal = comunidad.firstOrNull()?.takeIf { pestana == PestanaEventos.Proximos && tipo == null && !soloGacelas && carrusel.isEmpty() }
             principal?.let { e ->
                 Box(Modifier.entradaLista(0)) { EventoPrincipal(e, trazo(e), e.id in inscritos, onClick = { onEvento(e.id) }, onInscribir = { inscribir(e) }) }
             }
@@ -508,13 +565,13 @@ fun EventosContenido(
                 eventos.filter { it.id in inscritos && !it.yaPaso(ahora) && it.id != principal?.id }.minByOrNull { it.inicioMs ?: Long.MAX_VALUE }
                     ?.let { TiraProximoEvento(it) { onEvento(it.id) } }
             }
-            val grupos = com.gacelas.comunidad.domain.reglas.agruparPorSemana(lista.filter { it.id != principal?.id }, ahora)
+            val grupos = com.gacelas.comunidad.domain.reglas.agruparPorSemana(comunidad.filter { it.id != principal?.id }, ahora)
             grupos.forEachIndexed { g, grupo ->
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(grupo.nombre.uppercase(), style = GType.titleMd.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = GColors.TextPrimary, modifier = Modifier.weight(1f))
                     grupo.rango?.let { Text(it, style = GType.labelMd, color = GColors.C2Muted) }
                 }
-                if (g == 0 && pestana == PestanaEventos.Proximos) {
+                if (g == 0 && pestana == PestanaEventos.Proximos && !soloGacelas) {
                     // Primera semana: portadas 4:5 en dos columnas.
                     grupo.eventos.chunked(2).forEach { par ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -529,14 +586,16 @@ fun EventosContenido(
         }
     }
     uniendo?.let { e ->
-        com.gacelas.ui.components.ModalC2(
-            icono = Icons.Filled.Event, titulo = "Unirse al evento",
-            texto = "${e.titulo} · ${e.fecha} ${e.hora} · ${e.ubicacion}",
-            primario = "Inscribirme", onCerrar = { uniendo = null }, secundario = "Ahora no", tag = "modal-unirse",
-            onPrimario = { uniendo = null; vm.alternarInscripcion(e.id); onAviso("Te inscribiste a ${e.titulo}") },
-        ) {
-            com.gacelas.ui.components.ResumenModalC2(listOf("${e.distanciaKm} km" to "Distancia", "${e.participantes}" to "Inscritos", (e.cupo?.toString() ?: "Libre") to "Cupo"))
-        }
+        val antes = totalInscritos(e, false)
+        HojaInscripcion(
+            e, trazo(e), antes, onCerrar = { uniendo = null },
+            onConfirmar = {
+                vm.inscribir(e.id)
+                ResultadoInscripcion(espera = e.cupo != null && antes >= e.cupo!!)
+            },
+            onCompartir = onCompartir,
+            onVerEvento = { onEvento(e.id) },
+        )
     }
     if (creando) {
         DialogoCrearEvento(onCerrar = { creando = false }) { base ->
@@ -675,7 +734,7 @@ private fun EventoPrincipal(e: Evento, trazo: TrazoEvento?, inscrito: Boolean, o
 }
 
 /** "Cómo llegar": abre la ubicacion en Google Maps con el texto codificado. */
-private fun enlaceComoLlegar(lugar: String): String {
+internal fun enlaceComoLlegar(lugar: String): String {
     val q = lugar.encodeToByteArray().joinToString("") { b ->
         val c = b.toInt() and 0xff
         val ch = c.toChar()
@@ -689,8 +748,12 @@ private fun enlaceComoLlegar(lugar: String): String {
 fun DetalleEventoContenido(
     vm: DetalleEventoViewModel, onAtras: () -> Unit, onEnVivo: () -> Unit, onCompartir: (String) -> Unit, onAviso: (String) -> Unit,
     onReportar: ((String) -> Unit)? = null,
-    /** Bloque de pago de los eventos pagados (precio, instrucciones y comprobante); lo da la app. */
-    pago: (@Composable (Evento) -> Unit)? = null,
+    /**
+     * Pasos del pago de un evento pagado (transferir, captura y revision), a pantalla completa; lo
+     * da la app porque elige el archivo. Recibe el ultimo comprobante, cerrar, "ya envie" y cancelar
+     * la inscripcion pendiente.
+     */
+    flujoPago: (@Composable (e: Evento, pago: com.gacelas.comunidad.domain.modelo.PagoEvento?, onCerrar: () -> Unit, onEnviado: () -> Unit, onCancelar: (() -> Unit)?) -> Unit)? = null,
     /** Trazo de la ruta planificada por su id (mapa, desnivel y perfil); null sin ruta. */
     trazoRuta: (String) -> TrazoEvento? = { null },
     /** Ritmo medio del usuario en s/km para estimar cuanto tardaria; null sin carreras. */
@@ -700,6 +763,9 @@ fun DetalleEventoContenido(
     val e by vm.evento.collectAsState()
     val inscrito = e.id in inscritos
     val estado by vm.estado.collectAsState()
+    val miPago by vm.pago.collectAsState()
+    var uniendo by remember { mutableStateOf(false) }
+    var pagando by remember { mutableStateOf(false) }
     // Mismo total que la tarjeta de la lista (personas ya sumadas + yo) y que la linea de cupos.
     val participantes = totalInscritos(e, inscrito)
     val enEspera = estado?.miEstado == "waitlist"
@@ -713,6 +779,7 @@ fun DetalleEventoContenido(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Box {
                 FondoEvento(e, trazo, 260.dp, forma = RoundedCornerShape(0.dp))
+                if (e.oficial) Box(Modifier.align(Alignment.BottomStart).padding(14.dp)) { PildoraOficial("cinta-oficial") }
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp)) {
                     IconButton(onClick = onAtras, modifier = Modifier.clip(CircleShape).background(fondoIcono)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás", tint = blanco)
@@ -740,6 +807,28 @@ fun DetalleEventoContenido(
                 }
                 Text(e.titulo.uppercase(), style = GType.headlineLg.copy(fontWeight = negrita, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = GColors.TextPrimary)
                 if (e.creadoPorUsuario) Text("Organizas tú", style = GType.labelMd, color = GColors.C2Violeta)
+                if (e.oficial) {
+                    val fuente = com.gacelas.comunidad.domain.reglas.enlaceFuente(e)
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(GColors.C2Card)
+                            .border(1.dp, GColors.C2Menta.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+                            .clickable { runCatching { abrir.openUri(fuente ?: com.gacelas.comunidad.domain.reglas.EquipoGacelas.INSTAGRAM) } }
+                            .padding(12.dp).testTag("organiza-gacelas"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LogoGacelas(44.dp)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text("Organiza", style = GType.labelMd, color = GColors.C2Muted)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(com.gacelas.comunidad.domain.reglas.EquipoGacelas.NOMBRE, style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary, maxLines = 1)
+                                Spacer(Modifier.width(4.dp))
+                                InsigniaVerificado()
+                            }
+                            Text(if (fuente != null) "Evento oficial · publicado en Instagram" else "Evento oficial", style = GType.labelMd, color = GColors.C2Menta)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, if (fuente != null) "Ver la publicación en Instagram" else "Ver Gacelas en Instagram", tint = GColors.TextPrimary)
+                    }
+                }
                 androidx.compose.material3.TextButton(onClick = onEnVivo, contentPadding = PaddingValues(0.dp)) {
                     Icon(Icons.Filled.Sensors, null, tint = GColors.Danger)
                     Text(if (e.yaPaso()) " Repetición del evento" else " Ver evento en vivo", color = GColors.Danger)
@@ -787,7 +876,6 @@ fun DetalleEventoContenido(
                     }
                 }
                 trazo?.perfil?.takeIf { it.size >= 2 }?.let { PerfilRuta(it) }
-                if (e.esPagado && pago != null) pago(e)
                 if (e.descripcion.isNotBlank()) {
                     Text("Descripción", style = GType.titleMd, color = GColors.TextPrimary)
                     Text(e.descripcion, style = GType.bodyMd, color = GColors.TextSecondary)
@@ -823,19 +911,41 @@ fun DetalleEventoContenido(
             Box(Modifier.weight(1f)) {
                 if (e.yaPaso()) {
                     BotonPrimario("Evento finalizado", {}, icono = null, enabled = false)
-                } else if (e.esPagado && !inscrito) {
-                    BotonPrimario("Envía tu comprobante arriba", {}, icono = null, enabled = false)
                 } else if (e.esPagado && estado?.miEstado == "pending") {
-                    BotonPrimario("Pago en revisión (toca para cancelar)", { vm.alternarInscripcion(onAviso) }, icono = null, color = GColors.Secondary)
-                } else {
+                    BotonInscripcion("Pago en revisión · ver mi pase", { pagando = true }, Modifier.testTag("pago-en-revision"))
+                } else if (e.esPagado && !inscrito) {
+                    BotonInscripcion(
+                        if (miPago?.estado == "rechazado") "Enviar otra captura" else "Inscribirme · ${e.precioTexto()}",
+                        { pagando = true }, Modifier.testTag("inscribirme-pagado"), enabled = flujoPago != null,
+                    )
+                } else if (inscrito) {
                     BotonPrimario(
-                        if (inscrito) (if (enEspera) "Salir de la lista de espera" else "Cancelar inscripción") else if (lleno) "Unirme a la lista de espera" else "Inscribirme al evento",
-                        { vm.alternarInscripcion(onAviso) },
-                        icono = if (inscrito) null else Icons.Filled.CheckCircle, color = if (inscrito) GColors.Secondary else GColors.Primary,
+                        if (enEspera) "Salir de la lista de espera" else "Cancelar inscripción",
+                        { vm.alternarInscripcion(onAviso) }, icono = null, color = GColors.Secondary,
+                    )
+                } else {
+                    BotonInscripcion(
+                        if (lleno) "Unirme a la lista de espera" else "Inscribirme al evento", { uniendo = true },
+                        Modifier.testTag("inscribirme-evento"), icono = Icons.Filled.CheckCircle,
                     )
                 }
             }
         }
+    }
+    if (uniendo) {
+        HojaInscripcion(
+            e, trazo, totalInscritos(e, false), onCerrar = { uniendo = false },
+            onConfirmar = {
+                val r = vm.inscribir()
+                ResultadoInscripcion(espera = r?.miEstado == "waitlist", puesto = r?.miPosicion)
+            },
+            onCompartir = onCompartir,
+            minutos = ritmoSegKm?.takeIf { e.distanciaKm > 0 }?.let { kotlin.math.round(e.distanciaKm * it / 60).toInt() },
+        )
+    }
+    if (pagando && flujoPago != null) {
+        val pendiente = estado?.miEstado == "pending"
+        flujoPago(e, miPago, { pagando = false }, { vm.recargarPago() }, if (pendiente) ({ pagando = false; vm.alternarInscripcion(onAviso) }) else null)
     }
 }
 

@@ -4,7 +4,7 @@ HSPLcom/gacelas/GacelasApp;->**(**)**
 HSPLcom/gacelas/MainActivity;->**(**)**
 HSPLcom/gacelas/MainActivityKt;->**(**)**
 HSPLcom/gacelas/ui/intro/**;->**(**)**
-HSPLcom/gacelas/ui/components/IconoGacelasKt;->**(**)**
+HSPLcom/gacelas/ui/components/LogotipoRuncityKt;->**(**)**
 HSPLcom/gacelas/ui/theme/**;->**(**)**
 HSPLcom/gacelas/navigation/**;->**(**)**
 HSPLcom/gacelas/acceso/**;->**(**)**

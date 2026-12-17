@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Bookmark
@@ -136,10 +137,23 @@ fun ListaRutasContenido(
     ) {
         item(key = "cabecera") {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Rutas de Loja", style = GType.headlineLg, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-                    if (onVerMapa == null) IconButton(onClick = { verMapa = !verMapa }, modifier = Modifier.testTag("rutas-ver-mapa")) { Icon(if (verMapa) Icons.AutoMirrored.Filled.List else Icons.Filled.Map, if (verMapa) "Ver lista" else "Ver mapa", tint = GColors.TextPrimary) }
-                    if (puedeDibujar) IconButton(onClick = onDibujar) { Icon(Icons.Filled.Draw, "Dibujar ruta", tint = GColors.TextPrimary) }
+                // Maqueta 2026: titulo "RUTAS" con el recuento debajo y dos botones redondos a la derecha.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("RUTAS", style = GType.headlineLg, color = GColors.TextPrimary)
+                        Text("Loja · ${lista.size} ${if (lista.size == 1) "ruta" else "rutas"} para correr", style = GType.bodySm, color = GColors.C2Muted,
+                            modifier = Modifier.testTag("rutas-subtitulo"))
+                    }
+                    if (onVerMapa == null) Box(
+                        Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(GColors.C2Card).border(1.dp, GColors.TextPrimary.copy(alpha = 0.12f), androidx.compose.foundation.shape.CircleShape)
+                            .clickable(onClickLabel = if (verMapa) "Ver lista" else "Ver mapa") { verMapa = !verMapa }.testTag("rutas-ver-mapa"),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(if (verMapa) Icons.AutoMirrored.Filled.List else Icons.Filled.Map, if (verMapa) "Ver lista" else "Ver mapa", tint = GColors.TextPrimary, modifier = Modifier.size(20.dp)) }
+                    if (puedeDibujar) Box(
+                        Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(com.gacelas.ui.components.GradienteC2)
+                            .clickable(onClickLabel = "Dibujar ruta", onClick = onDibujar).testTag("rutas-dibujar"),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.Add, "Dibujar ruta", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(22.dp)) }
                 }
                 if (onVerMapa != null) com.gacelas.ui.components.SelectorSegmentadoC2(listOf("Lista", "Mapa"), 0, { if (it == 1) onVerMapa() }, tag = "rutas-vista")
                 if (verMapa) mapaRutas(Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(16.dp)))

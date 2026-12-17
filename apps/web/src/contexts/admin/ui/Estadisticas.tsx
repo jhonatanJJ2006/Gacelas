@@ -3,22 +3,19 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useEnlaces } from './enlaces'
 import { Contador } from '../../../shared/ui/Animaciones'
 import { aCsv, aPdf, descargar } from '../../analitica/api'
-import {
-  BarrasDia,
-  Boton,
-  Cabecera,
-  Chip,
-  ErrorCarga,
-  Flecha,
-  Vacio,
-  decimal1,
-  entero,
-  useCarga,
-  type Tono,
-} from './kit'
+import { ErrorCarga, Icono, decimal1, entero, useAncho, useCarga } from './kit'
 import { clicTeclado } from './teclado'
 import { MOTIVOS } from './casos'
+import { BOTON_BORDE, COLOR_PUNTO, type ColorPunto } from './estiloApp'
+import { ChipApp } from './ChipApp'
 import type { Estadisticas as Datos, FuenteAdmin } from './fuente'
+
+/*
+ * Estadisticas con el estilo de la app de usuario: el rango en pastillas arriba, cuatro cifras
+ * grandes que llevan a su grafico o seccion, graficos de barras de colores (km en violeta,
+ * carreras en ambar, altas en menta) con el dia mas alto marcado, y tarjetas con rutas, eventos,
+ * reportes, cargas del ECU 911 y versiones de Android que abren su detalle. Todo en Tailwind.
+ */
 
 const hoy = () => new Date().toLocaleDateString('en-CA')
 const enDias = (n: number) => {
@@ -45,6 +42,12 @@ const ESTADO: Record<string, string> = {
   en_revision: 'En revisión',
   resuelto: 'Resuelto',
   descartado: 'Descartado',
+}
+const COLOR_ESTADO: Record<string, string> = {
+  resuelto: 'bg-c2-menta',
+  pendiente: 'bg-amber-300',
+  descartado: 'bg-c2-muted',
+  en_revision: 'bg-c2-cielo',
 }
 const TIPO: Record<string, string> = {
   post: 'Publicación',
@@ -97,126 +100,244 @@ export function pdfEstadisticas(d: Datos): Uint8Array {
   ])
 }
 
-/** Cifra del rango: lleva a su grafico (onClick) o a otra vista (a). */
-function Kpi({
-  t,
-  v,
-  s,
-  tono,
-  a,
-  onClick,
-}: {
-  t: string
-  v: string | number
-  s?: string
-  tono?: Tono
-  a?: string
-  onClick?: () => void
-}) {
-  const contenido = (
-    <>
-      <span className="adm-fila" style={{ justifyContent: 'space-between' }}>
-        <span className="adm-t2" style={{ fontSize: 12 }}>
-          {t}
-        </span>
-        <Flecha tam={14} />
-      </span>
-      <span
-        className={`adm-num c-${tono ?? 'neu'}`}
-        style={{ fontSize: 26, display: 'block', color: tono ? 'hsl(var(--tt))' : undefined }}
-      >
-        {typeof v === 'number' ? <Contador valor={v} formato={(n) => entero(Math.round(n))} /> : v}
-      </span>
-      {s && (
-        <span className="adm-t3" style={{ fontSize: 12, display: 'block' }}>
-          {s}
-        </span>
-      )}
-    </>
-  )
-  return a ? (
-    <Link to={a} className="adm-kpi adm-clic">
-      {contenido}
+type Color = 'violeta' | 'ambar' | 'menta'
+
+const DEGRADADO: Record<Color, string> = {
+  violeta: 'from-c2-morado to-fuchsia-500',
+  ambar: 'from-amber-500 to-amber-300',
+  menta: 'from-emerald-500 to-c2-menta',
+}
+
+const TARJETA = 'min-w-0 scroll-mt-4 rounded-[22px] bg-c2-card border border-c2-linea/70 p-4 lg:p-5'
+
+function Flechita() {
+  return <Icono nombre="arrow_forward" tam={15} />
+}
+
+function Ver({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="shrink-0 inline-flex items-center gap-1 text-[13px] font-bold text-c2-violeta hover:underline"
+    >
+      {children}
+      <Flechita />
     </Link>
-  ) : (
-    <button type="button" className="adm-kpi adm-clic" onClick={onClick}>
-      {contenido}
-    </button>
   )
 }
 
-function Panel({
+function Tarjeta({
   titulo,
-  nota,
-  children,
+  accion,
   id,
+  children,
+  className = '',
 }: {
   titulo: string
-  nota?: ReactNode
-  children: ReactNode
+  accion?: ReactNode
   id?: string
+  children: ReactNode
+  className?: string
 }) {
   return (
-    <section className="adm-card adm-pad" id={id} style={{ scrollMarginTop: 16, minWidth: 0 }}>
-      <div className="adm-fila" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-        <h2 className="adm-h2">{titulo}</h2>
-        {nota && (
-          <span className="adm-t3" style={{ fontSize: 12 }}>
-            {nota}
-          </span>
-        )}
+    <section id={id} aria-label={titulo} className={`${TARJETA} ${className}`}>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <h2 className="text-[15px] font-bold text-text-primary">{titulo}</h2>
+        {accion &&
+          (typeof accion === 'string' ? (
+            <span className="text-xs text-text-secondary">{accion}</span>
+          ) : (
+            accion
+          ))}
       </div>
       {children}
     </section>
   )
 }
 
-/** Barras horizontales con tokens del panel. */
-/** Barras horizontales con tokens del panel. Con `a`, cada fila lleva a su detalle. */
+/** Cifra grande del rango: lleva a su grafico (onClick) o a otra vista (a). */
+function Kpi({
+  t,
+  v,
+  s,
+  color,
+  a,
+  onClick,
+  anillo,
+}: {
+  t: string
+  v: number | string
+  s: string
+  color?: 'violeta' | 'menta'
+  a?: string
+  onClick?: () => void
+  anillo?: number
+}) {
+  const tono =
+    color === 'violeta'
+      ? 'text-c2-violeta'
+      : color === 'menta'
+        ? 'text-c2-menta'
+        : 'text-text-primary'
+  const clase = `relative overflow-hidden text-left flex flex-col gap-1 p-4 rounded-[22px] bg-c2-card border transition-colors hover:bg-c2-s2 ${
+    color === 'violeta' ? 'border-c2-morado/50' : 'border-c2-linea/70'
+  }`
+  const contenido = (
+    <>
+      {color === 'violeta' && (
+        <span
+          aria-hidden
+          className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-c2-morado/25 blur-2xl"
+        />
+      )}
+      <span className="relative flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-text-secondary">
+        {t}
+        <Flechita />
+      </span>
+      <span className="relative flex items-center justify-between gap-2">
+        <span className={`font-display text-[30px] lg:text-[36px] leading-tight ${tono}`}>
+          {typeof v === 'number' ? (
+            <Contador valor={v} formato={(n) => entero(Math.round(n))} />
+          ) : (
+            v
+          )}
+        </span>
+        {anillo != null && <Anillo valor={anillo} />}
+      </span>
+      <span className="relative text-xs text-text-secondary">{s}</span>
+    </>
+  )
+  return a ? (
+    <Link to={a} className={clase}>
+      {contenido}
+    </Link>
+  ) : (
+    <button type="button" className={clase} onClick={onClick}>
+      {contenido}
+    </button>
+  )
+}
+
+function Anillo({ valor }: { valor: number }) {
+  const r = 20
+  const largo = 2 * Math.PI * r
+  return (
+    <svg aria-hidden viewBox="0 0 52 52" className="w-12 h-12 shrink-0 -rotate-90">
+      <circle cx="26" cy="26" r={r} fill="none" strokeWidth="6" className="stroke-c2-s2" />
+      <circle
+        cx="26"
+        cy="26"
+        r={r}
+        fill="none"
+        strokeWidth="6"
+        strokeLinecap="round"
+        className="stroke-c2-menta"
+        strokeDasharray={`${(largo * Math.min(100, Math.max(0, valor))) / 100} ${largo}`}
+      />
+    </svg>
+  )
+}
+
+/** Barras por dia (o semana) con degradado; la mas alta lleva su cifra en una pastilla blanca. */
+function Barras({
+  datos,
+  color,
+  unidad = '',
+  testId,
+}: {
+  datos: { etiqueta: string; valor: number }[]
+  color: Color
+  unidad?: string
+  testId: string
+}) {
+  const max = Math.max(1, ...datos.map((d) => d.valor))
+  const pico = datos.reduce((m, d, i) => (d.valor > datos[m].valor ? i : m), 0)
+  const cada = Math.max(1, Math.ceil(datos.length / 7))
+  if (!datos.length) return <p className="text-sm text-text-secondary">Sin datos en el rango.</p>
+  return (
+    <figure data-testid={testId} className="w-full">
+      <div
+        role="img"
+        aria-label={datos.map((d) => `${d.etiqueta}: ${d.valor}${unidad}`).join(', ')}
+        className="relative h-[150px] mt-7 flex items-end gap-1 sm:gap-1.5 border-b border-c2-linea/60"
+      >
+        {datos.map((d, i) => (
+          <span
+            key={`${d.etiqueta}-${i}`}
+            title={`${d.etiqueta}: ${cifra(d.valor)}${unidad}`}
+            className={`relative flex-1 rounded-t-md bg-gradient-to-t ${DEGRADADO[color]} ${
+              i === pico ? '' : 'opacity-60'
+            }`}
+            style={{ height: `${Math.max(3, (d.valor / max) * 100)}%` }}
+          >
+            {i === pico && (
+              <span className="absolute left-1/2 -translate-x-1/2 -top-7 h-[22px] px-2 rounded-full bg-white text-[#28164f] text-[11px] font-bold leading-[22px] whitespace-nowrap">
+                {cifra(d.valor)}
+                {unidad}
+              </span>
+            )}
+          </span>
+        ))}
+      </div>
+      <div aria-hidden className="flex gap-1 sm:gap-1.5 mt-1.5">
+        {datos.map((d, i) => (
+          <span
+            key={`${d.etiqueta}-${i}`}
+            className="flex-1 text-center text-[10px] text-text-secondary/70 whitespace-nowrap overflow-visible"
+          >
+            {i % cada === 0 ? d.etiqueta : ''}
+          </span>
+        ))}
+      </div>
+    </figure>
+  )
+}
+
+const cifra = (n: number) => (Number.isInteger(n) ? entero(n) : decimal1(n))
+
+/** Lista con barra bajo cada fila; con `a`, la fila lleva a su detalle. */
 function Ranking({
   datos,
-  tono = 'pri',
+  color = 'violeta',
   testId,
 }: {
   datos: { etiqueta: string; valor: number; a?: string }[]
-  tono?: Tono
+  color?: Color
   testId?: string
 }) {
   const max = Math.max(1, ...datos.map((d) => d.valor))
   return (
-    <ul data-testid={testId} style={{ display: 'grid', gap: 4, listStyle: 'none' }}>
+    <ul data-testid={testId} className="grid gap-1">
       {datos.map((d, i) => {
         const fila = (
           <>
-            <span className="adm-fila" style={{ justifyContent: 'space-between', fontSize: 13 }}>
-              <span className="adm-ell">{d.etiqueta}</span>
-              <span className="adm-fila" style={{ gap: 4 }}>
-                <b className="adm-num">{entero(d.valor)}</b>
-                {d.a && <Flecha tam={14} />}
+            <span className="flex items-center justify-between gap-2 text-[13px]">
+              <span className="truncate text-text-primary">{d.etiqueta}</span>
+              <span className="shrink-0 inline-flex items-center gap-1 font-bold">
+                {entero(d.valor)}
+                {d.a && (
+                  <span className="text-text-secondary">
+                    <Flechita />
+                  </span>
+                )}
               </span>
             </span>
-            <span className={`adm-barra c-${tono}`} style={{ marginTop: 4 }}>
-              <i style={{ width: `${(d.valor / max) * 100}%` }} />
+            <span className="block h-[7px] mt-1.5 rounded-full bg-c2-s2 overflow-hidden">
+              <span
+                className={`block h-full rounded-full bg-gradient-to-r ${DEGRADADO[color]}`}
+                style={{ width: `${(d.valor / max) * 100}%` }}
+              />
             </span>
           </>
         )
         return (
           <li key={`${d.etiqueta}-${i}`}>
             {d.a ? (
-              <Link
-                to={d.a}
-                className="adm-li-clic"
-                style={{
-                  display: 'block',
-                  padding: '4px 0',
-                  color: 'inherit',
-                  textDecoration: 'none',
-                }}
-              >
+              <Link to={d.a} className="block py-1.5 rounded-lg hover:bg-c2-s2/60">
                 {fila}
               </Link>
             ) : (
-              <div style={{ padding: '4px 0' }}>{fila}</div>
+              <div className="py-1.5">{fila}</div>
             )}
           </li>
         )
@@ -242,10 +363,15 @@ const NOMBRE_MES = [
 ]
 
 const PLATAFORMA: Record<string, string> = { android: 'Android', ios: 'iOS', web: 'Web' }
+const COLOR_VERSION: ColorPunto[] = ['menta', 'ambar', 'violeta', 'gris']
+
+const fechaLarga = (dia: string) =>
+  new Date(dia + 'T12:00:00').toLocaleDateString('es-EC', { day: 'numeric', month: 'long' })
 
 /** Reportes del panel: rango de fechas, cifras, graficos y exportacion CSV y PDF. */
 export function Estadisticas({ f }: { f: FuenteAdmin }) {
   const { href } = useEnlaces()
+  const ancho = useAncho(1024)
   const [params] = useSearchParams()
   const { hash } = useLocation()
   const rangoUrl = Number(params.get('rango'))
@@ -305,141 +431,164 @@ export function Estadisticas({ f }: { f: FuenteAdmin }) {
   const por = semanal ? 'por semana' : 'por día'
   const minima = (ajustes.datos ?? []).find((a) => a.key === 'version_minima_android')?.value as
     string | undefined
+  const dias = Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000) + 1
 
-  return (
-    <>
-      <Cabecera
-        kicker="Estadísticas"
-        extra={
-          <>
-            <span
-              className="adm-fila adm-envuelve"
-              data-testid="rango-estadisticas"
-              style={{ gap: 6 }}
-            >
-              {RANGOS.map(([n, d]) => (
-                <button
-                  key={n}
-                  type="button"
-                  className="adm-chip c-neu"
-                  aria-pressed={desde === haceDias(d) && hasta === hoy()}
-                  onClick={() => {
-                    setDesde(haceDias(d))
-                    setHasta(hoy())
-                  }}
-                >
-                  {n}
-                </button>
-              ))}
-              <input
-                aria-label="Desde"
-                type="date"
-                value={desde}
-                max={hasta}
-                onChange={(e) => setDesde(e.target.value)}
-                className="adm-input"
-                style={{ height: 32 }}
-              />
-              <input
-                aria-label="Hasta"
-                type="date"
-                value={hasta}
-                min={desde}
-                max={hoy()}
-                onChange={(e) => setHasta(e.target.value)}
-                className="adm-input"
-                style={{ height: 32 }}
-              />
-            </span>
-            <Boton
-              deshabilitado={!datos}
-              testId="estadisticas-csv"
-              onClick={() =>
-                datos &&
-                descargar(`${nombre}.csv`, csvEstadisticas(datos), 'text/csv;charset=utf-8')
-              }
-            >
-              Exportar CSV
-            </Boton>
-            <Boton
-              deshabilitado={!datos}
-              testId="estadisticas-pdf"
-              onClick={() =>
-                datos && descargar(`${nombre}.pdf`, pdfEstadisticas(datos), 'application/pdf')
-              }
-            >
-              Exportar PDF
-            </Boton>
-          </>
+  const exportar = (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        data-testid="estadisticas-csv"
+        disabled={!datos}
+        className={`${BOTON_BORDE} flex-1 lg:flex-none disabled:opacity-50`}
+        onClick={() =>
+          datos && descargar(`${nombre}.csv`, csvEstadisticas(datos), 'text/csv;charset=utf-8')
         }
       >
-        Reportes
-      </Cabecera>
+        <Icono nombre="download" tam={18} />
+        Exportar CSV
+      </button>
+      <button
+        type="button"
+        data-testid="estadisticas-pdf"
+        disabled={!datos}
+        className={`${BOTON_BORDE} flex-1 lg:flex-none disabled:opacity-50`}
+        onClick={() =>
+          datos && descargar(`${nombre}.pdf`, pdfEstadisticas(datos), 'application/pdf')
+        }
+      >
+        <Icono nombre="picture_as_pdf" tam={18} />
+        Exportar PDF
+      </button>
+    </div>
+  )
+
+  const eventosRango = datos?.eventos_top.length ? datos.eventos_top : null
+  const eventos = eventosRango ?? proximos.datos?.eventos_top ?? []
+  const maxEventos = Math.max(1, ...eventos.map((e) => e.inscritos))
+  const estados = datos ? aBarras(datos.reportes.por_estado, ESTADO) : []
+  const totalEstados = estados.reduce((a, b) => a + b.valor, 0)
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="pantalla-estadisticas">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-text-secondary">
+          {hasta >= desde ? (
+            <>
+              Del {fechaLarga(desde)} al {fechaLarga(hasta)} · {entero(dias)}{' '}
+              {dias === 1 ? 'día' : 'días'}
+            </>
+          ) : (
+            'Revisa las fechas del rango'
+          )}
+        </p>
+        {ancho && exportar}
+      </div>
+
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+        <div
+          role="group"
+          aria-label="Rango de fechas"
+          data-testid="rango-estadisticas"
+          className="flex gap-2 overflow-x-auto pb-1 -mb-1 [scrollbar-width:none] lg:flex-1"
+        >
+          {RANGOS.map(([n, d]) => {
+            const activo = desde === haceDias(d) && hasta === hoy()
+            return (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={activo}
+                onClick={() => {
+                  setDesde(haceDias(d))
+                  setHasta(hoy())
+                }}
+                className={`shrink-0 h-10 px-4 rounded-full text-[13px] font-bold border transition-colors ${
+                  activo
+                    ? 'bg-white text-[#28164f] border-white'
+                    : 'bg-c2-card text-text-primary border-c2-linea/70 hover:bg-c2-s2'
+                }`}
+              >
+                {n}
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex gap-2">
+          {(
+            [
+              ['Desde', desde, setDesde, undefined, hasta],
+              ['Hasta', hasta, setHasta, desde, hoy()],
+            ] as const
+          ).map(([etiqueta, valor, cambiar, min, max]) => (
+            <label
+              key={etiqueta}
+              className="flex-1 lg:flex-none flex items-center gap-2 h-10 pl-4 pr-2 rounded-full bg-c2-card border border-c2-linea/70 focus-within:border-c2-morado/70"
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wide text-text-secondary">
+                {etiqueta}
+              </span>
+              <input
+                aria-label={etiqueta}
+                type="date"
+                value={valor}
+                min={min}
+                max={max}
+                onChange={(e) => cambiar(e.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-[13px] font-bold text-text-primary outline-none [color-scheme:dark]"
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+
       <ErrorCarga mensaje={error} />
-      {datos && t && (
-        <div style={{ display: 'grid', gap: 16 }} data-testid="estadisticas">
-          <div className="adm-cuatro">
+
+      {datos && t ? (
+        <div className="flex flex-col gap-3" data-testid="estadisticas">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
             <Kpi
               t="Carreras"
               v={t.carreras}
-              s={`${t.usuarios_activos} corredores activos`}
+              s={`${entero(t.usuarios_activos)} corredores activos`}
               onClick={() => irA('panel-carreras')}
             />
             <Kpi
               t="Kilómetros"
               v={decimal1(t.km)}
-              tono="pri"
+              color="violeta"
               s="en el rango"
               onClick={() => irA('panel-km')}
             />
             <Kpi
               t="Usuarios"
               v={t.usuarios_total}
-              s={`${t.usuarios_nuevos} nuevos`}
+              s={`+${entero(t.usuarios_nuevos)} nuevos`}
               a={href('usuarios')}
             />
             <Kpi
               t="Retención"
-              v={`${datos.retencion.porcentaje}%`}
-              tono="ok"
-              s={`${datos.retencion.vuelven} de ${datos.retencion.previos} volvieron`}
+              v={`${datos.retencion.porcentaje} %`}
+              color="menta"
+              anillo={datos.retencion.porcentaje}
+              s={`${entero(datos.retencion.vuelven)} de ${entero(datos.retencion.previos)} volvieron`}
               a={href('usuarios')}
             />
           </div>
-          <div className="adm-g2 adm-g-rep">
-            <Panel titulo={`Kilómetros ${por}`} nota={`${datos.serie.length} días`} id="panel-km">
-              <BarrasDia datos={agrupar((s) => s.km)} tono="pri" unidad=" km" testId="grafico-km" />
-            </Panel>
-            <Panel
-              titulo={`Altas ${por}`}
-              nota={
-                <Link to={href('usuarios')} className="adm-link">
-                  Usuarios
-                  <Flecha tam={14} />
-                </Link>
-              }
+
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <Tarjeta
+              titulo={`Kilómetros ${por}`}
+              accion={`${entero(datos.serie.length)} días`}
+              id="panel-km"
             >
-              <BarrasDia datos={agrupar((s) => s.nuevos)} tono="ok" testId="grafico-nuevos" />
-            </Panel>
-          </div>
-          <div className="adm-g2 adm-g-rep">
-            <Panel titulo={`Carreras ${por}`} id="panel-carreras">
-              <BarrasDia
-                datos={agrupar((s) => s.carreras)}
-                tono="warn"
-                testId="grafico-carreras"
-                resaltarMax
+              <Barras
+                datos={agrupar((s) => s.km)}
+                color="violeta"
+                unidad=" km"
+                testId="grafico-km"
               />
-            </Panel>
-            <Panel
-              titulo="Rutas más corridas"
-              nota={
-                <Link to={href('rutas')} className="adm-link">
-                  Rutas
-                  <Flecha tam={14} />
-                </Link>
-              }
-            >
+            </Tarjeta>
+            <Tarjeta titulo="Rutas más corridas" accion={<Ver to={href('rutas')}>Rutas</Ver>}>
               {datos.rutas_top.length ? (
                 <Ranking
                   testId="rutas-top"
@@ -450,220 +599,241 @@ export function Estadisticas({ f }: { f: FuenteAdmin }) {
                   }))}
                 />
               ) : (
-                <Vacio titulo="Sin recorridos de rutas en el rango" />
+                <p className="text-sm text-text-secondary">Sin recorridos de rutas en el rango.</p>
               )}
-            </Panel>
+            </Tarjeta>
           </div>
-          <div className="adm-g2 adm-g-rep">
-            <Panel titulo="Reportes de moderación" nota={`${t.reportes} en el rango`}>
-              <div
-                className="adm-g2"
-                style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}
-              >
-                <div>
-                  <p className="adm-lbl" style={{ marginBottom: 8 }}>
-                    Por estado
-                  </p>
-                  <Ranking
-                    tono="info"
-                    testId="reportes-por-estado"
-                    datos={aBarras(datos.reportes.por_estado, ESTADO).map((b) => ({
-                      ...b,
-                      a: href('moderacion', { estado: b.clave }),
-                    }))}
-                  />
-                </div>
-                <div>
-                  <p className="adm-lbl" style={{ marginBottom: 8 }}>
-                    Por tipo
-                  </p>
-                  <Ranking
-                    tono="bad"
-                    datos={aBarras(datos.reportes.por_tipo, TIPO).map((b) => ({
-                      ...b,
-                      a: href('moderacion', { tipo: b.clave }),
-                    }))}
-                  />
-                </div>
-                <div>
-                  <p className="adm-lbl" style={{ marginBottom: 8 }}>
-                    Por motivo
-                  </p>
-                  <Ranking tono="pri" datos={aBarras(datos.reportes.por_motivo, MOTIVOS)} />
-                </div>
-              </div>
-            </Panel>
-            <Panel
-              titulo="Eventos con más inscritos"
-              nota={
-                <Link to={href('eventos')} className="adm-link">
-                  Eventos
-                  <Flecha tam={14} />
-                </Link>
-              }
+
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1fr)]">
+            <Tarjeta titulo={`Carreras ${por}`} id="panel-carreras">
+              <Barras datos={agrupar((s) => s.carreras)} color="ambar" testId="grafico-carreras" />
+            </Tarjeta>
+            <Tarjeta titulo={`Altas ${por}`} accion={<Ver to={href('usuarios')}>Usuarios</Ver>}>
+              <Barras datos={agrupar((s) => s.nuevos)} color="menta" testId="grafico-nuevos" />
+            </Tarjeta>
+            <Tarjeta
+              titulo={eventosRango ? 'Eventos con más inscritos' : 'Próximos eventos'}
+              accion={<Ver to={href('eventos')}>Eventos</Ver>}
+              className="md:col-span-2 xl:col-span-1"
             >
-              <div
-                className="adm-ficha-datos"
-                style={{ marginBottom: 14 }}
-                data-testid="eventos-rango"
-              >
-                <div>
-                  <p className="adm-lbl">Eventos en el rango</p>
-                  <p>{entero(t.eventos)}</p>
-                </div>
-                <div>
-                  <p className="adm-lbl">Inscripciones</p>
-                  <p>{entero(t.inscripciones)}</p>
-                </div>
-              </div>
-              {datos.eventos_top.length ? (
-                <Ranking
-                  tono="ok"
-                  testId="eventos-top"
-                  datos={datos.eventos_top.map((e) => ({
-                    etiqueta: e.titulo,
-                    valor: e.inscritos,
-                    a: href('eventos', { evento: e.id }),
-                  }))}
-                />
-              ) : proximos.datos && proximos.datos.eventos_top.length ? (
-                <>
-                  <p className="adm-lbl" style={{ marginBottom: 8 }}>
-                    Próximos eventos · inscritos hasta hoy
-                  </p>
-                  <Ranking
-                    tono="ok"
-                    testId="eventos-proximos"
-                    datos={proximos.datos.eventos_top.map((e) => ({
-                      etiqueta: e.titulo,
-                      valor: e.inscritos,
-                      a: href('eventos', { evento: e.id }),
-                    }))}
-                  />
-                </>
+              <p className="-mt-1 mb-2 text-xs text-text-secondary" data-testid="eventos-rango">
+                {entero(t.eventos)} {t.eventos === 1 ? 'evento' : 'eventos'} en el rango ·{' '}
+                {entero(t.inscripciones)} inscripciones
+                {!eventosRango && eventos.length > 0 && ' · abajo, inscritos hasta hoy'}
+              </p>
+              {eventos.length ? (
+                <ul
+                  className="grid gap-1"
+                  data-testid={eventosRango ? 'eventos-top' : 'eventos-proximos'}
+                >
+                  {eventos.map((e) => {
+                    const fecha = new Date(e.fecha)
+                    return (
+                      <li key={e.id}>
+                        <Link
+                          to={href('eventos', { evento: e.id })}
+                          className="flex items-center gap-3 py-1.5 rounded-lg hover:bg-c2-s2/60"
+                        >
+                          <span className="shrink-0 w-10 h-10 rounded-xl bg-c2-morado/25 border border-c2-violeta/40 flex flex-col items-center justify-center leading-none">
+                            <span className="font-display text-[17px]">{fecha.getDate()}</span>
+                            <span className="text-[9px] font-bold uppercase text-c2-violeta">
+                              {NOMBRE_MES[fecha.getMonth() + 1]}
+                            </span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-2 text-[13px]">
+                              <span className="truncate font-bold">{e.titulo}</span>
+                              <span className="shrink-0 font-bold text-c2-menta">
+                                {entero(e.inscritos)}
+                              </span>
+                            </span>
+                            <span className="block h-1.5 mt-1.5 rounded-full bg-c2-s2 overflow-hidden">
+                              <span
+                                className={`block h-full rounded-full bg-gradient-to-r ${DEGRADADO.menta}`}
+                                style={{ width: `${(e.inscritos / maxEventos) * 100}%` }}
+                              />
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
               ) : (
-                <Vacio titulo="Sin eventos en el rango" />
+                <p className="text-sm text-text-secondary">Sin eventos en el rango.</p>
               )}
-            </Panel>
+            </Tarjeta>
           </div>
         </div>
+      ) : (
+        !error && (
+          <div aria-hidden className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="h-[108px] rounded-[22px] bg-c2-card animate-pulse" />
+            ))}
+          </div>
+        )
       )}
-      <div className="adm-g2 adm-g-rep" style={{ marginTop: 16 }}>
-        <Panel titulo="Importaciones del ECU 911" nota="Agrupaciones por mes" id="ecu911">
+
+      <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        {datos && t && (
+          <Tarjeta
+            titulo="Reportes de moderación"
+            accion={<Ver to={href('moderacion')}>Moderación</Ver>}
+            className="lg:col-span-2 xl:col-span-1"
+          >
+            <p className="flex items-baseline gap-2">
+              <span className="font-display text-[34px] leading-none">{entero(t.reportes)}</span>
+              <span className="text-xs text-text-secondary">reportes en el rango</span>
+            </p>
+            {totalEstados > 0 && (
+              <div aria-hidden className="flex h-2.5 mt-3 rounded-full overflow-hidden gap-0.5">
+                {estados.map((b) => (
+                  <span
+                    key={b.clave}
+                    className={COLOR_ESTADO[b.clave] ?? 'bg-c2-violeta'}
+                    style={{ width: `${(b.valor / totalEstados) * 100}%` }}
+                  />
+                ))}
+              </div>
+            )}
+            <ul data-testid="reportes-por-estado" className="flex flex-wrap gap-x-3 gap-y-1 mt-2.5">
+              {estados.map((b) => (
+                <li key={b.clave}>
+                  <Link
+                    to={href('moderacion', { estado: b.clave })}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold hover:underline"
+                  >
+                    <span
+                      aria-hidden
+                      className={`w-2 h-2 rounded-full ${COLOR_ESTADO[b.clave] ?? 'bg-c2-violeta'}`}
+                    />
+                    {b.etiqueta} {entero(b.valor)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="grid grid-cols-2 gap-4 mt-4">
+              <ListaCorta
+                titulo="Por tipo"
+                datos={aBarras(datos.reportes.por_tipo, TIPO).map((b) => ({
+                  ...b,
+                  a: href('moderacion', { tipo: b.clave }),
+                }))}
+              />
+              <ListaCorta titulo="Por motivo" datos={aBarras(datos.reportes.por_motivo, MOTIVOS)} />
+            </div>
+          </Tarjeta>
+        )}
+
+        <Tarjeta titulo="Importaciones del ECU 911" accion="Por mes" id="ecu911">
           {ecu.datos && ecu.datos.length > 0 ? (
-            <ul
-              style={{ display: 'grid', gap: 4, listStyle: 'none' }}
-              data-testid="importaciones-ecu"
-            >
+            <ul className="grid gap-0.5" data-testid="importaciones-ecu">
               {ecu.datos.map((m) => {
                 const periodo = `${m.anio}-${String(m.mes).padStart(2, '0')}`
                 const maxEcu = Math.max(1, ...ecu.datos!.map((x) => x.agrupaciones))
+                const elegido = periodoEcu === periodo
                 return (
                   <li
                     key={periodo}
-                    className="adm-li-clic adm-fila"
-                    aria-current={periodoEcu === periodo}
+                    aria-current={elegido}
                     title="Ver las cargas de este mes"
-                    style={{ padding: '6px 0' }}
+                    className={`flex items-center gap-3 px-2 -mx-2 py-1.5 rounded-lg cursor-pointer ${
+                      elegido ? 'bg-c2-s2' : 'hover:bg-c2-s2/60'
+                    }`}
                     {...clicTeclado(() => setPeriodoEcu((x) => (x === periodo ? null : periodo)))}
                   >
-                    <b style={{ width: 70, flex: 'none' }}>{periodo}</b>
-                    <span className="adm-t2" style={{ width: 70, flex: 'none', fontSize: 13 }}>
+                    <b className="w-[68px] shrink-0 text-[13px]">
                       {NOMBRE_MES[m.mes]} {m.anio}
+                    </b>
+                    <span className="flex-1 h-[7px] rounded-full bg-c2-s2 overflow-hidden">
+                      <span
+                        className={`block h-full rounded-full bg-gradient-to-r ${DEGRADADO.menta}`}
+                        style={{ width: `${(m.agrupaciones / maxEcu) * 100}%` }}
+                      />
                     </span>
-                    <span className="adm-barra c-ok adm-grow">
-                      <i style={{ width: `${(m.agrupaciones / maxEcu) * 100}%` }} />
-                    </span>
-                    <span style={{ width: 128, flex: 'none', textAlign: 'right' }}>
-                      {m.agrupaciones > 0 ? (
-                        <Chip tono="ok">{entero(m.agrupaciones)} agrupaciones</Chip>
-                      ) : (
-                        <Chip>Sin datos</Chip>
-                      )}
+                    <span
+                      className={`w-[72px] shrink-0 text-right text-[13px] font-bold ${
+                        m.agrupaciones > 0 ? 'text-c2-menta' : 'text-text-secondary'
+                      }`}
+                    >
+                      {m.agrupaciones > 0 ? entero(m.agrupaciones) : 'Sin datos'}
                     </span>
                   </li>
                 )
               })}
             </ul>
           ) : (
-            <Vacio
-              testId="ecu-reportes-vacio"
-              titulo={ecu.error ? 'No se pudo leer la carga del ECU 911' : 'Sin cargas del ECU 911'}
-              texto={ecu.error ?? 'Todavía no hay datos en incidentes_agregados.'}
-            />
+            <p className="text-sm text-text-secondary" data-testid="ecu-reportes-vacio">
+              <b className="block text-text-primary">
+                {ecu.error ? 'No se pudo leer la carga del ECU 911' : 'Sin cargas del ECU 911'}
+              </b>
+              {ecu.error ?? 'Todavía no hay datos en incidentes_agregados.'}
+            </p>
           )}
-          <p className="adm-lbl" style={{ marginTop: 14, marginBottom: 8 }}>
+          <p className="mt-4 mb-2 text-[11px] font-bold uppercase tracking-wide text-text-secondary">
             Registro de cargas{periodoEcu ? ` · ${periodoEcu}` : ''}
           </p>
           {registro.datos && registro.datos.length > 0 ? (
-            <ul style={{ display: 'grid', gap: 8, listStyle: 'none' }} data-testid="registro-ecu">
+            <ul className="grid gap-2" data-testid="registro-ecu">
               {periodoEcu && !registro.datos.some((r) => r.periodo === periodoEcu) && (
-                <li className="adm-t3" style={{ fontSize: 12 }}>
+                <li className="text-xs text-text-secondary">
                   Sin cargas registradas para {periodoEcu}.
                 </li>
               )}
               {registro.datos
                 .filter((r) => !periodoEcu || r.periodo === periodoEcu)
                 .map((r) => (
-                  <li key={`${r.periodo}-${r.fecha}`} style={{ fontSize: 13 }}>
-                    <div className="adm-fila" style={{ justifyContent: 'space-between' }}>
+                  <li
+                    key={`${r.periodo}-${r.fecha}`}
+                    className="p-3 rounded-2xl bg-c2-s2/70 border border-c2-linea/50 text-[13px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
                       <b>{r.periodo}</b>
-                      <Chip tono={r.estado === 'ok' ? 'ok' : 'bad'}>
+                      <ChipApp color={r.estado === 'ok' ? 'menta' : 'peligro'}>
                         {r.estado === 'ok' ? 'Correcta' : 'Con error'}
-                      </Chip>
+                      </ChipApp>
                     </div>
-                    <p className="adm-t2">
+                    <p className="mt-1 text-text-secondary">
                       {entero(r.filas)} filas leídas, {entero(r.filas_loja)} de Loja ·{' '}
                       {new Date(r.fecha).toLocaleDateString('es-EC')}
                     </p>
-                    {r.mensaje && <p className="adm-t3">{r.mensaje}</p>}
+                    {r.mensaje && <p className="mt-0.5 text-xs text-text-secondary">{r.mensaje}</p>}
                   </li>
                 ))}
             </ul>
           ) : (
-            <p className="adm-t3" style={{ fontSize: 12 }}>
+            <p className="text-xs text-text-secondary">
               {registro.error ?? 'Sin cargas registradas.'}
             </p>
           )}
-        </Panel>
-        <Panel
-          titulo="Versión de Android"
-          nota={
-            <Link to={href('ajustes')} className="adm-link">
-              Ajustes
-              <Flecha tam={14} />
-            </Link>
-          }
-        >
-          <p className="adm-num" style={{ fontSize: 26 }}>
-            {minima ?? 'Sin definir'}
+        </Tarjeta>
+
+        <Tarjeta titulo="Versión de Android" accion={<Ver to={href('ajustes')}>Ajustes</Ver>}>
+          <p className="flex items-baseline gap-2">
+            <span className="font-display text-[34px] leading-none">{minima ?? 'Sin definir'}</span>
+            <span className="text-xs text-text-secondary">versión mínima exigida</span>
           </p>
-          <p className="adm-t2" style={{ fontSize: 13 }}>
-            Versión mínima exigida. Cámbiala en Ajustes.
-          </p>
-          <p className="adm-lbl" style={{ marginTop: 14, marginBottom: 8 }}>
-            En uso (últimos 30 días)
+          <p className="mt-4 mb-1.5 text-[11px] font-bold uppercase tracking-wide text-text-secondary">
+            En uso · últimos 30 días
           </p>
           {enUso.datos && enUso.datos.length > 0 ? (
-            <ul style={{ display: 'grid', gap: 6, listStyle: 'none' }} data-testid="versiones-uso">
-              {enUso.datos.map((v) => (
+            <ul className="grid gap-0.5" data-testid="versiones-uso">
+              {enUso.datos.map((v, i) => (
                 <li key={`${v.plataforma}-${v.version_name}`}>
                   <Link
                     to={href('usuarios')}
-                    className="adm-fila adm-li-clic"
                     title="Ver usuarios"
-                    style={{
-                      justifyContent: 'space-between',
-                      fontSize: 13,
-                      padding: '4px 0',
-                      color: 'inherit',
-                      textDecoration: 'none',
-                    }}
+                    className="flex items-center gap-2 py-1.5 rounded-lg text-[13px] hover:bg-c2-s2/60"
                   >
-                    <span>
+                    <span
+                      aria-hidden
+                      className={`w-2 h-2 rounded-full ${COLOR_PUNTO[COLOR_VERSION[i % COLOR_VERSION.length]]}`}
+                    />
+                    <span className="flex-1">
                       {PLATAFORMA[v.plataforma] ?? v.plataforma} {v.version_name}
                     </span>
-                    <b className="adm-num">
+                    <b className="text-text-secondary">
                       {entero(v.usuarios)} {v.usuarios === 1 ? 'persona' : 'personas'}
                     </b>
                   </Link>
@@ -671,44 +841,78 @@ export function Estadisticas({ f }: { f: FuenteAdmin }) {
               ))}
             </ul>
           ) : (
-            <p className="adm-t3" style={{ fontSize: 12 }}>
+            <p className="text-xs text-text-secondary">
               {enUso.error ?? 'Sin registros de uso todavía (se guardan desde Android 1.0.2).'}
             </p>
           )}
-          <p className="adm-lbl" style={{ marginTop: 14, marginBottom: 8 }}>
+          <p className="mt-4 mb-1.5 text-[11px] font-bold uppercase tracking-wide text-text-secondary">
             Publicadas
           </p>
           {publicadas.datos && publicadas.datos.length > 0 ? (
-            <ul
-              style={{ display: 'grid', gap: 6, listStyle: 'none' }}
-              data-testid="versiones-publicadas"
-            >
+            <ul className="flex flex-wrap gap-2" data-testid="versiones-publicadas">
               {publicadas.datos.slice(0, 6).map((v) => (
                 <li
                   key={`${v.plataforma}-${v.version_name}`}
-                  className="adm-fila"
-                  style={{ justifyContent: 'space-between', fontSize: 13 }}
+                  title={new Date(v.publicada_en).toLocaleDateString('es-EC')}
                 >
-                  <span>
-                    <b>{v.version_name}</b>{' '}
-                    <span className="adm-t3">
-                      {new Date(v.publicada_en).toLocaleDateString('es-EC')}
-                      {v.apk_bytes ? ` · ${(v.apk_bytes / 1_048_576).toFixed(1)} MB` : ''}
-                    </span>
-                  </span>
-                  <Chip tono={v.canal === 'estable' ? 'ok' : undefined}>
-                    {v.canal === 'estable' ? 'Estable' : 'Prueba'}
-                  </Chip>
+                  <ChipApp color={v.canal === 'estable' ? 'menta' : 'ambar'}>
+                    {v.version_name} {v.canal === 'estable' ? 'estable' : 'de prueba'}
+                    {v.apk_bytes ? ` · ${(v.apk_bytes / 1_048_576).toFixed(0)} MB` : ''}
+                  </ChipApp>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="adm-t3" style={{ fontSize: 12 }}>
+            <p className="text-xs text-text-secondary">
               {publicadas.error ?? 'Sin versiones registradas.'}
             </p>
           )}
-        </Panel>
+        </Tarjeta>
       </div>
-    </>
+
+      {!ancho && exportar}
+    </div>
+  )
+}
+
+function ListaCorta({
+  titulo,
+  datos,
+}: {
+  titulo: string
+  datos: { clave: string; etiqueta: string; valor: number; a?: string }[]
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-text-secondary">
+        {titulo}
+      </p>
+      <ul className="grid">
+        {datos.map((d) => {
+          const fila = (
+            <>
+              <span className="truncate text-text-secondary">{d.etiqueta}</span>
+              <b>{entero(d.valor)}</b>
+            </>
+          )
+          return (
+            <li key={d.clave}>
+              {d.a ? (
+                <Link
+                  to={d.a}
+                  className="flex items-center justify-between gap-2 py-0.5 text-[13px] hover:underline"
+                >
+                  {fila}
+                </Link>
+              ) : (
+                <span className="flex items-center justify-between gap-2 py-0.5 text-[13px]">
+                  {fila}
+                </span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }

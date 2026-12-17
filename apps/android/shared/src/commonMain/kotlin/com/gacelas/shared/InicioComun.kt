@@ -51,14 +51,8 @@ fun InicioComun(version: String = VersionGacelas.NOMBRE, onEmpezar: () -> Unit =
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ColoresC4.Fondo, GColors.BgPrimary, ColoresC4.Fondo))).testTag("inicio-comun"),
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                com.gacelas.ui.components.IconoGacelas(32.dp)
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text("RUNCITY", color = GColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("LOJA RUNNING CO.", color = ColoresC4.Secondary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
+            com.gacelas.ui.components.LogotipoRuncity(32.dp)
+            Text("LOJA RUNNING CO.", color = ColoresC4.Secondary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(ColoresC4.Tarjeta.copy(alpha = 0.95f))

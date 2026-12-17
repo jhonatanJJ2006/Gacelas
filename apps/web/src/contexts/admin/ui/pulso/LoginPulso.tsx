@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode, type SVGPr
 import { Link, useLocation } from 'react-router-dom'
 import { guardarDestino } from '../../../../shared/lib/destino'
 import { movimientoReducido } from '../../../../shared/lib/movimiento'
-import { IconoGacelas } from '../../../../shared/ui/LogoGacelas'
+import { LogotipoRuncity } from '../../../../shared/ui/LogoGacelas'
 import { MensajeError } from '../../../../shared/ui/ui'
 import { useIdentidad } from '../../../identidad/api'
 import { MapaPulso, type FaseMapa } from './MapaPulso'
@@ -190,11 +190,8 @@ export function LoginPulso() {
           </div>
           <div className="pulso-head">
             <div className="pulso-brand">
-              <IconoGacelas tam={48} />
-              <div>
-                <div className="pulso-wordmark">RUNCITY</div>
-                <div className="pulso-submark">LOJA RUNNING CO.</div>
-              </div>
+              <LogotipoRuncity alto={44} sobreOscuro />
+              <div className="pulso-submark">LOJA RUNNING CO.</div>
             </div>
             <div className="pulso-cat">
               <b>ADMIN</b>
