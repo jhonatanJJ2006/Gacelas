@@ -64,6 +64,7 @@ export function ResumenPostCarrera() {
   const [titulo, setTitulo] = useState('')
   const [nota, setNota] = useState('')
   const [publica, setPublica] = useState(ajustes.visibilidad !== 'privado')
+  const [vista3d, setVista3d] = useState(false)
   const [sensacion, setSensacion] = useState<number | null>(null)
   const [foto, setFoto] = useState<File | null>(null)
   const [vistaFoto, setVistaFoto] = useState<string | null>(null)
@@ -283,43 +284,74 @@ export function ResumenPostCarrera() {
         {/* Llegada: el mapa ocupa la pantalla y las cifras van encima. */}
         <section className="relative h-[62vh] min-h-[420px] max-h-[640px] overflow-hidden">
           <div className="absolute inset-0" data-testid="resumen-mapa">
-            <MapaResumen puntos={e.puntos} kms={kms} kmElegido={kmElegido} />
+            <MapaResumen puntos={e.puntos} kms={kms} kmElegido={kmElegido} modo3d={vista3d} />
           </div>
           <Confeti activo={Boolean(record)} />
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 to-transparent pointer-events-none" />
           <div className="absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-c2-bg via-c2-bg/85 to-transparent pointer-events-none" />
-          <header className="absolute top-0 inset-x-0 px-4 pt-4 flex items-center justify-between">
-            <button
-              onClick={descartar}
-              aria-label="Cerrar sin guardar"
-              className="w-11 h-11 rounded-full bg-black/45 backdrop-blur flex items-center justify-center text-white"
-            >
-              <span className="material-symbols-outlined">close</span>
-            </button>
-            {e.puntos.length > 1 && <LeyendaRitmo />}
+          <header className="absolute top-0 inset-x-0 px-4 pt-[max(env(safe-area-inset-top),12px)]">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={descartar}
+                aria-label="Cerrar sin guardar"
+                className="w-[42px] h-[42px] rounded-full bg-black/45 border border-white/15 backdrop-blur flex items-center justify-center text-white"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setVista3d((v) => !v)}
+                aria-pressed={vista3d}
+                aria-label={vista3d ? 'Ver el mapa en 2D' : 'Ver el mapa en 3D'}
+                className="ml-auto h-[42px] w-[60px] rounded-full bg-black/45 border border-white/15 backdrop-blur text-white text-[13px] font-bold"
+              >
+                {vista3d ? '2D' : '3D'}
+              </button>
+              {e.segundos > 0 && (
+                <button
+                  type="button"
+                  onClick={abrirCompartir}
+                  aria-label="Compartir carrera"
+                  className="w-[42px] h-[42px] rounded-full bg-black/45 border border-white/15 backdrop-blur flex items-center justify-center text-white"
+                >
+                  <span className="material-symbols-outlined text-[20px]">ios_share</span>
+                </button>
+              )}
+            </div>
+            {e.puntos.length > 1 && (
+              <div className="mt-2.5">
+                <LeyendaRitmo />
+              </div>
+            )}
           </header>
-          <div className="absolute inset-x-0 bottom-0 px-6 pb-4">
+          <div className="absolute inset-x-0 bottom-0 px-[18px] pb-2">
             <div className="flex flex-wrap gap-2 mb-2">
               {record && (
                 <span
-                  className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-c2-violeta text-c2-sobre-violeta text-[12px] font-bold"
+                  className="inline-flex items-center gap-1 h-6 px-[9px] rounded-full bg-amber-400 text-[#3C2400] text-[10.5px] font-bold"
                   data-testid="nuevo-record"
                 >
-                  <span className="material-symbols-outlined text-[16px]">military_tech</span>
-                  Nuevo récord personal en {record.etiqueta}
+                  <span
+                    className="material-symbols-outlined text-[14px]"
+                    style={{ fontVariationSettings: "'FILL' 1" }}
+                    aria-hidden="true"
+                  >
+                    star
+                  </span>
+                  Récord en {record.etiqueta}
                 </span>
               )}
               {metaRecienCumplida && (
-                <span className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-c2-menta text-c2-sobre-menta text-[12px] font-bold">
-                  <span className="material-symbols-outlined text-[16px]">flag</span>
-                  Meta semanal cumplida
+                <span className="inline-flex items-center gap-1 h-6 px-[9px] rounded-full bg-[#0A1E1A]/85 border border-c2-menta/55 text-c2-menta text-[10.5px] font-bold">
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                    check
+                  </span>
+                  Objetivo cumplido
                 </span>
               )}
             </div>
-            <p className="text-[12px] uppercase tracking-[0.18em] text-c2-menta font-semibold">
-              Carrera completada
-            </p>
-            <h1 className="font-display text-[34px] leading-[1.05] text-text-primary uppercase">
+            <p className="sr-only">Carrera completada</p>
+            <h1 className="font-display text-[31px] leading-[1.05] text-text-primary uppercase">
               {tituloFinal}
             </h1>
             <p className="text-[13px] text-text-secondary mt-1">
@@ -332,41 +364,46 @@ export function ResumenPostCarrera() {
               })}
               {lugar ? ` · ${lugar}` : ''}
             </p>
-            <dl className="grid grid-cols-[1.3fr_1fr_1fr] gap-3 mt-4 items-end">
-              <div>
-                <dt className="text-[11px] uppercase tracking-wider text-text-secondary">
+            <dl className="mt-5 flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <dt className="text-[10.5px] font-bold uppercase tracking-wider text-c2-muted">
                   Distancia
                 </dt>
-                <dd className="flex items-baseline gap-1">
+                <dd className="flex items-baseline gap-1.5">
                   <span
-                    className="font-metric-huge text-[56px] leading-none text-text-primary"
+                    className="font-metric-huge text-[76px] leading-[0.95] text-text-primary"
                     data-testid="resumen-distancia"
                   >
                     <CifraTexto texto={Unidades.texto(e.distanciaKm, m)} />
                   </span>
-                  <span className="text-c2-violeta font-semibold">{m ? 'km' : 'mi'}</span>
+                  <span className="text-[15px] font-semibold text-c2-muted">{m ? 'km' : 'mi'}</span>
                 </dd>
               </div>
-              <div>
-                <dt className="text-[11px] uppercase tracking-wider text-text-secondary">Ritmo</dt>
-                <dd className="font-display text-[26px] leading-none text-text-primary">
-                  {formatearRitmo(Unidades.ritmo(ritmoMedio, m))}
-                  <span className="block text-[11px] font-sans text-text-secondary mt-1">
-                    {Unidades.etiquetaRitmo(m)}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] uppercase tracking-wider text-text-secondary">Tiempo</dt>
-                <dd
-                  className="font-display text-[26px] leading-none text-text-primary"
-                  data-testid="resumen-tiempo"
-                >
-                  {formatearMs(e.segundos)}
-                  <span className="block text-[11px] font-sans text-text-secondary mt-1">
-                    en movimiento
-                  </span>
-                </dd>
+              <div className="shrink-0 w-[130px] space-y-2">
+                <div>
+                  <dt className="text-[10.5px] font-bold uppercase tracking-wider text-c2-muted">
+                    Ritmo
+                  </dt>
+                  <dd className="flex items-baseline gap-1">
+                    <span className="font-display text-[34px] leading-none text-c2-menta">
+                      {formatearRitmo(Unidades.ritmo(ritmoMedio, m))}
+                    </span>
+                    <span className="text-[11.5px] font-semibold text-c2-muted">
+                      {Unidades.etiquetaRitmo(m)}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[10.5px] font-bold uppercase tracking-wider text-c2-muted">
+                    Tiempo
+                  </dt>
+                  <dd
+                    className="font-display text-[34px] leading-none text-text-primary"
+                    data-testid="resumen-tiempo"
+                  >
+                    {formatearMs(e.segundos)}
+                  </dd>
+                </div>
               </div>
             </dl>
           </div>
@@ -617,7 +654,7 @@ export function ResumenPostCarrera() {
               onClick={abrirCompartir}
               data-testid="compartir-carrera"
               aria-label="Compartir historia"
-              className="w-14 h-14 shrink-0 rounded-2xl bg-c2-s2 text-text-primary flex items-center justify-center"
+              className="w-[58px] h-[58px] shrink-0 rounded-[20px] bg-[#202638] border border-white/15 text-text-primary flex items-center justify-center"
             >
               <span className="material-symbols-outlined">ios_share</span>
             </button>
@@ -625,12 +662,12 @@ export function ResumenPostCarrera() {
           <button
             onClick={guardar}
             disabled={guardando}
-            className="flex-1 h-14 bg-primary-600 hover:bg-primary-700 active:scale-[0.98] text-on-primary rounded-2xl flex flex-col items-center justify-center shadow-[0_8px_20px_-4px_rgba(123,31,162,0.45)] transition disabled:opacity-60"
+            className="flex-1 h-[58px] rounded-[20px] bg-gradient-to-r from-c2-morado to-fuchsia-500 active:scale-[0.98] text-white flex items-center justify-center gap-2 text-[17px] font-semibold shadow-[0_8px_22px_rgba(168,85,247,0.45)] transition disabled:opacity-60"
           >
-            <span className="font-bold text-base leading-tight">Guardar carrera</span>
-            {publica && (
-              <span className="text-[11px] opacity-85 leading-tight">y publicar en Comunidad</span>
-            )}
+            <span className="material-symbols-outlined" aria-hidden="true">
+              check
+            </span>
+            {publica ? 'Guardar y publicar' : 'Guardar carrera'}
           </button>
         </div>
       </div>

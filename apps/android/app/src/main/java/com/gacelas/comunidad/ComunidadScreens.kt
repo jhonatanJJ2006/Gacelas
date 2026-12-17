@@ -138,7 +138,7 @@ fun EventosScreen(onEvento: (String) -> Unit, onClubes: () -> Unit = {}) {
     }
     EventosContenido(
         vm, eventos, inscritos, conClubes = c.clubes != null, clubId = clubId, onEvento = onEvento, onClubes = onClubes, onAviso = { context.aviso(it) },
-        cargando = leyendo, trazoRuta = trazosDeRutas(),
+        cargando = leyendo, trazoRuta = trazosDeRutas(), onCompartir = { context.compartir(it) },
     )
 }
 
@@ -164,7 +164,7 @@ fun DetalleEventoScreen(id: String, onAtras: () -> Unit, onEnVivo: () -> Unit = 
     val carreras by com.gacelas.ui.carrerasState()
     DetalleEventoContenido(
         vm, onAtras, onEnVivo, onCompartir = { context.compartir(it) }, onAviso = { context.aviso(it) }, onReportar = { reportando = it },
-        pago = { e -> PagoEventoBloque(e, c.eventos) },
+        flujoPago = { e, pago, cerrar, enviado, cancelar -> FlujoPagoEvento(e, pago, c.eventos, cerrar, enviado, cancelar) },
         trazoRuta = trazosDeRutas(),
         ritmoSegKm = androidx.compose.runtime.remember(carreras) { ritmoMedio(carreras.map { it.segundos to it.distanciaKm }) },
     )

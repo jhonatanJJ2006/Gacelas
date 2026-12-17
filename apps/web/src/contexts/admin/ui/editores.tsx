@@ -120,6 +120,8 @@ export function EditorEvento({
           es_pagado: Boolean(x.es_pagado),
           precio: x.es_pagado ? x.precio : null,
           moneda: x.moneda ?? 'USD',
+          is_official: Boolean(x.is_official),
+          source_url: x.is_official ? (x.source_url ?? '').trim() || null : null,
         })
       )
       .then((ok) => ok && alGuardar())
@@ -336,13 +338,83 @@ export function EditorEvento({
                     />
                   )}
                 </Campo>
-                <Campo etiqueta="Cómo pagar" error={errores.pago_instrucciones}>
+                <p className="adm-lbl">Cuenta para transferir</p>
+                <Campo etiqueta="Banco" error={errores.pago_banco}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      className="adm-input"
+                      placeholder="Banco de Loja"
+                      maxLength={80}
+                      value={v.pago_banco ?? ''}
+                      onChange={(e) => poner('pago_banco', e.target.value)}
+                    />
+                  )}
+                </Campo>
+                <Campo etiqueta="Tipo de cuenta">
+                  {(p) => (
+                    <select
+                      {...p}
+                      className="adm-input"
+                      value={v.pago_tipo_cuenta ?? ''}
+                      onChange={(e) =>
+                        poner(
+                          'pago_tipo_cuenta',
+                          (e.target.value || null) as EventoAdmin['pago_tipo_cuenta']
+                        )
+                      }
+                    >
+                      <option value="">Sin indicar</option>
+                      <option value="ahorros">Ahorros</option>
+                      <option value="corriente">Corriente</option>
+                    </select>
+                  )}
+                </Campo>
+                <Campo etiqueta="Número de cuenta" error={errores.pago_numero_cuenta}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      className="adm-input"
+                      inputMode="numeric"
+                      value={v.pago_numero_cuenta ?? ''}
+                      onChange={(e) => poner('pago_numero_cuenta', e.target.value)}
+                    />
+                  )}
+                </Campo>
+                <Campo etiqueta="A nombre de" error={errores.pago_titular}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      className="adm-input"
+                      maxLength={120}
+                      value={v.pago_titular ?? ''}
+                      onChange={(e) => poner('pago_titular', e.target.value)}
+                    />
+                  )}
+                </Campo>
+                <Campo etiqueta="Cédula o RUC" error={errores.pago_identificacion}>
+                  {(p) => (
+                    <input
+                      {...p}
+                      className="adm-input"
+                      inputMode="numeric"
+                      maxLength={13}
+                      value={v.pago_identificacion ?? ''}
+                      onChange={(e) => poner('pago_identificacion', e.target.value)}
+                    />
+                  )}
+                </Campo>
+                <Campo
+                  etiqueta="Notas para pagar"
+                  error={errores.pago_instrucciones}
+                  ayuda="Opcional. El corredor las ve debajo de los datos de la cuenta."
+                >
                   {(p) => (
                     <textarea
                       {...p}
                       rows={2}
                       className="adm-input adm-area"
-                      placeholder="Banco, número de cuenta y titular"
+                      placeholder="Por ejemplo: pon tu nombre en la descripción"
                       value={v.pago_instrucciones ?? ''}
                       onChange={(e) => poner('pago_instrucciones', e.target.value)}
                     />
@@ -351,6 +423,37 @@ export function EditorEvento({
               </>
             )}
           </fieldset>
+          <label className="adm-check">
+            <input
+              type="checkbox"
+              data-testid="evento-oficial"
+              checked={Boolean(v.is_official)}
+              onChange={(e) => {
+                poner('is_official', e.target.checked)
+                if (!e.target.checked) poner('source_url', null)
+              }}
+            />
+            Evento oficial de Gacelas (sale primero en la app)
+          </label>
+          {v.is_official && (
+            <Campo
+              etiqueta="Publicación de Instagram"
+              error={errores.source_url}
+              ayuda="Opcional. El enlace del post del evento, para que lo abran desde la app."
+            >
+              {(p) => (
+                <input
+                  {...p}
+                  type="url"
+                  inputMode="url"
+                  className="adm-input"
+                  placeholder="https://www.instagram.com/p/…"
+                  value={v.source_url ?? ''}
+                  onChange={(e) => poner('source_url', e.target.value)}
+                />
+              )}
+            </Campo>
+          )}
           <label className="adm-check">
             <input
               type="checkbox"

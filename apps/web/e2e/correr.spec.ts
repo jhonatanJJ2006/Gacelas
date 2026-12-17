@@ -13,7 +13,7 @@ test.describe('Correr con GPS simulado', () => {
   }) => {
     test.setTimeout(90_000)
     await page.getByTestId('acceso-correr').click()
-    await expect(page.getByText('GPS Activado')).toBeVisible()
+    await expect(page.getByTestId('estado-gps')).toHaveText(/GPS listo/)
     await page.getByRole('button', { name: 'Comenzar carrera' }).click()
     await page.getByRole('button', { name: 'Aceptar y empezar' }).click()
     await expect(page).toHaveURL(/\/correr\/en-curso/)
@@ -41,7 +41,7 @@ test.describe('Correr con GPS simulado', () => {
     await expect(page.getByText('Carrera completada')).toBeVisible()
     await expect(page.getByTestId('celebracion-racha')).toContainText('Racha de 1 día')
     await page.getByLabel('Título de la carrera').fill('Prueba e2e')
-    await page.getByRole('button', { name: /guardar carrera/i }).click()
+    await page.getByRole('button', { name: /guardar (carrera|y publicar)/i }).click()
 
     // Guardar vuelve a Inicio con un aviso; la carrera aparece en Perfil.
     await expect(page).toHaveURL(/\/inicio$/)

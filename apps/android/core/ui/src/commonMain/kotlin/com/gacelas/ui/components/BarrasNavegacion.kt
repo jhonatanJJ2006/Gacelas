@@ -32,7 +32,14 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -61,11 +68,11 @@ import com.gacelas.ui.theme.GType
 data class ItemNav(val ruta: String, val etiqueta: String, val icono: ImageVector, val principal: Boolean = false)
 
 val itemsNav = listOf(
-    ItemNav(Destinos.INICIO, "Inicio", Icons.Filled.Home),
-    ItemNav(Destinos.RUTAS, "Rutas", Icons.Filled.Map),
-    ItemNav(Destinos.CORRER, "Correr", Icons.Filled.PlayArrow, principal = true),
-    ItemNav(Destinos.COMUNIDAD, "Comunidad", Icons.Filled.Groups),
-    ItemNav(Destinos.PERFIL, "Perfil", Icons.Filled.Person),
+    ItemNav(Destinos.INICIO, "Inicio", Icons.Outlined.Home),
+    ItemNav(Destinos.RUTAS, "Rutas", Icons.Outlined.Map),
+    ItemNav(Destinos.CORRER, "Correr", Icons.AutoMirrored.Filled.DirectionsRun, principal = true),
+    ItemNav(Destinos.COMUNIDAD, "Comunidad", Icons.Outlined.Groups),
+    ItemNav(Destinos.PERFIL, "Perfil", Icons.Outlined.Person),
 )
 
 @Composable
@@ -84,45 +91,37 @@ fun BarraSuperior(sinLeer: Int, onNotificaciones: () -> Unit, onPerfil: () -> Un
 
 @Composable
 fun BarraInferior(rutaActual: String, onNavegar: (String) -> Unit) {
-    // Rediseno movil: barra C2 con borde superior, capsula en la pestana activa y el boton de correr al
-    // centro, mas grande, con halo morado y etiqueta. Respeta la barra de gestos (navigationBarsPadding).
-    Column(Modifier.fillMaxWidth().background(GColors.C2Bg).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(GColors.C2Linea))
+    // Maqueta 2026: dock flotante redondeado sobre el contenido, iconos de contorno con etiqueta pequena
+    // y el boton de correr al centro como circulo con degradado. Respeta la barra de gestos.
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
         Row(
-            Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().height(62.dp).shadow(18.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(RoundedCornerShape(24.dp)).background(GColors.C2Card.copy(alpha = 0.95f))
+                .border(1.dp, GColors.TextPrimary.copy(alpha = 0.10f), RoundedCornerShape(24.dp)).padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             itemsNav.forEach { item ->
                 val interaccion = remember { MutableInteractionSource() }
                 if (item.principal) {
-                    Column(
-                        Modifier.weight(1f).wrapContentHeight(Alignment.Bottom, unbounded = true).offset(y = (-4).dp).pulsacionC2(interaccion).clickable(interaccion, null, role = androidx.compose.ui.semantics.Role.Button) { onNavegar(item.ruta) }
-                            .testTag("nav-correr"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(Modifier.size(66.dp).clip(CircleShape).background(GColors.C2Morado.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-                            Box(
-                                Modifier.size(56.dp).shadow(10.dp, CircleShape, ambientColor = GColors.C2Morado, spotColor = GColors.C2Morado).clip(CircleShape)
-                                    .background(GradienteC2),
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(item.icono, contentDescription = item.etiqueta, tint = GColors.OnPrimary, modifier = Modifier.size(32.dp)) }
-                        }
-                        Text(tr(LocalIdioma.current, item.etiqueta), style = GType.labelMd.copy(fontWeight = FontWeight.ExtraBold), color = GColors.C2Violeta, maxLines = 1)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.size(50.dp).pulsacionC2(interaccion).shadow(10.dp, CircleShape, ambientColor = GColors.C2Morado, spotColor = GColors.C2Morado)
+                                .clip(CircleShape).background(GradienteC2)
+                                .clickable(interaccion, null, role = androidx.compose.ui.semantics.Role.Button) { onNavegar(item.ruta) }.testTag("nav-correr"),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(item.icono, contentDescription = item.etiqueta, tint = Color.White, modifier = Modifier.size(28.dp)) }
                     }
                 } else {
                     val activo = rutaActual == item.ruta || (item.ruta == Destinos.COMUNIDAD && rutaActual == Destinos.EVENTOS)
                     val color by animateColorAsState(if (activo) GColors.C2Violeta else GColors.C2Muted, Mov.corto(), label = "pestana")
-                    val capsula by animateColorAsState(if (activo) GColors.C2Morado.copy(alpha = 0.22f) else Color.Transparent, Mov.corto(), label = "capsula")
                     Column(
                         Modifier.weight(1f).pulsacionC2(interaccion).clickable(interaccion, null, role = androidx.compose.ui.semantics.Role.Tab) { onNavegar(item.ruta) }
                             .semantics { selected = activo }.testTag("nav-${item.ruta}").padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Box(Modifier.width(54.dp).height(30.dp).clip(CircleShape).background(capsula), contentAlignment = Alignment.Center) {
-                            Icon(item.icono, contentDescription = null, tint = color, modifier = Modifier.size(24.dp).reboteActivo(activo))
-                        }
-                        TextoAjustableC2(tr(LocalIdioma.current, item.etiqueta), GType.labelMd.copy(fontWeight = if (activo) FontWeight.ExtraBold else FontWeight.SemiBold), color,
+                        Icon(item.icono, contentDescription = null, tint = color, modifier = Modifier.size(22.dp).reboteActivo(activo))
+                        TextoAjustableC2(tr(LocalIdioma.current, item.etiqueta), GType.labelMd.copy(fontSize = 10.sp, fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium), color,
                             Modifier.padding(top = 2.dp), minimo = 0.7f)
                     }
                 }
@@ -156,7 +155,7 @@ fun ScaffoldPrincipal(rutaActual: String, sinLeer: Int, onNavegar: (String) -> U
                 androidx.compose.runtime.CompositionLocalProvider(LocalEspacioDock provides if (bajoDock) espacio else 0.dp) { content() }
             }
         }
-        // Barra clasica con Correr al centro: el usuario la prefiere al dock flotante de 0.9.17.
+        // Dock flotante con Correr al centro, como en las maquetas de 2026.
         Box(Modifier.align(Alignment.BottomCenter)) { BarraInferior(rutaActual, onNavegar) }
     }
 }
