@@ -69,7 +69,17 @@ fun validarEvento(e: EventoAdmin): ErroresAdmin = buildMap {
     if (e.distanciaKm < 0 || e.distanciaKm > 500) put("distancia", "La distancia debe estar entre 0 y 500 km.")
     if (e.esPagado && (e.precio == null || e.precio <= 0.0)) put("precio", "Indica un precio mayor a 0.")
     if (e.esPagado && !Regex("^[A-Z]{3}$").matches(e.moneda)) put("moneda", "Usa un código de 3 letras, por ejemplo USD.")
-    if (largo(e.pagoInstrucciones) > 1000) put("instrucciones", "Las instrucciones admiten hasta 1000 caracteres.")
+    if (largo(e.pagoInstrucciones) > 1000) put("instrucciones", "Las notas de pago admiten hasta 1000 caracteres.")
+    // Cuenta para transferir: mismas reglas que events_pago_datos_check (060). Solo cuenta si es pagado.
+    if (e.esPagado) {
+        if (largo(e.pagoBanco) > 80) put("banco", "El banco admite hasta 80 caracteres.")
+        if (e.pagoTipoCuenta.isNotBlank() && e.pagoTipoCuenta !in setOf("ahorros", "corriente")) put("tipoCuenta", "Elige ahorros o corriente.")
+        val numero = e.pagoNumeroCuenta.trim()
+        if (numero.isNotEmpty() && !Regex("^[0-9 -]{4,30}$").matches(numero)) put("numeroCuenta", "El número de cuenta lleva de 4 a 30 dígitos, espacios o guiones.")
+        if (largo(e.pagoTitular) > 120) put("titular", "El titular admite hasta 120 caracteres.")
+        val id = e.pagoIdentificacion.trim()
+        if (id.isNotEmpty() && !Regex("^[0-9]{10,13}$").matches(id)) put("identificacion", "La cédula o el RUC lleva de 10 a 13 dígitos.")
+    }
 }
 
 fun validarPerfil(p: PerfilEditable): ErroresAdmin = buildMap {

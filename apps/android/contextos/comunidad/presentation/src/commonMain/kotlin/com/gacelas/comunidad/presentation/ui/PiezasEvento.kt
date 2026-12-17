@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gacelas.comunidad.domain.modelo.Evento
+import com.gacelas.comunidad.domain.reglas.EquipoGacelas
 import com.gacelas.comunidad.domain.reglas.bloqueFecha
 import com.gacelas.comunidad.domain.reglas.calendarioMes
 import com.gacelas.shared.Fechas
@@ -64,6 +65,145 @@ internal fun colorTipo(t: String): Color = when (t) {
 private val Blanco = Color.White
 private val VeloOscuro = Color(0xD90B0813)
 private val TintaOscura = Color(0xFF0B0813)
+
+/** Sello redondo de Gacelas: la G en menta sobre negro, con aro menta. */
+@Composable
+internal fun LogoGacelas(tam: Dp = 40.dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(tam).clip(CircleShape).background(TintaOscura).border(maxOf(1.dp, tam / 18), GColors.C2Menta, CircleShape)
+            .semantics { contentDescription = "Logo de Gacelas" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "G", color = GColors.C2Menta,
+            style = GType.titleMd.copy(fontSize = (tam.value * 0.5f).sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic),
+        )
+    }
+}
+
+/** Check menta de cuenta verificada, al lado del nombre del equipo. */
+@Composable
+internal fun InsigniaVerificado(tam: Dp = 16.dp) {
+    Box(Modifier.size(tam).clip(CircleShape).background(GColors.C2Menta).semantics { contentDescription = "Verificado" }, contentAlignment = Alignment.Center) {
+        Text("✓", color = TintaOscura, style = GType.labelMd.copy(fontSize = (tam.value * 0.65f).sp, fontWeight = FontWeight.Black))
+    }
+}
+
+/** Pastilla "Gacelas oficial" para ir encima de una portada. */
+@Composable
+internal fun PildoraOficial(tag: String = "pill-oficial") {
+    Row(
+        Modifier.clip(CircleShape).background(Color(0xCC0B0813)).border(1.dp, GColors.C2Menta.copy(alpha = 0.6f), CircleShape)
+            .padding(start = 2.dp, end = 9.dp, top = 2.dp, bottom = 2.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LogoGacelas(18.dp)
+        Spacer(Modifier.width(5.dp))
+        Text("GACELAS OFICIAL", style = GType.labelMd.copy(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold), color = Blanco)
+    }
+}
+
+/** "Gacelas Running Team ✓" en menta, para una fila o tarjeta. */
+@Composable
+internal fun LineaEquipo() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(EquipoGacelas.NOMBRE, style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = GColors.C2Menta)
+        Spacer(Modifier.width(4.dp))
+        InsigniaVerificado(13.dp)
+    }
+}
+
+/**
+ * Tarjeta grande del carrusel "De Gacelas Running Team": portada con la pastilla oficial y el
+ * precio, la fecha, el titulo, lugar y km, el tipo, quienes van con el cupo y la accion.
+ */
+@Composable
+internal fun TarjetaOficial(
+    e: Evento, trazo: TrazoEvento?, inscrito: Boolean, onClick: () -> Unit, accion: @Composable () -> Unit, modifier: Modifier = Modifier,
+) {
+    val total = totalInscritos(e, inscrito)
+    Column(
+        modifier.width(270.dp).clip(RoundedCornerShape(18.dp)).background(GColors.C2Card)
+            .border(1.dp, GColors.C2Menta.copy(alpha = 0.3f), RoundedCornerShape(18.dp)).testTag("evento-oficial"),
+    ) {
+        Box(Modifier.clickable(onClick = onClick).semantics { contentDescription = "Ver ${e.titulo}" }) {
+            FondoEvento(e, trazo, 190.dp, forma = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Top) {
+                    PildoraOficial()
+                    Spacer(Modifier.weight(1f))
+                    if (inscrito) ChipParalelogramo("Inscrito", color = TintaOscura, fondo = Color(0xFF68DBA9))
+                    else ChipPrecio(e)
+                }
+                Column(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("${e.fecha} · ${e.hora}", style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = GColors.C2Menta, maxLines = 1)
+                    Text(
+                        e.titulo.uppercase(), style = GType.titleMd.copy(fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, lineHeight = 20.sp),
+                        color = Blanco, maxLines = 2,
+                    )
+                }
+            }
+        }
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${e.ubicacion} · ${e.distanciaKm} km · ", style = GType.bodySm, color = GColors.C2Muted, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                PuntoTipo(e.tipo, 6.dp)
+                Text(" " + tipoTexto(e.tipo), style = GType.labelMd, color = GColors.TextPrimary, maxLines = 1)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AvataresVan(total, max = 3)
+                Text(
+                    " " + (e.cupo?.let { "$total/$it van" } ?: "$total van"),
+                    style = GType.labelMd, color = GColors.C2Muted, modifier = Modifier.weight(1f), maxLines = 1,
+                )
+                accion()
+            }
+        }
+    }
+}
+
+/** Tarjeta del equipo cuando se filtra por Gacelas: sello, nombre, cuantos organiza e Instagram. */
+@Composable
+internal fun TarjetaEquipo(proximos: Int, onInstagram: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(GColors.C2Card)
+            .border(1.dp, GColors.C2Menta.copy(alpha = 0.3f), RoundedCornerShape(20.dp)).padding(14.dp).testTag("tarjeta-equipo"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LogoGacelas(56.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(EquipoGacelas.NOMBRE, style = GType.labelLg.copy(fontWeight = FontWeight.Black), color = GColors.TextPrimary, maxLines = 1)
+                Spacer(Modifier.width(4.dp))
+                InsigniaVerificado()
+            }
+            Text("@${EquipoGacelas.USUARIO} · Loja", style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
+            Text(
+                when (proximos) { 0 -> "Sin eventos próximos por ahora"; 1 -> "Organiza 1 evento próximo"; else -> "Organiza $proximos eventos próximos" },
+                style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = GColors.C2Menta,
+            )
+        }
+        Text(
+            "Instagram", style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = GColors.TextPrimary,
+            modifier = Modifier.clip(CircleShape).border(1.dp, GColors.C2Linea, CircleShape).clickable(onClick = onInstagram)
+                .padding(horizontal = 12.dp, vertical = 8.dp).testTag("equipo-instagram"),
+        )
+    }
+}
+
+/** Chip "Gacelas" con el sello, primero en los filtros. */
+@Composable
+internal fun ChipFiltroGacelas(activo: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(CircleShape).border(1.dp, if (activo) GColors.C2Menta else GColors.C2Menta.copy(alpha = 0.4f), CircleShape)
+            .background(if (activo) GColors.C2Menta.copy(alpha = 0.16f) else Color.Transparent).clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { selected = activo }.padding(start = 3.dp, end = 12.dp, top = 3.dp, bottom = 3.dp).testTag("filtro-gacelas"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LogoGacelas(22.dp)
+        Spacer(Modifier.width(6.dp))
+        Text("Gacelas", style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = GColors.TextPrimary)
+    }
+}
 
 /** Total con mi inscripcion sumada (la base ya cuenta al organizador). */
 internal fun totalInscritos(e: Evento, inscrito: Boolean) = e.participantes + if (inscrito && !e.creadoPorUsuario) 1 else 0
@@ -182,6 +322,7 @@ private fun PortadaSemana(e: Evento, trazo: TrazoEvento?, inscrito: Boolean, onC
                 else ChipPrecio(e)
             }
             Column(Modifier.align(Alignment.BottomStart).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (e.oficial) PildoraOficial()
                 if (e.creadoPorUsuario) Text("Organizas tú", style = GType.labelMd.copy(fontSize = 10.sp), color = Color(0xFFC084FC))
                 Text(
                     e.titulo.uppercase(), style = GType.titleMd.copy(fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, lineHeight = 18.sp),
@@ -206,8 +347,10 @@ internal fun FilaEvento(e: Evento, trazo: TrazoEvento?, inscrito: Boolean, onCli
             Box(Modifier.size(72.dp)) {
                 FondoEvento(e, trazo, 72.dp, forma = RoundedCornerShape(12.dp), velo = false, grosor = 2.dp)
                 Box(Modifier.align(Alignment.BottomStart).padding(4.dp)) { FechaPortada(e.inicioMs) }
+                if (e.oficial) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).testTag("sello-gacelas")) { LogoGacelas(20.dp) }
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (e.oficial) LineaEquipo()
                 Text(e.titulo, style = GType.titleMd.copy(fontWeight = FontWeight.Black), color = GColors.TextPrimary, maxLines = 2)
                 Text("${e.hora} · ${e.ubicacion} · ${e.distanciaKm} km", style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
