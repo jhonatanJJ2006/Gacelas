@@ -129,26 +129,151 @@ export function calcular(trazo: Coordenada[], posicion: Coordenada | null): Indi
   }
 }
 
+/**
+ * Camino a pie por calles hasta el inicio de la ruta, tal como lo devolvio el servicio de rutas
+ * (empieza donde estaba el corredor al pedirlo).
+ */
+export interface CaminoCalles {
+  puntos: Coordenada[]
+  /** Inicio de la ruta para el que se pidio: si la ruta cambia, el camino ya no sirve. */
+  destino: Coordenada
+}
+
+/** Si el corredor se aleja mas que esto del camino por calles, se pide otro. */
+export const DESVIO_CAMINO_M = 40
+/** Espera minima entre pedidos al servicio de rutas (su uso justo pide pocas consultas). */
+export const ESPERA_CAMINO_MS = 15_000
+/** Tras un fallo (sin red o servicio caido) se reintenta mas tarde; mientras, linea recta. */
+export const ESPERA_TRAS_FALLO_MS = 60_000
+/** Mas cerca que esto del inicio la linea recta basta. */
+export const CERCA_DEL_INICIO_M = 2 * LLEGADA_M
+/** Mas lejos que esto no tiene sentido pedir un camino a pie. */
+export const LEJOS_DEL_INICIO_M = 20_000
+
 /** Indicaciones para llegar al inicio de la ruta desde donde esta el corredor. */
 export interface CaminoAlInicio {
+  /** Metros que faltan: por calles si hay camino, si no en linea recta. */
   distanciaM: number
-  /** Rumbo hacia el inicio en grados desde el norte. */
+  /** Rumbo hacia el inicio (o hacia el siguiente tramo del camino) en grados desde el norte. */
   rumbo: number
   /** Minutos caminando a 5 km/h. */
   minutosCaminando: number
   llegaste: boolean
+  /** Linea que se dibuja en el mapa, desde la posicion hasta el inicio. */
+  linea: Coordenada[]
+  /** true si la linea sigue las calles; false si es la recta de respaldo. */
+  porCalles: boolean
 }
 
-export function caminoAlInicio(trazo: Coordenada[], posicion: Coordenada): CaminoAlInicio | null {
+const mismoPunto = (a: Coordenada, b: Coordenada, toleranciaM = 5) =>
+  distanciaM(a, b) <= toleranciaM
+
+/** Lo que queda del camino desde `p`: la posicion, su proyeccion y los vertices siguientes. */
+export function restoDelCamino(camino: Coordenada[], p: Coordenada): Coordenada[] {
+  if (camino.length < 2) return [p, ...camino]
+  let mejor = Number.MAX_VALUE
+  let indice = 1
+  let proyectado = camino[0]
+  for (let i = 1; i < camino.length; i++) {
+    const a = camino[i - 1]
+    const b = camino[i]
+    const [bx, by] = xy(a, b)
+    const [px, py] = xy(a, p)
+    const l2 = bx * bx + by * by
+    const t = l2 === 0 ? 0 : Math.min(1, Math.max(0, (px * bx + py * by) / l2))
+    const d = Math.hypot(px - t * bx, py - t * by)
+    if (d < mejor) {
+      mejor = d
+      indice = i
+      proyectado = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }
+    }
+  }
+  const resto = [p]
+  if (!mismoPunto(p, proyectado, 1)) resto.push(proyectado)
+  for (const c of camino.slice(indice))
+    if (!mismoPunto(resto[resto.length - 1], c, 0.5)) resto.push(c)
+  return resto
+}
+
+/** Punto a `metros` de distancia a lo largo de la linea (o su final si es mas corta). */
+export function puntoAlRecorrer(linea: Coordenada[], metros: number): Coordenada {
+  let acumulado = 0
+  for (let i = 1; i < linea.length; i++) {
+    const tramo = distanciaM(linea[i - 1], linea[i])
+    if (tramo > 0 && acumulado + tramo >= metros) {
+      const t = (metros - acumulado) / tramo
+      const a = linea[i - 1]
+      const b = linea[i]
+      return { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }
+    }
+    acumulado += tramo
+  }
+  return linea[linea.length - 1]
+}
+
+/** El camino por calles todavia sirve para esta posicion y este inicio. */
+function caminoVigente(calles: CaminoCalles, inicio: Coordenada, p: Coordenada): boolean {
+  return (
+    calles.puntos.length >= 2 &&
+    mismoPunto(calles.destino, inicio) &&
+    proyectar(calles.puntos, p).desvioM <= DESVIO_CAMINO_M
+  )
+}
+
+/**
+ * Como llegar al inicio. Con `calles` (camino a pie del servicio de rutas) mide y dibuja el camino
+ * que queda por las calles; sin el, o si el corredor ya se aparto de el, usa la linea recta.
+ */
+export function caminoAlInicio(
+  trazo: Coordenada[],
+  posicion: Coordenada,
+  calles: CaminoCalles | null = null
+): CaminoAlInicio | null {
   const inicio = trazo[0]
   if (!inicio) return null
-  const d = distanciaM(posicion, inicio)
-  return {
-    distanciaM: d,
-    rumbo: rumboHacia(posicion, inicio),
-    minutosCaminando: Math.max(1, Math.round(d / 83)),
-    llegaste: d <= LLEGADA_M,
+  const recta = distanciaM(posicion, inicio)
+  const llegaste = recta <= LLEGADA_M
+  if (calles && !llegaste && caminoVigente(calles, inicio, posicion)) {
+    const linea = restoDelCamino(calles.puntos, posicion)
+    if (!mismoPunto(linea[linea.length - 1], inicio, 3)) linea.push(inicio)
+    const d = longitudM(linea)
+    return {
+      distanciaM: d,
+      rumbo: rumboHacia(posicion, puntoAlRecorrer(linea, 20)),
+      minutosCaminando: Math.max(1, Math.round(d / 83)),
+      llegaste,
+      linea,
+      porCalles: true,
+    }
   }
+  return {
+    distanciaM: recta,
+    rumbo: rumboHacia(posicion, inicio),
+    minutosCaminando: Math.max(1, Math.round(recta / 83)),
+    llegaste,
+    linea: [posicion, inicio],
+    porCalles: false,
+  }
+}
+
+/**
+ * Si conviene pedir (otra vez) el camino a pie: no hay camino, la ruta cambio o el corredor se
+ * aparto de el. Respeta una espera entre pedidos, mas larga tras un fallo.
+ */
+export function debePedirCamino(
+  calles: CaminoCalles | null,
+  inicio: Coordenada,
+  posicion: Coordenada,
+  ultimoPedido: { ms: number; fallo: boolean } | null,
+  ahoraMs: number
+): boolean {
+  const recta = distanciaM(posicion, inicio)
+  if (recta <= CERCA_DEL_INICIO_M || recta > LEJOS_DEL_INICIO_M) return false
+  if (ultimoPedido) {
+    const espera = ultimoPedido.fallo ? ESPERA_TRAS_FALLO_MS : ESPERA_CAMINO_MS
+    if (ahoraMs - ultimoPedido.ms < espera) return false
+  }
+  return !calles || !caminoVigente(calles, inicio, posicion)
 }
 
 const PUNTOS_CARDINALES = [

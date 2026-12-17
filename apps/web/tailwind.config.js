@@ -190,35 +190,89 @@ export default {
         full: '9999px',
         c2: '4px',
       },
-      // Cuenta regresiva previa a la carrera (CuentaRegresiva.tsx). Usan translate/scale sueltos
-      // (no transform) para no pisar la cursiva y el desfase que ponen las clases skew/translate.
+      // Cuenta regresiva previa a la carrera (CuentaRegresiva.tsx) y pantalla de antes de correr
+      // (Correr.tsx). Usan translate/scale sueltos (no transform) para no pisar la cursiva y el
+      // desfase que ponen las clases skew/translate. Sin desenfoque: cada numero entra rapido y
+      // sigue derivando despacio todo su segundo, asi nunca queda quieto entre un paso y otro.
       keyframes: {
         'cr-capa': { from: { opacity: '0' }, to: { opacity: '1' } },
-        'cr-entrar': {
-          from: { opacity: '0', translate: '22% 0', scale: '1.18', filter: 'blur(8px)' },
-          to: { opacity: '1', translate: '0 0', scale: '1', filter: 'blur(0)' },
+        'cr-revelar': {
+          from: { 'clip-path': 'circle(0px at var(--cr-x) var(--cr-y))' },
+          to: { 'clip-path': 'circle(150% at var(--cr-x) var(--cr-y))' },
+        },
+        'cr-numero': {
+          '0%': {
+            opacity: '0',
+            translate: '22% 0',
+            scale: '1.18',
+            'animation-timing-function': 'cubic-bezier(0.2,0,0,1)',
+          },
+          '38%': {
+            opacity: '1',
+            translate: '0 0',
+            scale: '1',
+            'animation-timing-function': 'linear',
+          },
+          '100%': { opacity: '1', translate: '-4% 0', scale: '0.94' },
+        },
+        'cr-eco': {
+          '0%': {
+            opacity: '0',
+            translate: '22% 0',
+            scale: '1.18',
+            'animation-timing-function': 'cubic-bezier(0.2,0,0,1)',
+          },
+          '38%': {
+            opacity: '1',
+            translate: '0 0',
+            scale: '1',
+            'animation-timing-function': 'linear',
+          },
+          '100%': { opacity: '0.5', translate: '-6% 0', scale: '0.94' },
         },
         'cr-salir': {
-          from: { opacity: '0.6', translate: '0 0', scale: '1', filter: 'blur(0)' },
-          to: { opacity: '0', translate: '-85% 0', scale: '0.62', filter: 'blur(12px)' },
+          from: { opacity: '0.6', translate: '-4% 0', scale: '0.94' },
+          to: { opacity: '0', translate: '-85% 0', scale: '0.62' },
         },
         'cr-linea': {
           '0%': { opacity: '0', translate: '70px 0' },
           '30%': { opacity: '1' },
           '100%': { opacity: '0', translate: '-90px 0' },
         },
+        'cr-banda': { from: { translate: '0 0' }, to: { translate: '0 -16vh' } },
+        'cr-barra': { from: { scale: '0 1' }, to: { scale: '1 1' } },
+        'cr-onda': {
+          from: { 'clip-path': 'circle(0px at 50% 46%)' },
+          to: { 'clip-path': 'circle(150% at 50% 46%)' },
+        },
         'cr-ya': {
           '0%': { opacity: '0', scale: '1.6' },
           '60%': { opacity: '1', scale: '0.96' },
           '100%': { opacity: '1', scale: '1' },
         },
+        'cr-aparecer': {
+          from: { opacity: '0', translate: '0 8px' },
+          to: { opacity: '1', translate: '0 0' },
+        },
+        'cr-detalle': {
+          from: { opacity: '0', translate: '0 6px' },
+          to: { opacity: '1', translate: '0 0' },
+        },
       },
       animation: {
         'cr-capa': 'cr-capa 240ms cubic-bezier(0.2,0,0,1) both',
-        'cr-entrar': 'cr-entrar 420ms cubic-bezier(0.2,0,0,1) both',
+        'cr-revelar': 'cr-revelar 420ms cubic-bezier(0.4,0,0.2,1) both',
+        'cr-numero': 'cr-numero 1000ms linear both',
+        'cr-eco': 'cr-eco 1000ms linear both',
         'cr-salir': 'cr-salir 460ms cubic-bezier(0.4,0,1,1) both',
         'cr-linea': 'cr-linea 700ms cubic-bezier(0.2,0,0,1) both',
+        // La duracion real la pone CuentaRegresiva segun los segundos de la cuenta.
+        'cr-banda': 'cr-banda 2000ms linear both',
+        'cr-barra': 'cr-barra 1000ms linear both',
+        'cr-onda': 'cr-onda 460ms cubic-bezier(0.2,0,0,1) both',
         'cr-ya': 'cr-ya 380ms cubic-bezier(0.2,0,0,1) both',
+        'cr-aparecer': 'cr-aparecer 320ms cubic-bezier(0.2,0,0,1) 140ms both',
+        'cr-detalle': 'cr-detalle 220ms cubic-bezier(0.2,0,0,1) both',
       },
     },
   },

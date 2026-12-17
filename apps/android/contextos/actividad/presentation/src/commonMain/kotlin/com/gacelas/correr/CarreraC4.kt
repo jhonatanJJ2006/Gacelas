@@ -283,7 +283,11 @@ private fun HojaMetricasC4(
             if (enVivo) Row(Modifier.weight(1f).testTag("chip-en-vivo"), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Sensors, null, tint = GColorsC2.Menta, modifier = Modifier.size(14.dp))
                 Text(" En vivo · seguidores", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Bold), color = GColorsC2.Menta, maxLines = 1)
-            } else Text(if (e.pausada) "En pausa" else "Grabando", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Bold), color = K1.Secondary, modifier = Modifier.weight(1f))
+            } else Box(Modifier.weight(1f)) {
+                if (e.pausada) Text("En pausa", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Bold), color = Color(0xFFFBBF24),
+                    modifier = Modifier.clip(CircleShape).background(Color(0xFFFBBF24).copy(alpha = 0.15f)).border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.5f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp))
+                else Text("Grabando", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Bold), color = K1.Secondary)
+            }
             if (onVoz != null) ChipHoja(if (vozActiva) "Voz sí" else "Voz no", if (vozActiva) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                 if (vozActiva) "Apagar avisos de voz" else "Activar avisos de voz", onVoz, "boton-voz")
             ChipHoja("Crono", Icons.Filled.Timer, "Ver cronómetro y parciales", onCrono, "boton-cronometro")
@@ -293,7 +297,7 @@ private fun HojaMetricasC4(
         // corriendo y dejar libre casi todo el mapa.
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Bottom) {
             CifraHoja(if (e.pausada) "En pausa" else "Distancia", Unidades.texto(e.distanciaKm, m).replace('.', ','), if (m) "km" else "mi",
-                GColorsC2.Violeta, if (bajo) 34 else 40, Modifier.weight(1.25f), tag = "distancia", grande = true)
+                GColors.TextPrimary, if (bajo) 38 else 46, Modifier.weight(1.4f), tag = "distancia", grande = true)
             SeparadorCifras()
             CifraHoja("Ritmo", formatearRitmo(Unidades.ritmo(e.ritmoActualSegKm ?: e.ritmoPromedioSegKm, m)), Unidades.etiquetaRitmo(m),
                 GColorsC2.Menta, cifra + 4, Modifier.weight(1f), tag = "chip-Ritmo")
@@ -330,10 +334,12 @@ private fun HojaMetricasC4(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.gacelas.ui.components.BotonCuadroTablero("Bloquear", Icons.Filled.Lock, onBloquear, tag = "boton-bloqueo", descripcion = "Bloquear pantalla", alto = 52.dp)
+            com.gacelas.ui.components.BotonCuadroTablero("Bloquear", Icons.Filled.Lock, onBloquear, tag = "boton-bloqueo", descripcion = "Bloquear pantalla", ancho = 54.dp, alto = 54.dp)
+            // Maqueta 2026: Pausar / Reanudar es el boton con degradado; en pausa Terminar se marca en rosa.
             com.gacelas.ui.components.BotonTablero(if (e.pausada) "Reanudar" else "Pausar", onPausa, Modifier.weight(1f), icono = if (e.pausada) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                blanco = true, alto = 52.dp, tag = "boton-pausa")
-            com.gacelas.ui.components.BotonCuadroTablero("Terminar", Icons.Filled.Flag, onTerminar, tag = "boton-stop", descripcion = "Terminar carrera", alto = 52.dp)
+                alto = 54.dp, tag = "boton-pausa")
+            com.gacelas.ui.components.BotonCuadroTablero("Terminar", Icons.Filled.Flag, onTerminar, tag = "boton-stop", descripcion = "Terminar carrera", alto = 54.dp,
+                color = if (e.pausada) Color(0xFFFDA4AF) else GColors.TextPrimary)
         }
     }
 }
