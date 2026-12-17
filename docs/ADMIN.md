@@ -180,6 +180,15 @@ El formulario de evento tiene el selector Gratis o Pagado. Un evento pagado pide
 (mayor que 0, hasta dos decimales) y, opcionalmente, las instrucciones de pago que verá el corredor.
 Columnas `es_pagado`, `precio`, `moneda` y `pago_instrucciones` de la migración 058.
 
+### Eventos oficiales de Gacelas
+
+La casilla "Evento oficial de Gacelas" marca el evento como del equipo. En la app sale primero, en
+el carrusel "De Gacelas Running Team", con el sello del equipo y el filtro Gacelas. Al marcarla se
+puede pegar el enlace de la publicación de Instagram (solo `https://`, hasta 500 caracteres), que
+abre la tarjeta "Organiza" del detalle. Columnas `is_official` y `source_url` de la migración 060.
+Un disparador de la base deja estas dos columnas en manos del admin: si otra cuenta crea o edita
+un evento, se guardan sin marca.
+
 ### Pagos (comprobantes)
 
 Vista `/admin/eventos?vista=pagos`, con acceso desde el botón Pagos de Eventos y desde la campana.

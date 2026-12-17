@@ -81,6 +81,10 @@ export interface Evento {
   precio?: number | null
   moneda?: string
   pagoInstrucciones?: string | null
+  /** Evento oficial de Gacelas Running Team (migracion 060); solo el admin lo marca. */
+  oficial?: boolean
+  /** Publicacion de origen del evento (por ejemplo, el post de Instagram). */
+  fuenteUrl?: string | null
 }
 
 export interface RutaSugerida {
@@ -263,6 +267,7 @@ export const eventosMock: Evento[] = [
     tipo: 'grupal',
     rutaId: 'loja-jipiro',
     portada: PORTADA_EJEMPLO,
+    oficial: true,
   },
   {
     id: '2',
@@ -293,6 +298,7 @@ export const eventosMock: Evento[] = [
     cupo: 25,
     tipo: 'entrenamiento',
     portada: portadaRonda2('villonaco-series'),
+    oficial: true,
   },
   {
     id: '4',

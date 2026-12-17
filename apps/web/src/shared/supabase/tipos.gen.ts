@@ -1,4 +1,4 @@
-/** Generado con `supabase gen types typescript --schema public` tras la migracion 058. No editar a mano. */
+/** Generado con `supabase gen types typescript --schema public` tras la migracion 060. No editar a mano. */
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
@@ -830,6 +830,7 @@ export type Database = {
           distance_km: number | null
           es_pagado: boolean | null
           id: string | null
+          is_official: boolean | null
           kind: string | null
           location: string | null
           max_participants: number | null
@@ -840,6 +841,7 @@ export type Database = {
           precio: number | null
           published: boolean | null
           route_id: string | null
+          source_url: string | null
           starts_at: string | null
           time_label: string | null
           title: string | null
@@ -857,6 +859,7 @@ export type Database = {
           distance_km?: number | null
           es_pagado?: boolean | null
           id?: string | null
+          is_official?: boolean | null
           kind?: string | null
           location?: string | null
           max_participants?: number | null
@@ -867,6 +870,7 @@ export type Database = {
           precio?: number | null
           published?: boolean | null
           route_id?: string | null
+          source_url?: string | null
           starts_at?: string | null
           time_label?: string | null
           title?: string | null
@@ -883,6 +887,7 @@ export type Database = {
           distance_km?: number | null
           es_pagado?: boolean | null
           id?: string | null
+          is_official?: boolean | null
           kind?: string | null
           location?: string | null
           max_participants?: number | null
@@ -893,6 +898,7 @@ export type Database = {
           precio?: number | null
           published?: boolean | null
           route_id?: string | null
+          source_url?: string | null
           starts_at?: string | null
           time_label?: string | null
           title?: string | null

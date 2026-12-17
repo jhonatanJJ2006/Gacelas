@@ -11,9 +11,18 @@ import { yaReportado } from '../../moderacion/api'
 import { useRutas } from '../../rutas/api'
 import { estadoEvento, ritmoMedio, textoCupo, textoEmpieza, type EstadoEvento } from '../api'
 import { useEventos } from '../application/estado'
+import { EQUIPO_GACELAS, enlaceFuente } from '../domain/oficiales'
 import { textoPrecio } from '../domain/pagos'
 import { BotonPago, ModalComprobante, usePagos } from './PagoEvento'
-import { BarraCupo, ChipPrecio, ChipTipo, tipoDe } from './piezasEvento'
+import {
+  BarraCupo,
+  ChipPrecio,
+  ChipTipo,
+  InsigniaVerificado,
+  LogoGacelas,
+  PillOficial,
+  tipoDe,
+} from './piezasEvento'
 
 export function DetalleEvento() {
   const navigate = useNavigate()
@@ -63,6 +72,7 @@ export function DetalleEvento() {
       ? 'Lista de espera'
       : 'Inscripción abierta'
   const precio = textoPrecio(evento.esPagado, evento.precio, evento.moneda)
+  const fuente = enlaceFuente(evento)
 
   return (
     <main className="w-full min-h-screen bg-surface flex flex-col lg:max-w-5xl lg:mx-auto lg:px-8 lg:py-8">
@@ -103,6 +113,11 @@ export function DetalleEvento() {
           </button>
         </div>
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 to-transparent pointer-events-none" />
+        {evento.oficial && (
+          <div className="absolute left-4 bottom-4 z-10">
+            <PillOficial testId="cinta-oficial" />
+          </div>
+        )}
       </Portada>
 
       <div className="flex-1 px-4 pt-5 pb-44 lg:px-0 lg:pb-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-8 lg:content-start">
@@ -142,6 +157,38 @@ export function DetalleEvento() {
               {evento.pasado ? 'Repetición' : 'En vivo'}
             </Link>
           </div>
+
+          {evento.oficial && (
+            <section
+              aria-label="Organiza"
+              data-testid="organiza-gacelas"
+              className="mt-4 flex items-center gap-3 p-3 rounded-2xl border border-c2-menta/30 bg-c2-card"
+            >
+              <LogoGacelas tam={44} className="ring-2 ring-c2-menta/60" />
+              <div className="flex-1 min-w-0">
+                <p className="text-[11px] text-c2-muted">Organiza</p>
+                <p className="text-[14px] font-bold text-text-primary inline-flex items-center gap-1.5">
+                  {EQUIPO_GACELAS.nombre}
+                  <InsigniaVerificado />
+                </p>
+                <p className="text-[12px] text-c2-menta font-semibold">
+                  {fuente ? 'Evento oficial · publicado en Instagram' : 'Evento oficial'}
+                </p>
+              </div>
+              <a
+                href={fuente ?? EQUIPO_GACELAS.instagram}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={fuente ? 'Ver la publicación en Instagram' : 'Ver Gacelas en Instagram'}
+                data-testid="enlace-instagram"
+                className="w-10 h-10 rounded-full border border-c2-linea flex items-center justify-center text-text-primary hover:border-c2-menta shrink-0"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                  open_in_new
+                </span>
+              </a>
+            </section>
+          )}
 
           <section
             aria-label="Cuándo y dónde"

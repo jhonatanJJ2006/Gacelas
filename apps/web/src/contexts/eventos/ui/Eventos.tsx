@@ -21,6 +21,7 @@ import {
 } from '../api'
 import { useEventos } from '../application/estado'
 import { filtrarEventos, PESTANAS_EVENTOS, type PestanaEventos } from '../domain/filtros'
+import { EQUIPO_GACELAS, esOficial, separarOficiales } from '../domain/oficiales'
 import { validarEvento } from '../domain/validacion'
 import { CalendarioEventos } from './CalendarioEventos'
 import {
@@ -30,7 +31,10 @@ import {
   ChipTipo,
   FilaEvento,
   FondoEvento,
+  InsigniaVerificado,
+  LogoGacelas,
   PuntoTipo,
+  TarjetaOficial,
   TarjetaPortada,
   tipoDe,
 } from './piezasEvento'
@@ -66,7 +70,15 @@ export function Eventos() {
   const feedSocial = useComunidad((s) => s.feedSocial)
   const todos = feedSocial ? creados : unirEventos(creados, eventosMock)
   const [tipo, setTipo] = useState<TipoEvento | null>(null)
-  const eventos = filtrarEventos(todos, pestana, inscritos).filter((e) => !tipo || e.tipo === tipo)
+  const [soloGacelas, setSoloGacelas] = useState(false)
+  const eventos = filtrarEventos(todos, pestana, inscritos).filter(
+    (e) => (!tipo || e.tipo === tipo) && (!soloGacelas || esOficial(e))
+  )
+  // En Proximos, los eventos oficiales de Gacelas van primero en su propio carrusel.
+  const { oficiales: carrusel, comunidad } =
+    pestana === 'Próximos' && !soloGacelas
+      ? separarOficiales(eventos)
+      : { oficiales: [] as Evento[], comunidad: eventos }
 
   const guardar = async () => {
     const err = validarEvento(form)
@@ -105,8 +117,11 @@ export function Eventos() {
   const proximos = todos
     .filter((e) => !e.pasado)
     .sort((x, y) => (x.inicioMs ?? Infinity) - (y.inicioMs ?? Infinity))
-  const principal = pestana === 'Próximos' && !tipo ? eventos[0] : undefined
-  const resto = (principal ? eventos.filter((e) => e !== principal) : eventos).sort((x, y) =>
+  const principal =
+    pestana === 'Próximos' && !tipo && !soloGacelas && carrusel.length === 0
+      ? eventos[0]
+      : undefined
+  const resto = (principal ? comunidad.filter((e) => e !== principal) : comunidad).sort((x, y) =>
     pestana === 'Pasados'
       ? (y.inicioMs ?? 0) - (x.inicioMs ?? 0)
       : (x.inicioMs ?? Infinity) - (y.inicioMs ?? Infinity)
@@ -116,9 +131,12 @@ export function Eventos() {
     'Mis eventos': filtrarEventos(todos, 'Mis eventos', inscritos).length,
     Pasados: filtrarEventos(todos, 'Pasados', inscritos).length,
   }
-  const tresSemanas = proximos.filter(
+  const enTresSemanas = proximos.filter(
     (e) => e.inicioMs != null && e.inicioMs < Date.now() + 21 * DIA_MS
-  ).length
+  )
+  const tresSemanas = enTresSemanas.length
+  const deGacelas = enTresSemanas.filter(esOficial).length
+  const proximosGacelas = proximos.filter(esOficial)
   const miProximo = proximos.find((e) => inscritos.includes(e.id))
   const rutaDe = (e: Evento) => (e.rutaId ? rutas.find((r) => r.id === e.rutaId) : undefined)
   const van = (e: Evento) => e.participantes + (inscritos.includes(e.id) ? 1 : 0)
@@ -197,6 +215,14 @@ export function Eventos() {
           <p className="text-[12.5px] text-c2-muted mt-1.5">
             Loja · {tresSemanas === 1 ? '1 evento' : `${tresSemanas} eventos`} en las próximas 3
             semanas
+            {deGacelas > 0 && (
+              <span className="text-c2-menta font-semibold">
+                {' · '}
+                {deGacelas === tresSemanas && tresSemanas > 1
+                  ? 'todos de Gacelas'
+                  : `${deGacelas} de Gacelas`}
+              </span>
+            )}
           </p>
         </div>
         <Link
@@ -265,9 +291,21 @@ export function Eventos() {
           aria-label="Filtrar por tipo"
         >
           <button
-            aria-pressed={tipo === null}
-            onClick={() => setTipo(null)}
-            className={`h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap ${tipo === null ? 'bg-c2-morado text-white' : 'border border-c2-linea text-c2-muted hover:text-text-primary'}`}
+            aria-pressed={soloGacelas}
+            data-testid="filtro-gacelas"
+            onClick={() => setSoloGacelas(!soloGacelas)}
+            className={`h-8 pl-1 pr-3 rounded-full text-[12.5px] font-bold whitespace-nowrap inline-flex items-center gap-1.5 border ${soloGacelas ? 'border-c2-menta bg-c2-menta/15 text-text-primary' : 'border-c2-menta/40 text-text-primary hover:border-c2-menta'}`}
+          >
+            <LogoGacelas tam={24} />
+            Gacelas
+          </button>
+          <button
+            aria-pressed={tipo === null && !soloGacelas}
+            onClick={() => {
+              setTipo(null)
+              setSoloGacelas(false)
+            }}
+            className={`h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap ${tipo === null && !soloGacelas ? 'bg-c2-morado text-white' : 'border border-c2-linea text-c2-muted hover:text-text-primary'}`}
           >
             Todos
           </button>
@@ -287,6 +325,44 @@ export function Eventos() {
 
       {verCalendario && calendario}
 
+      {!verCalendario && soloGacelas && <TarjetaEquipo proximos={proximosGacelas.length} />}
+
+      {!verCalendario && carrusel.length > 0 && (
+        <section aria-label={`De ${EQUIPO_GACELAS.nombre}`} data-testid="seccion-gacelas">
+          <div className="flex items-center gap-2.5 mb-3">
+            <LogoGacelas tam={38} className="ring-2 ring-c2-menta/60" />
+            <div className="flex-1 min-w-0">
+              <h2 className="text-[16px] font-bold text-text-primary leading-tight inline-flex items-center gap-1.5">
+                De {EQUIPO_GACELAS.nombre}
+                <InsigniaVerificado />
+              </h2>
+              <p className="text-[12px] text-c2-muted">Eventos oficiales · también en Instagram</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSoloGacelas(true)}
+              className="h-8 px-3 rounded-full border border-c2-linea text-[12.5px] font-semibold text-text-primary hover:border-c2-menta shrink-0"
+            >
+              Ver {carrusel.length}
+            </button>
+          </div>
+          <div className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory -mx-4 px-4 lg:mx-0 lg:px-0 pb-1">
+            {carrusel.map((evento, indice) => (
+              <TarjetaOficial
+                key={evento.id}
+                indice={indice}
+                evento={evento}
+                ruta={rutaDe(evento)}
+                inscrito={inscritos.includes(evento.id)}
+                pendiente={pagos[evento.id]?.estado === 'pendiente'}
+                participantes={van(evento)}
+                accion={accion(evento)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
       {!verCalendario && principal && (
         <HeroEvento
           evento={principal}
@@ -305,18 +381,23 @@ export function Eventos() {
         className={`mt-5 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start ${verCalendario ? 'hidden' : ''}`}
       >
         <div className="min-w-0 w-full">
+          {carrusel.length > 0 && resto.length > 0 && (
+            <h2 className="text-[17px] font-bold text-text-primary mb-1">De la comunidad</h2>
+          )}
           {eventos.length === 0 && (
             <p className="panel-c2 bg-c2-card border border-c2-linea p-6 text-center text-[13px] text-c2-muted">
-              {pestana === 'Mis eventos'
-                ? 'No estás inscrito en eventos. Inscríbete o crea uno con el botón Crear evento.'
-                : pestana === 'Pasados'
-                  ? 'Todavía no hay eventos pasados.'
-                  : 'No hay eventos próximos con este filtro.'}
+              {soloGacelas
+                ? 'Gacelas no tiene eventos aquí por ahora. Mira su Instagram para lo próximo.'
+                : pestana === 'Mis eventos'
+                  ? 'No estás inscrito en eventos. Inscríbete o crea uno con el botón Crear evento.'
+                  : pestana === 'Pasados'
+                    ? 'Todavía no hay eventos pasados.'
+                    : 'No hay eventos próximos con este filtro.'}
             </p>
           )}
           {grupos.map((g, i) => {
             // La primera semana de Proximos va en portadas; el resto, en filas compactas.
-            const enPortadas = pestana === 'Próximos' && i === 0
+            const enPortadas = pestana === 'Próximos' && i === 0 && !soloGacelas
             return (
               <section key={g.nombre} className="mb-6" aria-label={g.nombre}>
                 <div className="flex items-baseline justify-between gap-3 mb-2.5">
@@ -597,6 +678,45 @@ function ProximoMovil({ evento, ruta }: { evento: Evento; ruta?: Ruta }) {
         arrow_forward
       </span>
     </Link>
+  )
+}
+
+/** Tarjeta del equipo cuando se filtra por Gacelas: logo, nombre, cuantos organiza e Instagram. */
+function TarjetaEquipo({ proximos }: { proximos: number }) {
+  return (
+    <section
+      data-testid="tarjeta-equipo"
+      aria-label={EQUIPO_GACELAS.nombre}
+      className="mov-escalon rounded-[22px] border border-c2-menta/30 bg-[radial-gradient(80%_120%_at_0%_0%,rgb(104_219_169/0.14),transparent_60%)] bg-c2-card p-4 flex items-center gap-3.5"
+    >
+      <LogoGacelas tam={60} className="ring-2 ring-c2-menta/60" />
+      <div className="flex-1 min-w-0">
+        <p className="text-[16px] font-bold text-text-primary inline-flex items-center gap-1.5">
+          {EQUIPO_GACELAS.nombre}
+          <InsigniaVerificado />
+        </p>
+        <p className="text-[12px] text-c2-muted">@{EQUIPO_GACELAS.usuario} · Loja</p>
+        <p className="mt-0.5 text-[12.5px] font-semibold text-c2-menta">
+          {proximos === 0
+            ? 'Sin eventos próximos por ahora'
+            : proximos === 1
+              ? 'Organiza 1 evento próximo'
+              : `Organiza ${proximos} eventos próximos`}
+        </p>
+      </div>
+      <a
+        href={EQUIPO_GACELAS.instagram}
+        target="_blank"
+        rel="noreferrer"
+        className="h-9 px-3.5 rounded-full border border-c2-linea text-[12.5px] font-semibold text-text-primary inline-flex items-center gap-1.5 hover:border-c2-menta shrink-0"
+      >
+        <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+          photo_camera
+        </span>
+        <span className="hidden sm:inline">Ver en Instagram</span>
+        <span className="sm:hidden">Instagram</span>
+      </a>
+    </section>
   )
 }
 

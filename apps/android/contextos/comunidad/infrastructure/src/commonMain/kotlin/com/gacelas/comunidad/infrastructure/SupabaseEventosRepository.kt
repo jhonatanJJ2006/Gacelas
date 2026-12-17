@@ -57,6 +57,8 @@ fun eventoDesdeFila(f: JsonObject, uid: String? = null): Evento {
         moneda = f.texto("moneda")?.ifBlank { null } ?: "USD",
         pagoInstrucciones = f.texto("pago_instrucciones").orEmpty(),
         rutaId = f.texto("route_id")?.ifBlank { null },
+        oficial = f.texto("is_official") == "true",
+        fuenteUrl = f.texto("source_url")?.ifBlank { null },
     )
 }
 
