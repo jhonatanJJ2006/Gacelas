@@ -287,6 +287,28 @@ describe('panel de administración', () => {
     expect(detalle).toHaveTextContent('Prioridad alta')
   })
 
+  it('moderacion en el telefono abre el caso a pantalla completa y vuelve a la cola', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/moderacion?demo')
+      const tarjeta = (await screen.findByText('Richard Carapaz')).closest('button')!
+      expect(screen.queryByTestId('detalle-caso')).not.toBeInTheDocument()
+      fireEvent.click(tarjeta)
+      const caso = await screen.findByRole('dialog', { name: 'Richard Carapaz' })
+      expect(caso).toHaveAttribute('data-testid', 'detalle-caso')
+      expect(within(caso).getByLabelText('Nota de moderación')).toBeInTheDocument()
+      fireEvent.click(within(caso).getByRole('button', { name: 'Volver a la cola' }))
+      await waitFor(() => expect(screen.queryByTestId('detalle-caso')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('usuarios abre la ficha de ?usuario= y filtra desde las cifras', async () => {
     const daniela = (await fuenteDemo().usuarios()).find((u) => u.full_name === 'Daniela Cueva')!
     renderRuta(`/admin/usuarios?usuario=${daniela.id}&demo`)
