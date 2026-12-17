@@ -77,8 +77,8 @@ class TableroInteraccionesTest {
         compose.tocar("nav-comunidad"); assertTrue(hayTexto("Comunidad") || hayTexto("COMUNIDAD"))
         compose.tocar("nav-perfil"); assertTrue(existe("perfil-nombre"))
         compose.tocar("nav-inicio"); assertTrue(existe("inicio-tablero"))
-        // Correr abre primero "Listo para correr" (GPS, datos y permiso) y luego el mapa con los modos.
-        compose.tocar("nav-correr"); assertTrue(existe("listo-para-correr"))
+        // Correr abre "Antes de correr": GPS, los tres modos y EMPEZAR en una sola pantalla.
+        compose.tocar("nav-correr"); assertTrue(existe("listo-para-correr")); assertTrue(existe("boton-empezar"))
     }
 
     @Test fun inicioBuscarNotificacionesYRutaDelDia() {
@@ -99,17 +99,19 @@ class TableroInteraccionesTest {
         compose.tocar("widget-semana"); assertTrue(existe("semana-selector")); assertTrue(existe("dia-0"))
     }
 
-    @Test fun correrModosEditarYCuenta() {
+    @Test fun correrModosObjetivoYCuenta() {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION)
         abrir(Destinos.CORRER)
-        compose.tocar("listo-continuar")
+        // Los modos y su detalle estan en la misma pantalla (ya no hay paso intermedio ni hoja aparte).
         assertTrue("El modo Objetivo debe estar disponible sin una ruta sugerida", existe("modo-objetivo"))
         assertTrue("El modo Libre debe estar disponible sin una ruta sugerida", existe("modo-libre"))
-        compose.tocar("modo-libre"); assertTrue(hayTexto("Sin meta"))
-        compose.tocar("correr-editar"); assertTrue(existe("hoja-objetivo"))
-        compose.tocar("objetivo-listo"); assertTrue(!existe("hoja-objetivo"))
+        compose.tocar("modo-libre"); assertTrue(hayTexto("Sin meta")); assertTrue(existe("panel-libre"))
+        compose.tocar("modo-objetivo"); assertTrue(existe("panel-objetivo"))
+        assertTrue(existe("objetivo-distancia") && existe("objetivo-tiempo") && existe("objetivo-ritmo"))
+        compose.tocar("objetivo-tiempo"); compose.tocar("objetivo-mas"); compose.tocar("objetivo-menos")
+        assertTrue(existe("objetivo-valor"))
         compose.tocar("correr-cuenta"); assertTrue(existe("correr-cuenta"))
-        compose.tocar("boton-reportar-incidente"); assertTrue(hayTexto("Reportar incidente"))
+        assertTrue(existe("boton-empezar"))
     }
 
     @Test fun carreraCronoPausaTerminarYVoz() {
@@ -137,8 +139,8 @@ class TableroInteraccionesTest {
 
     @Test fun resumenVista3dYCompartir() {
         abrir(Destinos.RESUMEN, FaseCarrera.Terminada)
-        assertTrue(hayTexto("Ver en 3D"))
-        compose.tocar("resumen-3d"); assertTrue(hayTexto("Ver en 2D"))
+        assertTrue(hayTexto("3D"))
+        compose.tocar("resumen-3d"); assertTrue(hayTexto("2D"))
         compose.tocar("boton-compartir"); assertTrue(hayTexto("Compartir"))
     }
 

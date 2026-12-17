@@ -51,4 +51,16 @@ class CrudAdminTest {
         assertTrue(validarPerfil(PerfilEditable("ana.run")).isEmpty())
         assertTrue("username" in validarPerfil(PerfilEditable("Ana Run")).keys)
     }
+
+    @Test fun eventoPagadoValidaLaCuentaParaTransferir() {
+        val base = EventoAdmin(null, "Carrera 10K", lugar = "Parque", publicado = true, iniciaEn = "2026-12-20T07:00", esPagado = true, precio = 15.0, moneda = "USD")
+        val bien = base.copy(pagoBanco = "Banco de Loja", pagoTipoCuenta = "ahorros", pagoNumeroCuenta = "2900 1234-56", pagoTitular = "Runcity", pagoIdentificacion = "1190012345001")
+        assertTrue(listOf("banco", "tipoCuenta", "numeroCuenta", "titular", "identificacion").none { it in validarEvento(bien).keys })
+        val mal = validarEvento(base.copy(pagoTipoCuenta = "nomina", pagoNumeroCuenta = "12a", pagoIdentificacion = "123"))
+        assertTrue("tipoCuenta" in mal.keys)
+        assertTrue("numeroCuenta" in mal.keys)
+        assertTrue("identificacion" in mal.keys)
+        // Un evento gratis no exige ni revisa la cuenta.
+        assertFalse("numeroCuenta" in validarEvento(base.copy(esPagado = false, pagoNumeroCuenta = "12a")).keys)
+    }
 }
