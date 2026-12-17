@@ -103,7 +103,6 @@ El plan Free de Supabase llego al 130 % del cupo de Storage (1,295 GB de 1 GB) p
 - Publicar Android solo con `scripts/publicar-android.sh`.
 - No dejar copias historicas en `app-releases`; el bucket solo debe tener el APK actual y `latest.json`.
 - No apuntar `apkUrl` a GitHub mientras el repo sea privado.
-- Desde la licencia propietaria, los releases con APK se crean en el repositorio publico `Runcity-descargas`; `apkUrl` sigue apuntando a Supabase.
 - `scripts/verificar-manifiesto.sh` comprueba que `apkUrl` responde con el tamano de `apkBytes`.
 
 ## 2026-10-27: cierre forzado nativo al abrir Inicio en Android (v0.9.6)

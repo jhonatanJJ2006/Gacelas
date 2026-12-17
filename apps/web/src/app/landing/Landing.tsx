@@ -10,7 +10,7 @@ import { MAPAS_LANDING } from './mapasLanding'
  */
 
 const TITULO = 'Runcity: corre con la manada de Loja'
-const URL_ANDROID = 'https://github.com/jhonatanJJ2006/Runcity-descargas/releases/latest'
+const URL_ANDROID = 'https://github.com/jhonatanJJ2006/Gacelas/releases/latest'
 
 const FOCO =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface'

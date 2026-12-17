@@ -6,9 +6,9 @@ Cómo reportar una vulnerabilidad de Runcity (repositorio Gacelas).
 
 No abras un issue público, un pull request ni un mensaje en Discussions con el detalle. Eso deja el problema a la vista antes de que exista una corrección.
 
-Usa el reporte privado de GitHub, en el repositorio público de descargas:
+Usa el reporte privado de GitHub:
 
-<https://github.com/jhonatanJJ2006/Runcity-descargas/security/advisories/new>
+<https://github.com/jhonatanJJ2006/Gacelas/security/advisories/new>
 
 Si ese enlace no acepta el reporte, el reporte privado todavía no está activado en el repositorio. En ese caso contacta en privado a quien mantiene el proyecto y no publiques los pasos.
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Publica una version de la app Android: compila el APK (con las claves de local.properties),
-# crea el tag en este repo y el release de GitHub (pre-release) en el repo publico
-# jhonatanJJ2006/Runcity-descargas (sin codigo) con el APK como archivo
+# crea el tag y el release de GitHub (pre-release) con el APK como archivo
 # runcity-X.Y.Z-arm64.apk, y publica en el bucket publico app-releases de Supabase
 # el APK actual y android/latest.json. apkUrl apunta a la URL publica de Supabase
-# y no a GitHub, para que la actualizacion in-app no dependa de el. En el bucket solo queda un APK (se borra el
+# porque el repo es privado: una URL de GitHub Releases no es descargable sin
+# token, y la app no lleva tokens. En el bucket solo queda un APK (se borra el
 # anterior despues de actualizar el manifiesto). El historial de versiones sigue
-# en los releases de Runcity-descargas. Es la UNICA forma de publicar: un "gh release create" a
+# en GitHub Releases. Es la UNICA forma de publicar: un "gh release create" a
 # mano no actualiza latest.json y las apps instaladas no ven la version nueva
 # (regresion 0.8.1-0.8.3, ver docs/REGRESIONES.md).
 #
@@ -69,7 +69,7 @@ APK="$AND/app/build/outputs/apk/release/app-release.apk"
 SHA="$(sha256sum "$APK" | cut -d' ' -f1)"
 BYTES="$(stat -c %s "$APK")"
 ASSET="runcity-$NOMBRE-arm64.apk"
-REPO="jhonatanJJ2006/Runcity-descargas"
+REPO="jhonatanJJ2006/Gacelas"
 # La app descarga el APK desde Supabase (bucket publico). GitHub Releases es el archivo.
 DESTINO="android/$ASSET"
 PUBLICA="$URL/storage/v1/object/public/app-releases"
@@ -93,18 +93,18 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 cp "$APK" "$TMP/$ASSET"
 git -C "$RAIZ" tag "v$NOMBRE" && git -C "$RAIZ" push origin "v$NOMBRE"
 if [ "$ESTABLE" = "--estable" ]; then CANAL_GH=(--latest); CANAL=estable; else CANAL_GH=(--prerelease); CANAL=prerelease; fi
-gh release create "v$NOMBRE" "$TMP/$ASSET" --repo "$REPO" "${CANAL_GH[@]}" --target main --title "Runcity v$NOMBRE" --notes "$(echo "$NOTAS" | tr ';' '\n' | sed 's/^ */- /')
+gh release create "v$NOMBRE" "$TMP/$ASSET" --repo "$REPO" "${CANAL_GH[@]}" --verify-tag --title "Runcity v$NOMBRE" --notes "$(echo "$NOTAS" | tr ';' '\n' | sed 's/^ */- /')
 
 APK release arm64-v8a ($BYTES bytes, sha256 $SHA)."
 
-# 2) Comprobar el asset de archivo en GitHub.
+# 2) Comprobar el asset de archivo en GitHub (hace falta gh autenticado; la URL publica 404 en un repo privado).
 mkdir -p "$TMP/gh"
 gh release download "v$NOMBRE" --repo "$REPO" --pattern "$ASSET" --dir "$TMP/gh" --clobber
 REMOTO="$(sha256sum "$TMP/gh/$ASSET" | cut -d' ' -f1)"
 [ "$REMOTO" = "$SHA" ] || { echo "El asset de GitHub no coincide con el APK local; latest.json no se actualiza."; exit 1; }
 
 # 3) El APK publico tiene que caber en Supabase: si no cabe, las apps no podrian descargarlo
-#    y no se actualiza latest.json.
+#    (el repo es privado). No se actualiza latest.json.
 if [ "$BYTES" -gt "$LIMITE_SUPABASE" ]; then
   echo "El APK pesa $BYTES bytes y supera el limite de $LIMITE_SUPABASE de Supabase Storage."
   echo "El release de GitHub v$NOMBRE se creo, pero latest.json no se actualiza: las apps no podrian descargar el APK."
