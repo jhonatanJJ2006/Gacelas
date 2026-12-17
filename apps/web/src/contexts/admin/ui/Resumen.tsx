@@ -1,613 +1,684 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { MiniMapa } from '../../../shared/ui/Visual'
 import { MapaAdmin } from './MapaAdmin'
+import { CampanaAdmin } from './CampanaAdmin'
 import { useEnlaces } from './enlaces'
-import { siguienteCaso, motivoDe, idCorto } from './casos'
-import { LanzadorSecciones, type Destino } from './NavegacionAdmin'
+import { siguienteCaso, motivoDe } from './casos'
+import { ErrorCarga, Icono, decimal1, entero, haceCuanto, iniciales, useCarga } from './kit'
+import { Cifra } from './tablero'
+import { BOTON_BLANCO, BOTON_VIOLETA, precioCorto, type ColorPunto } from './estiloApp'
+import { ChipApp as Chip } from './ChipApp'
+import { enDias, esProximo, hoyISO, msEvento } from './contenido'
 import {
-  BarrasDia,
-  Chip,
-  ErrorCarga,
-  Flecha,
-  Icono,
-  Kpi,
-  Vacio,
-  decimal1,
-  entero,
-  haceCuanto,
-  useCarga,
-  type Tono,
-} from './kit'
-import { Anillos, Cifra, Dona, LineaDia, type AnilloDato } from './tablero'
-import { FechaCaja, enDias, esProximo, fechaEvento, hoyISO, msEvento } from './contenido'
-import { definicionTipo, type FuenteAdmin, type Prioridad } from './fuente'
+  definicionTipo,
+  type ComprobanteAdmin,
+  type EventoAdmin,
+  type FuenteAdmin,
+  type Prioridad,
+  type ReporteAdmin,
+} from './fuente'
 
-const MESES = [
-  '',
-  'ene',
-  'feb',
-  'mar',
-  'abr',
-  'may',
-  'jun',
-  'jul',
-  'ago',
-  'sep',
-  'oct',
-  'nov',
-  'dic',
-]
-const TONO_PRIORIDAD: Record<Prioridad, Tono> = { alta: 'bad', media: 'pri', baja: 'info' }
-
-function saludo(h = new Date().getHours()) {
-  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'
-}
+/*
+ * Inicio del panel con el estilo de la app de usuario: saludo con titulo Anton, lo que espera por
+ * el admin arriba (SOS, casos y pagos), el mapa en vivo como portada, la semana con pestanas,
+ * los proximos eventos con su portada y la cola de moderacion. Todo en Tailwind con los tokens
+ * c2 de la app, asi funciona en modo claro y oscuro.
+ */
 
 const suma = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
-/** Meta semanal: 10 % mas que la semana anterior. */
-const meta = (anterior: number) => Math.max(1, Math.round(anterior * 1.1))
-const orden = (n: number) => ({ '--e': n }) as CSSProperties
+const primerNombre = (n: string) => n.trim().split(/\s+/)[0] || n
 
-/**
- * Resumen en forma de tablero: una tarjeta principal con el pulso de Loja, anillos de la semana
- * frente a la anterior, la cola por prioridad, cuatro cifras, dos graficos por dia, la comunidad,
- * el mapa real y la cola de casos. Las tarjetas entran escalonadas y las cifras cuentan; con
- * "reducir movimiento" todo aparece quieto.
- */
-export function Resumen({
-  f,
-  nombre,
-  sufijo = '',
-  secciones,
-}: {
-  f: FuenteAdmin
-  nombre: string
-  sufijo?: string
-  /** Destinos del panel para el lanzador movil (las 9 secciones a la vista). */
-  secciones?: Destino[]
-}) {
-  const { href, ir } = useEnlaces()
+const COLOR_PRIORIDAD: Record<Prioridad, ColorPunto> = {
+  alta: 'peligro',
+  media: 'violeta',
+  baja: 'gris',
+}
+const NOMBRE_PRIORIDAD: Record<Prioridad, string> = { alta: 'Alta', media: 'Media', baja: 'Baja' }
+
+function Titulo({ children, accion }: { children: ReactNode; accion?: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 mb-3">
+      <h2 className="text-lg font-bold text-text-primary">{children}</h2>
+      {accion}
+    </div>
+  )
+}
+
+export function Resumen({ f, nombre }: { f: FuenteAdmin; nombre: string }) {
   const m = useCarga(() => f.metricas(), [f])
   const cola = useCarga(() => f.reportes(), [f])
   const vivo = useCarga(() => f.enVivo(), [f])
-  const ecu = useCarga(() => f.importacionesEcu(), [f])
   const sos = useCarga(() => f.sos(), [f])
   const serie = useCarga(() => f.estadisticas(enDias(-13), hoyISO()), [f])
   const eventos = useCarga(() => f.eventos(), [f])
-  const rutas = useCarga(() => f.rutas(), [f])
+  const pagos = useCarga(() => f.comprobantes('pendiente'), [f])
+
   const activas = (sos.datos ?? []).filter((a) => a.activa)
-  const siguiente = useMemo(() => siguienteCaso(cola.datos ?? []), [cola.datos])
   const pendientes = useMemo(
     () => (cola.datos ?? []).filter((r) => r.status === 'pendiente'),
     [cola.datos]
   )
-  const porPrioridad = (p: Prioridad) => pendientes.filter((r) => r.prioridad === p).length
-  const altas = porPrioridad('alta')
-  const d = m.datos
-  const ultimo = ecu.datos?.[0]
-  const total = cola.datos ? pendientes.length : (d?.reportes_pendientes ?? 0)
+  const totalCasos = cola.datos ? pendientes.length : (m.datos?.reportes_pendientes ?? 0)
+  const listaPagos = pagos.datos ?? []
+  const esperan =
+    (activas.length > 0 ? 1 : 0) + (totalCasos > 0 ? 1 : 0) + (listaPagos.length > 0 ? 1 : 0)
   const hoy = new Date().toLocaleDateString('es-EC', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   })
-  const dias = serie.datos?.serie ?? []
-  const etiquetaDia = (dia: string) => dia.slice(5).split('-').reverse().join('/')
-  const kmDia = dias.map((s) => ({ etiqueta: etiquetaDia(s.dia), valor: Math.round(s.km) }))
-  const carrerasDia = dias.map((s) => ({ etiqueta: etiquetaDia(s.dia), valor: s.carreras }))
-  // Semana actual frente a una meta: la semana anterior mas un 10 % (los 14 dias de la serie).
-  const esta = dias.slice(-7)
-  const antes = dias.slice(-14, -7)
-  const anillos: AnilloDato[] = [
-    {
-      etiqueta: 'Km',
-      valor: Math.round(suma(esta.map((s) => s.km))),
-      referencia: meta(suma(antes.map((s) => s.km))),
-      unidad: 'km',
-      icono: 'route',
-      tono: 'pri',
-    },
-    {
-      etiqueta: 'Carreras',
-      valor: suma(esta.map((s) => s.carreras)),
-      referencia: meta(suma(antes.map((s) => s.carreras))),
-      icono: 'directions_run',
-      tono: 'bad',
-    },
-    {
-      etiqueta: 'Nuevos',
-      valor: suma(esta.map((s) => s.nuevos)),
-      referencia: meta(suma(antes.map((s) => s.nuevos))),
-      icono: 'person_add',
-      tono: 'info',
-    },
-  ]
-  const activosHoy = dias.length ? dias[dias.length - 1].activos : null
   const proximos = (eventos.datos ?? [])
     .filter((e) => e.published && e.starts_at && esProximo(e))
     .sort((a, b) => msEvento(a) - msEvento(b))
     .slice(0, 2)
-  const topId = serie.datos?.rutas_top?.[0]?.id
-  const ruta = (rutas.datos ?? []).find((r) => r.id === topId) ?? rutas.datos?.[0]
-  const segmentos = [
-    { etiqueta: 'Alta', valor: altas, tono: 'bad' as Tono },
-    { etiqueta: 'Media', valor: porPrioridad('media'), tono: 'pri' as Tono },
-    { etiqueta: 'Baja', valor: porPrioridad('baja'), tono: 'info' as Tono },
-  ]
-  const sinPrioridad = pendientes.length - suma(segmentos.map((s) => s.valor))
-  if (sinPrioridad > 0)
-    segmentos.push({ etiqueta: 'Sin prioridad', valor: sinPrioridad, tono: 'neu' })
 
   return (
-    <div className="adm-dom adm-tablero">
+    <div className="flex flex-col gap-7 pb-4 text-text-primary" data-testid="inicio-admin">
       <ErrorCarga mensaje={m.error} />
 
-      {activas[0] && (
-        <Link
-          to={href('en-vivo', { sos: activas[0].id })}
-          className="adm-alerta adm-tb-entra"
-          style={orden(0)}
-          data-testid="alerta-sos"
-        >
-          <Icono nombre="sos" tam={22} />
-          <span className="adm-grow">
-            <b>SOS activo de {activas[0].nombre}</b>
-            <span className="adm-t2"> · desde {haceCuanto(activas[0].started_at)}</span>
-          </span>
-          <span className="adm-fila" style={{ gap: 6, fontWeight: 700 }}>
-            Ver en el mapa <Flecha tam={16} />
-          </span>
-        </Link>
-      )}
-
-      {secciones && <LanzadorSecciones destinos={secciones} sufijo={sufijo} />}
-
-      <div className="adm-tb">
-        <section
-          className="adm-card adm-tb-card adm-tb-hero adm-tb-entra"
-          style={orden(1)}
-          aria-label="Pulso de Loja"
-        >
-          <div className="adm-tb-hero-txt">
-            <p className="adm-kicker">
-              {saludo()}, {nombre} · {hoy}
-            </p>
-            <h1 className="adm-tb-titulo">
-              Pulso de Loja
-              <span className="adm-tb-insignia" aria-hidden>
-                <Icono nombre="ecg_heart" tam={20} />
-              </span>
-            </h1>
-            <p className="adm-t2 adm-tb-sub">
-              La comunidad sigue en movimiento. Esto es lo que pasa ahora en la ciudad.
-            </p>
-            <div className="adm-tb-mini3">
-              <Link to={href('en-vivo', { capa: 'corredores' })} className="adm-tb-mini">
-                <span className="adm-tb-ico">
-                  <Icono nombre="directions_run" tam={16} />
-                </span>
-                <span className="adm-lbl">Corriendo</span>
-                <b className="adm-num">
-                  {vivo.datos ? <Cifra valor={vivo.datos.corredores.length} /> : '-'}
-                </b>
-                <small className="adm-tb-ok">Ahora</small>
-              </Link>
-              <Link to={href('estadisticas', { rango: 7 })} className="adm-tb-mini">
-                <span className="adm-tb-ico">
-                  <Icono nombre="route" tam={16} />
-                </span>
-                <span className="adm-lbl">Km 7 días</span>
-                <b className="adm-num">
-                  {d ? <Cifra valor={d.km_7d} formato={(n) => decimal1(n)} /> : '-'}
-                </b>
-                <small className="adm-tb-ok">En la ciudad</small>
-              </Link>
-              <Link to={href('estadisticas')} className="adm-tb-mini">
-                <span className="adm-tb-ico">
-                  <Icono nombre="bolt" tam={16} />
-                </span>
-                <span className="adm-lbl">Activos hoy</span>
-                <b className="adm-num">{activosHoy != null ? <Cifra valor={activosHoy} /> : '-'}</b>
-                <small className="adm-tb-ok">Corredores</small>
-              </Link>
-            </div>
-          </div>
-          <div className="adm-tb-hero-vis" aria-hidden>
-            <span className="adm-tb-hero-img" />
-            <svg className="adm-tb-hero-ruta" viewBox="0 0 220 220">
-              <path
-                d="M30 170 C 60 120, 50 90, 95 80 S 150 40, 175 60 S 200 120, 160 150 S 90 190, 70 150"
-                pathLength={1}
-              />
-            </svg>
-            <span className="adm-tb-latido" />
-          </div>
-        </section>
-
-        <section
-          className="adm-card adm-tb-card adm-tb-entra adm-tb-col3"
-          style={orden(2)}
-          aria-label="Actividad semanal"
-        >
-          <div className="adm-tb-cab">
-            <h2 className="adm-h2">Actividad</h2>
-            <span className="adm-tb-pild">
-              <Icono nombre="calendar_today" tam={14} /> 7 días
-            </span>
-          </div>
-          <div className="adm-tb-centro-caja">
-            <Anillos
-              datos={anillos}
-              testId="anillos-semana"
-              centro={<Icono nombre="directions_run" tam={22} />}
-            />
-          </div>
-          <div className="adm-tb-leyenda3">
-            {anillos.map((a, i) => (
-              <span key={a.etiqueta} className={'adm-tb-ley adm-tb-a' + i}>
-                <span className="adm-tb-ley-ico">
-                  <Icono nombre={a.icono} tam={14} />
-                </span>
-                <span className="adm-lbl">{a.etiqueta}</span>
-                <b className="adm-num">
-                  {serie.datos ? <Cifra valor={a.valor} /> : '-'}
-                  <small> / {entero(a.referencia)}</small>
-                </b>
-              </span>
-            ))}
-          </div>
-          <p className="adm-t3 adm-tb-nota">Meta: 10 % más que la semana anterior</p>
-        </section>
-
-        <section
-          className="adm-card adm-tb-card adm-tb-entra adm-tb-col3"
-          style={orden(3)}
-          aria-label="Cola por prioridad"
-        >
-          <div className="adm-tb-cab">
-            <h2 className="adm-h2">Prioridades</h2>
-            <Link to={href('moderacion')} className="adm-tb-pild">
-              Ver cola <Flecha tam={12} />
-            </Link>
-          </div>
-          <div className="adm-tb-centro-caja">
-            <Dona
-              segmentos={segmentos}
-              total={<Cifra valor={total} />}
-              unidad={total === 1 ? 'caso' : 'casos'}
-              testId="dona-prioridad"
-            />
-          </div>
-          <div className="adm-tb-leyenda3">
-            {segmentos.slice(0, 3).map((s) => (
-              <span key={s.etiqueta} className={'adm-tb-ley c-' + s.tono}>
-                <span className="adm-lbl">
-                  <i className="adm-tb-bola" /> {s.etiqueta}
-                </span>
-                <b className="adm-num">
-                  {pendientes.length ? Math.round((s.valor / pendientes.length) * 100) : 0}%
-                </b>
-                <small className="adm-t3">
-                  {s.valor} {s.valor === 1 ? 'caso' : 'casos'}
-                </small>
-              </span>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <div className="adm-kpis adm-tb-kpis" data-testid="kpis">
-        <Kpi
-          etiqueta="Usuarios"
-          valor={d ? <Cifra valor={d.usuarios} /> : '-'}
-          nota={d ? '+' + entero(d.usuarios_7d) + ' en 7 días' : ''}
-          a={href('usuarios')}
-        />
-        <Kpi
-          etiqueta="Carreras 7 días"
-          valor={d ? <Cifra valor={d.carreras_7d} /> : '-'}
-          nota={d ? entero(Math.round(d.carreras_7d / 7)) + ' por día' : ''}
-          a={href('estadisticas', { rango: 7 })}
-        />
-        <Kpi
-          etiqueta="Eventos próximos"
-          valor={d ? <Cifra valor={d.eventos_proximos} /> : '-'}
-          nota="Publicados"
-          tono="pri"
-          a={href('eventos')}
-        />
-        <Kpi
-          etiqueta="Clubes"
-          valor={d ? <Cifra valor={d.clubes} /> : '-'}
-          nota={d ? entero(d.rutas) + ' rutas' : ''}
-          a={href('clubes')}
-        />
-      </div>
-
-      <div className="adm-tb">
-        <section
-          className="adm-card adm-tb-card adm-tb-entra adm-tb-col4"
-          style={orden(4)}
-          aria-label="Kilómetros por día"
-        >
-          <Link
-            to={href('estadisticas')}
-            className="adm-tb-cab"
-            style={{ color: 'inherit', textDecoration: 'none' }}
-            data-testid="km-a-estadisticas"
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold tracking-[0.12em] uppercase text-c2-violeta">
+            {hoy} · Loja
+          </p>
+          <h1 className="font-display uppercase text-[34px] leading-[1.1] lg:text-[46px] mt-1 truncate">
+            Hola, {primerNombre(nombre)}
+          </h1>
+          <p className="text-sm text-text-secondary mt-1" data-testid="esperan">
+            {esperan === 0
+              ? 'Todo está al día por ahora'
+              : `${esperan} ${esperan === 1 ? 'cosa espera' : 'cosas esperan'} por ti hoy · lo demás está en calma`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0 pt-1">
+          <CampanaAdmin f={f} />
+          <span
+            className="hidden lg:flex w-10 h-10 rounded-full bg-gradient-to-br from-c2-morado to-fuchsia-500 text-white text-xs font-bold items-center justify-center"
+            title={nombre}
+            aria-hidden
           >
-            <h2 className="adm-h2">Kilómetros por día</h2>
-            <span className="adm-tb-pild">
-              14 días <Flecha tam={12} />
-            </span>
-          </Link>
-          <p className="adm-tb-grande">
-            <span className="adm-num">
-              {d ? <Cifra valor={d.km_7d} formato={(n) => decimal1(n)} /> : '-'}
-            </span>
-            <span className="adm-t2"> km en 7 días</span>
-          </p>
-          {kmDia.length > 0 ? (
-            <BarrasDia datos={kmDia} alto={120} unidad=" km" llenar testId="km-dia" />
-          ) : (
-            <Vacio
-              titulo={serie.error ? 'No se pudo leer la serie' : 'Sin datos de los últimos días'}
-            />
-          )}
-        </section>
+            {iniciales(nombre)}
+          </span>
+        </div>
+      </header>
 
-        <section
-          className="adm-card adm-tb-card adm-tb-entra adm-tb-col4"
-          style={orden(5)}
-          aria-label="Carreras por día"
-        >
-          <div className="adm-tb-cab">
-            <h2 className="adm-h2">Carreras por día</h2>
-            <span className="adm-tb-pild">14 días</span>
-          </div>
-          <p className="adm-tb-grande">
-            <span className="adm-num">
-              {serie.datos ? <Cifra valor={suma(esta.map((s) => s.carreras))} /> : '-'}
-            </span>
-            <span className="adm-t2"> esta semana</span>
-          </p>
-          {carrerasDia.length > 1 ? (
-            <LineaDia datos={carrerasDia} alto={130} testId="carreras-dia" />
-          ) : (
-            <Vacio titulo="Sin datos de los últimos días" />
-          )}
-        </section>
+      <ParaAtender
+        sos={activas[0]}
+        cola={cola.datos ? pendientes : null}
+        total={totalCasos}
+        pagos={pagos.datos ? listaPagos : null}
+      />
 
-        <section
-          className="adm-card adm-tb-card adm-tb-entra adm-tb-col4"
-          style={orden(6)}
-          aria-label="Comunidad"
-        >
-          <div className="adm-tb-cab">
-            <h2 className="adm-h2">En la comunidad</h2>
-            <Link to={href('eventos')} className="adm-tb-pild">
-              Ver todo <Flecha tam={12} />
-            </Link>
-          </div>
-          <div className="adm-tb-lista">
-            {proximos.map((e) => (
-              <Link key={e.id} to={href('eventos', { evento: e.id })} className="adm-tb-fila">
-                <span
-                  className={'adm-tb-miniatura' + (e.cover_url ? '' : ' neon')}
-                  style={e.cover_url ? { backgroundImage: `url(${e.cover_url})` } : undefined}
-                  aria-hidden
-                >
-                  {!e.cover_url && <FechaCaja iso={e.starts_at} chica />}
-                </span>
-                <span style={{ minWidth: 0 }} className="adm-grow">
-                  <b className="adm-ell" style={{ display: 'block' }}>
-                    {e.title}
-                  </b>
-                  <span className="adm-t3" style={{ fontSize: 12 }}>
-                    {fechaEvento(e.starts_at)}
-                  </span>
-                </span>
-                <Chip tono="pri">Evento</Chip>
-              </Link>
-            ))}
-            {ruta && (
-              <Link to={href('rutas', { ruta: ruta.id })} className="adm-tb-fila">
-                <span className="adm-tb-miniatura trazo" aria-hidden>
-                  <MiniMapa
-                    puntos={ruta.path}
-                    ancho={52}
-                    alto={40}
-                    etiqueta={'Trazado de ' + ruta.name}
-                  />
-                </span>
-                <span style={{ minWidth: 0 }} className="adm-grow">
-                  <b className="adm-ell" style={{ display: 'block' }}>
-                    {ruta.name}
-                  </b>
-                  <span className="adm-t3" style={{ fontSize: 12 }}>
-                    Ruta más corrida · {decimal1(ruta.distance_km)} km
-                  </span>
-                </span>
-                <Chip>Ruta</Chip>
-              </Link>
-            )}
-            <Link
-              to={href('estadisticas#ecu911')}
-              className="adm-tb-fila"
-              aria-label="Importación ECU 911"
-              role="link"
-            >
-              <span className="adm-tb-miniatura ico c-ok" aria-hidden>
-                <Icono nombre="database" tam={18} />
-              </span>
-              <span style={{ minWidth: 0 }} className="adm-grow">
-                <b style={{ display: 'block' }}>
-                  {ultimo ? entero(ultimo.agrupaciones) + ' agrupaciones' : 'Sin cargas'}
-                </b>
-                <span className="adm-t3" style={{ fontSize: 12 }}>
-                  {ultimo
-                    ? 'Datos ECU 911 · ' + MESES[ultimo.mes] + ' ' + ultimo.anio
-                    : (ecu.error ?? 'Datos ECU 911 aún sin cargar')}
-                </span>
-              </span>
-              {ultimo && <Chip tono="ok">Al día</Chip>}
-            </Link>
-          </div>
-        </section>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <LojaAhora
+          corredores={vivo.datos?.corredores ?? []}
+          incidentes={vivo.datos?.incidentes ?? []}
+          cargado={!!vivo.datos}
+          sos={activas}
+        />
+        <TuSemana dias={serie.datos?.serie ?? null} error={!!serie.error} />
       </div>
 
-      <div className="adm-tb">
-        <section
-          className="adm-card adm-tb-card adm-tb-entra adm-tb-col5 adm-ahora"
-          style={orden(7)}
-          aria-label="Loja ahora"
-        >
-          <div className="adm-tb-cab">
-            <h2 className="adm-h2">Loja ahora</h2>
-            <Link to={href('en-vivo')} className="adm-tb-pild">
-              Abrir mapa <Flecha tam={12} />
-            </Link>
-          </div>
-          <div className="adm-mapa-caja adm-ahora-mapa">
-            <MapaAdmin
-              corredores={vivo.datos?.corredores ?? []}
-              incidentes={vivo.datos?.incidentes ?? []}
-              sos={activas.flatMap((a) =>
-                a.lat != null && a.lng != null
-                  ? [{ id: a.id, lat: a.lat, lng: a.lng, titulo: a.nombre }]
-                  : []
-              )}
-              onSos={(id) => ir('en-vivo', { sos: id })}
-              onIncidente={() => ir('en-vivo', { capa: 'incidentes' })}
-              onCorredor={() => ir('en-vivo', { capa: 'corredores' })}
-              etiqueta="Mapa de Loja con corredores visibles, incidentes y SOS"
-            />
-          </div>
-          <div className="adm-ahora-cifras">
-            <Link to={href('en-vivo', { capa: 'corredores' })}>
-              <b className="adm-num c-ok">
-                {vivo.datos ? entero(vivo.datos.corredores.length) : '-'}
-              </b>
-              <span className="adm-lbl">Corriendo</span>
-            </Link>
-            <Link to={href('en-vivo', { capa: 'incidentes' })}>
-              <b className="adm-num c-warn">
-                {vivo.datos ? entero(vivo.datos.incidentes.length) : '-'}
-              </b>
-              <span className="adm-lbl">Incidentes</span>
-            </Link>
-            <Link to={href('en-vivo', { capa: 'sos' })}>
-              <b className={'adm-num ' + (activas.length ? 'c-bad' : '')}>
-                {sos.datos ? entero(sos.datos.length) : '-'}
-              </b>
-              <span className="adm-lbl">SOS 24 h</span>
-            </Link>
-          </div>
-        </section>
-
-        <section
-          className="adm-card adm-tb-card adm-tb-entra adm-tb-col3 adm-tb-banner"
-          style={orden(8)}
-          aria-label="Casos por revisar"
-        >
-          <span className="adm-tb-banner-brillo" aria-hidden />
-          <p className="adm-tb-banner-k">Moderación</p>
-          {altas > 0 && (
-            <Link
-              to={href('moderacion', { prioridad: 'alta' })}
-              className="adm-chip c-pri adm-clic"
-              style={{ alignSelf: 'flex-start' }}
-            >
-              {altas} de prioridad alta
-            </Link>
-          )}
-          <h2 className="adm-disp adm-tb-banner-t">
-            {total > 0 ? (
-              <>
-                Tienes {entero(total)} {total === 1 ? 'caso' : 'casos'} <span>por revisar hoy</span>
-              </>
-            ) : (
-              <>
-                La cola <span>está al día</span>
-              </>
-            )}
-          </h2>
-          <p className="adm-t2" style={{ fontSize: 13, lineHeight: 1.5 }}>
-            {siguiente
-              ? 'El más antiguo: ' +
-                siguiente.resumen +
-                ' (' +
-                idCorto(siguiente) +
-                ', ' +
-                haceCuanto(siguiente.created_at) +
-                ').'
-              : 'Cuando alguien reporte contenido aparecerá aquí.'}
-          </p>
-          <div className="adm-fila adm-envuelve" style={{ marginTop: 'auto', gap: 8 }}>
-            <button
-              type="button"
-              className="adm-btn adm-b-pri"
-              style={{ height: 42 }}
-              disabled={!siguiente}
-              onClick={() => siguiente && ir('moderacion', { caso: siguiente.id })}
-              data-testid="atender-siguiente"
-            >
-              {siguiente ? 'Atender siguiente caso' : 'Sin casos pendientes'}
-              {siguiente && <Icono nombre="arrow_forward" tam={18} />}
-            </button>
-            <Link to={href('moderacion')} className="adm-btn adm-b-sec" style={{ height: 42 }}>
-              Ver la cola
-            </Link>
-          </div>
-        </section>
-
-        <section
-          className="adm-card adm-tb-card adm-tb-entra adm-tb-col4"
-          style={orden(9)}
-          aria-label="Requiere atención"
-        >
-          <div className="adm-tb-cab">
-            <h2 className="adm-h2">Requiere atención</h2>
-            <Link to={href('moderacion')} className="adm-tb-pild">
-              Ver todo <Flecha tam={12} />
-            </Link>
-          </div>
-          {pendientes.length === 0 ? (
-            <Vacio titulo="No hay casos pendientes" />
-          ) : (
-            <ul className="adm-lista">
-              {pendientes.slice(0, 3).map((r) => (
-                <li key={r.id} data-testid="caso-resumen" className="adm-li-clic adm-estira">
-                  <span
-                    className={'adm-sev c-' + (r.prioridad ? TONO_PRIORIDAD[r.prioridad] : 'neu')}
-                  />
-                  <Link
-                    to={href('moderacion', { caso: r.id })}
-                    className="adm-grow adm-estira-a"
-                    style={{ minWidth: 0 }}
-                  >
-                    <b className="adm-ell" style={{ display: 'block', fontSize: 13.5 }}>
-                      {r.resumen}
-                    </b>
-                    <span className="adm-t3" style={{ fontSize: 12 }}>
-                      {definicionTipo(r.target_type).etiqueta} · {motivoDe(r)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <ProximosEventos eventos={proximos} pagos={listaPagos} />
+        <ColaModeracion casos={pendientes.slice(0, 3)} cargando={!cola.datos} />
       </div>
+
       {f.demo && (
-        <p
-          className="adm-t3"
-          style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase' }}
-        >
+        <p className="text-[11px] tracking-[0.1em] uppercase text-text-secondary">
           Datos de ejemplo (solo desarrollo)
         </p>
       )}
     </div>
+  )
+}
+
+/** Lo que espera por el admin: SOS activo (solo si hay), casos de moderacion y pagos. */
+function ParaAtender({
+  sos,
+  cola,
+  total,
+  pagos,
+}: {
+  sos?: { id: string; nombre: string; started_at: string }
+  cola: ReporteAdmin[] | null
+  total: number
+  pagos: ComprobanteAdmin[] | null
+}) {
+  const { href, ir } = useEnlaces()
+  const siguiente = useMemo(() => (cola ? siguienteCaso(cola) : null), [cola])
+  const altas = (cola ?? []).filter((r) => r.prioridad === 'alta').length
+  const masViejo = (pagos ?? []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at))[0]
+  const nPagos = pagos?.length ?? 0
+  const precio = masViejo ? precioCorto(masViejo.precio, masViejo.moneda) : null
+  return (
+    <section aria-label="Para atender">
+      <Titulo
+        accion={
+          <span className="text-xs text-text-secondary">
+            {total + nPagos > 0 ? `${total + nPagos} pendientes` : 'Al día'}
+          </span>
+        }
+      >
+        Para atender
+      </Titulo>
+      <div className={`grid gap-4 ${sos ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+        {sos && (
+          <Link
+            to={href('en-vivo', { sos: sos.id })}
+            data-testid="alerta-sos"
+            className="relative overflow-hidden flex flex-col gap-3 p-4 rounded-[20px] border border-rose-500/60 bg-[radial-gradient(180px_120px_at_100%_0%,rgb(225_29_72/0.45),transparent_70%),linear-gradient(160deg,#3a1226,#24101c)] text-white shadow-[0_18px_40px_-20px_rgb(225_29_72/0.6)]"
+          >
+            <span className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-xl bg-rose-600 flex items-center justify-center shrink-0">
+                <Icono nombre="sos" tam={22} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[10.5px] font-bold tracking-[0.08em] uppercase text-rose-300">
+                  SOS activo · {haceCuanto(sos.started_at)}
+                </span>
+                <span className="block font-display uppercase text-[21px] leading-tight truncate">
+                  {sos.nombre}
+                </span>
+              </span>
+            </span>
+            <span className="text-xs text-rose-100/80">
+              Comparte su ubicación en vivo. Revisa dónde está y llama si hace falta.
+            </span>
+            <span className={`${BOTON_BLANCO} mt-auto w-full`}>Ver en el mapa</span>
+          </Link>
+        )}
+
+        <article
+          aria-label="Casos por revisar"
+          className="flex flex-col gap-3 p-4 rounded-[20px] bg-c2-card border border-c2-linea/70"
+        >
+          <span className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-c2-morado/20 text-c2-violeta flex items-center justify-center shrink-0">
+              <Icono nombre="shield" tam={22} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10.5px] font-bold tracking-[0.08em] uppercase text-c2-violeta">
+                Moderación
+              </span>
+              <span className="block font-display uppercase text-[21px] leading-tight">
+                {total > 0 ? `${entero(total)} ${total === 1 ? 'caso' : 'casos'}` : 'Al día'}
+              </span>
+            </span>
+          </span>
+          <span className="flex flex-wrap gap-2 min-h-6">
+            {altas > 0 && (
+              <Link to={href('moderacion', { prioridad: 'alta' })}>
+                <Chip color="peligro">{altas} de prioridad alta</Chip>
+              </Link>
+            )}
+            {siguiente ? (
+              <Chip color="gris">El más viejo: {haceCuanto(siguiente.created_at)}</Chip>
+            ) : (
+              <Chip color="menta">Nadie reportó nada nuevo</Chip>
+            )}
+          </span>
+          <button
+            type="button"
+            className={`${BOTON_VIOLETA} mt-auto w-full`}
+            disabled={!siguiente}
+            onClick={() => siguiente && ir('moderacion', { caso: siguiente.id })}
+            data-testid="atender-siguiente"
+          >
+            {siguiente ? 'Atender el siguiente' : 'Sin casos pendientes'}
+            {siguiente && <Icono nombre="arrow_forward" tam={18} />}
+          </button>
+        </article>
+
+        <article
+          aria-label="Pagos en revisión"
+          data-testid="pagos-resumen"
+          className="flex flex-col gap-3 p-4 rounded-[20px] bg-c2-card border border-c2-linea/70"
+        >
+          <span className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-amber-300/15 text-amber-300 flex items-center justify-center shrink-0">
+              <Icono nombre="receipt_long" tam={22} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10.5px] font-bold tracking-[0.08em] uppercase text-amber-300">
+                Pagos en revisión
+              </span>
+              <span className="block font-display uppercase text-[21px] leading-tight">
+                {nPagos > 0
+                  ? `${entero(nPagos)} ${nPagos === 1 ? 'comprobante' : 'comprobantes'}`
+                  : 'Al día'}
+              </span>
+            </span>
+          </span>
+          <span className="flex flex-wrap gap-2 min-h-6">
+            {masViejo ? (
+              <>
+                <Chip color="violeta">{masViejo.evento}</Chip>
+                {precio && (
+                  <span className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold bg-amber-300 text-black">
+                    {precio}
+                  </span>
+                )}
+              </>
+            ) : (
+              <Chip color="menta">No hay comprobantes por revisar</Chip>
+            )}
+          </span>
+          <Link
+            to={href('eventos', { vista: 'pagos' })}
+            className={`${BOTON_VIOLETA} mt-auto w-full`}
+          >
+            {nPagos > 0 ? 'Revisar pagos' : 'Ver los pagos'}
+            <Icono nombre="arrow_forward" tam={18} />
+          </Link>
+        </article>
+      </div>
+    </section>
+  )
+}
+
+/** El mapa en vivo armado como la portada de un evento: chips, titulo y cifras en cajitas. */
+function LojaAhora({
+  corredores,
+  incidentes,
+  cargado,
+  sos,
+}: {
+  corredores: { lat: number; lng: number; id?: string; nombre?: string }[]
+  incidentes: { lat: number; lng: number; id?: string }[]
+  cargado: boolean
+  sos: { id: string; nombre: string; lat: number | null; lng: number | null }[]
+}) {
+  const { href, ir } = useEnlaces()
+  const hora = new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })
+  const cifras: { n: string; t: string; color: string; capa: string }[] = [
+    {
+      n: cargado ? entero(corredores.length) : '-',
+      t: 'corriendo',
+      color: 'text-c2-menta',
+      capa: 'corredores',
+    },
+    {
+      n: cargado ? entero(incidentes.length) : '-',
+      t: incidentes.length === 1 ? 'incidente' : 'incidentes',
+      color: 'text-amber-300',
+      capa: 'incidentes',
+    },
+    { n: entero(sos.length), t: 'SOS', color: 'text-rose-400', capa: 'sos' },
+  ]
+  return (
+    <section
+      aria-label="Loja ahora"
+      className="relative min-h-[300px] lg:min-h-[340px] rounded-[22px] overflow-hidden border border-white/10 bg-[#0d1422]"
+    >
+      <div className="absolute inset-0">
+        <MapaAdmin
+          corredores={corredores}
+          incidentes={incidentes}
+          sos={sos.flatMap((a) =>
+            a.lat != null && a.lng != null
+              ? [{ id: a.id, lat: a.lat, lng: a.lng, titulo: a.nombre }]
+              : []
+          )}
+          onSos={(id) => ir('en-vivo', { sos: id })}
+          onIncidente={() => ir('en-vivo', { capa: 'incidentes' })}
+          onCorredor={() => ir('en-vivo', { capa: 'corredores' })}
+          etiqueta="Mapa de Loja con corredores visibles, incidentes y SOS"
+        />
+      </div>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#060912] via-[#060912]/80 to-transparent"
+      />
+      <div className="absolute top-3.5 left-3.5 flex gap-2">
+        <Chip color="menta" sobreFoto>
+          En vivo
+        </Chip>
+        {sos.length > 0 && (
+          <span className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold bg-rose-600 text-white">
+            {sos.length} SOS
+          </span>
+        )}
+      </div>
+      <Link
+        to={href('en-vivo')}
+        aria-label="Abrir el mapa en vivo"
+        className="absolute top-3 right-3 w-10 h-10 rounded-xl bg-black/55 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"
+      >
+        <Icono nombre="open_in_full" tam={18} />
+      </Link>
+      <div className="absolute inset-x-4 bottom-7 text-white">
+        <p className="text-[10.5px] font-bold tracking-[0.1em] uppercase text-white/85">
+          Ahora en la ciudad · {hora}
+        </p>
+        <h2 className="font-display uppercase text-[34px] lg:text-[42px] leading-none mt-1">
+          Loja ahora
+        </h2>
+        <div className="flex items-end justify-between gap-3 mt-3">
+          <div className="flex gap-2" data-testid="cifras-ahora">
+            {cifras.map((c) => (
+              <Link
+                key={c.capa}
+                to={href('en-vivo', { capa: c.capa })}
+                className="flex flex-col items-center justify-center w-[62px] h-14 rounded-xl bg-black/55 backdrop-blur-md border border-white/15"
+              >
+                <span className={`font-display text-[24px] leading-none ${c.color}`}>{c.n}</span>
+                <span className="text-[10px] text-white/75 mt-1">{c.t}</span>
+              </Link>
+            ))}
+          </div>
+          <Link to={href('en-vivo')} className={`${BOTON_BLANCO} h-10 px-4 shrink-0`}>
+            Abrir el mapa
+          </Link>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+type Medida = 'km' | 'carreras' | 'nuevos'
+const MEDIDAS: { id: Medida; etiqueta: string; unidad: string }[] = [
+  { id: 'km', etiqueta: 'Km', unidad: 'km' },
+  { id: 'carreras', etiqueta: 'Carreras', unidad: 'carreras' },
+  { id: 'nuevos', etiqueta: 'Nuevos', unidad: 'nuevos' },
+]
+const LETRA_DIA = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+
+/** La semana con pestanas Km, Carreras y Nuevos: total, cambio y barras de 14 dias. */
+function TuSemana({
+  dias,
+  error,
+}: {
+  dias: { dia: string; km: number; carreras: number; nuevos: number }[] | null
+  error: boolean
+}) {
+  const [medida, setMedida] = useState<Medida>('km')
+  const { href } = useEnlaces()
+  const valores = (dias ?? []).map((d) => ({ dia: d.dia, v: d[medida] }))
+  const esta = valores.slice(-7)
+  const antes = valores.slice(-14, -7)
+  const total = suma(esta.map((x) => x.v))
+  const previo = suma(antes.map((x) => x.v))
+  const cambio = previo > 0 ? Math.round(((total - previo) / previo) * 100) : null
+  const max = Math.max(1, ...valores.map((x) => x.v))
+  const def = MEDIDAS.find((x) => x.id === medida)!
+  const rango =
+    esta.length > 0
+      ? `${fechaCorta(esta[0].dia)} – ${fechaCorta(esta[esta.length - 1].dia)}`
+      : 'Últimos 7 días'
+  const formato = (n: number) => (medida === 'km' ? decimal1(n) : entero(Math.round(n)))
+  return (
+    <section
+      aria-label="Tu semana"
+      className="flex flex-col p-4 lg:p-5 rounded-[22px] bg-c2-card border border-c2-linea/70"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <Link
+          to={href('estadisticas', { rango: 7 })}
+          className="font-display uppercase text-[22px]"
+        >
+          Tu semana
+        </Link>
+        <span className="text-xs text-text-secondary">{rango}</span>
+      </div>
+      <div
+        role="tablist"
+        aria-label="Medida de la semana"
+        className="grid grid-cols-3 gap-1 p-1 mt-3 rounded-full bg-c2-bg/70 border border-c2-linea/60"
+      >
+        {MEDIDAS.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            role="tab"
+            aria-selected={medida === x.id}
+            onClick={() => setMedida(x.id)}
+            className={`h-8 rounded-full text-[12.5px] transition-colors ${
+              medida === x.id
+                ? 'bg-c2-morado/30 border border-c2-violeta/50 text-text-primary font-bold'
+                : 'border border-transparent text-text-secondary font-medium'
+            }`}
+          >
+            {x.etiqueta}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-end justify-between gap-3 mt-4">
+        <p className="flex items-baseline gap-1.5" data-testid="total-semana">
+          <span className="font-display text-[40px] leading-none">
+            {dias ? <Cifra valor={total} formato={formato} /> : '-'}
+          </span>
+          <span className="text-sm font-bold text-text-secondary">{def.unidad}</span>
+        </p>
+        {cambio != null && (
+          <Chip color={cambio >= 0 ? 'menta' : 'peligro'}>
+            {cambio >= 0 ? '+' : ''}
+            {cambio} % vs la anterior
+          </Chip>
+        )}
+      </div>
+      {valores.length > 0 ? (
+        <div className="mt-4 flex-1 flex flex-col">
+          <div
+            role="img"
+            aria-label={`${def.etiqueta} por día en los últimos 14 días: ${valores
+              .map((x) => formato(x.v))
+              .join(', ')}`}
+            className="flex-1 min-h-[110px] flex items-end gap-1.5"
+            data-testid="barras-semana"
+          >
+            {valores.map((x, i) => (
+              <span
+                key={x.dia}
+                className={`flex-1 rounded-md ${
+                  i >= valores.length - 7
+                    ? 'bg-gradient-to-t from-c2-morado to-fuchsia-500'
+                    : 'bg-text-primary/15'
+                }`}
+                style={{ height: `${Math.max(4, (x.v / max) * 100)}%` }}
+              />
+            ))}
+          </div>
+          <div aria-hidden className="flex gap-1.5 mt-1.5">
+            {valores.map((x, i) => (
+              <span
+                key={x.dia}
+                className={`flex-1 text-center text-[10px] ${
+                  i >= valores.length - 7 ? 'text-text-secondary' : 'text-text-secondary/50'
+                }`}
+              >
+                {LETRA_DIA[new Date(x.dia + 'T12:00:00').getDay()]}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="mt-6 text-sm text-text-secondary">
+          {error ? 'No se pudo leer la semana.' : dias ? 'Sin datos de los últimos días.' : ''}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function fechaCorta(dia: string) {
+  return new Date(dia + 'T12:00:00').toLocaleDateString('es-EC', {
+    weekday: 'short',
+    day: 'numeric',
+  })
+}
+
+/** Los dos proximos eventos con su portada, la fecha en cajita y los pagos por revisar. */
+function ProximosEventos({
+  eventos,
+  pagos,
+}: {
+  eventos: EventoAdmin[]
+  pagos: ComprobanteAdmin[]
+}) {
+  const { href } = useEnlaces()
+  return (
+    <section aria-label="Próximos eventos">
+      <Titulo
+        accion={
+          <Link to={href('eventos')} className="text-[13px] font-bold text-c2-violeta">
+            Ver todos
+          </Link>
+        }
+      >
+        Próximos eventos
+      </Titulo>
+      {eventos.length === 0 ? (
+        <p className="p-5 rounded-[20px] bg-c2-card border border-c2-linea/70 text-sm text-text-secondary">
+          No hay eventos publicados por venir.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          {eventos.map((e) => (
+            <PortadaEvento
+              key={e.id}
+              evento={e}
+              pagos={pagos.filter((p) => p.event_id === e.id).length}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function PortadaEvento({ evento: e, pagos }: { evento: EventoAdmin; pagos: number }) {
+  const { href } = useEnlaces()
+  const fecha = e.starts_at ? new Date(e.starts_at) : null
+  const dia = fecha
+    ?.toLocaleDateString('es-EC', { weekday: 'short' })
+    .replace('.', '')
+    .toUpperCase()
+  const hora = fecha?.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })
+  const precio = e.es_pagado ? precioCorto(e.precio ?? null, e.moneda) : null
+  return (
+    <Link
+      to={href('eventos', { evento: e.id })}
+      aria-label={`Ver ${e.title}`}
+      data-testid="evento-resumen"
+      className="group relative block aspect-[4/5] rounded-[20px] overflow-hidden border border-white/10 text-white"
+    >
+      {e.cover_url ? (
+        <img
+          src={e.cover_url}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+      ) : (
+        <span
+          aria-hidden
+          className="absolute inset-0 bg-[radial-gradient(90%_60%_at_70%_20%,rgb(168_85_247/0.45),transparent_65%),radial-gradient(70%_50%_at_20%_0%,rgb(236_72_153/0.35),transparent_60%),linear-gradient(180deg,#1d0b26,#0a050d)]"
+        />
+      )}
+      <span
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-[65%] bg-gradient-to-t from-black/95 via-black/60 to-transparent"
+      />
+      {fecha && (
+        <span className="absolute top-3 left-3 inline-flex flex-col items-center justify-center w-10 h-12 rounded-lg bg-black/55 backdrop-blur-md border border-white/15 leading-none">
+          <span className="text-[9.5px] font-bold tracking-wider text-violet-200">{dia}</span>
+          <span className="font-display text-[20px] mt-0.5">{fecha.getDate()}</span>
+        </span>
+      )}
+      <span className="absolute top-3 right-3">
+        {pagos > 0 ? (
+          <span className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold bg-amber-300 text-black">
+            {pagos} {pagos === 1 ? 'pago' : 'pagos'}
+          </span>
+        ) : precio ? (
+          <span className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold bg-amber-300 text-black">
+            {precio}
+          </span>
+        ) : (
+          <Chip color="menta" sobreFoto>
+            Gratis
+          </Chip>
+        )}
+      </span>
+      <span className="absolute inset-x-3 bottom-3">
+        <span className="block font-display uppercase text-[20px] lg:text-[22px] leading-[1.05] line-clamp-2">
+          {e.title}
+        </span>
+        <span className="block text-[11px] text-white/80 mt-1 truncate">
+          {[hora, e.location].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+    </Link>
+  )
+}
+
+const ICONO_TIPO: Record<string, string> = {
+  post: 'image',
+  usuario: 'person',
+  comentario: 'chat_bubble',
+  evento: 'event',
+  incidente: 'warning',
+}
+
+/** Los tres casos mas urgentes con su prioridad y el boton Revisar. */
+function ColaModeracion({ casos, cargando }: { casos: ReporteAdmin[]; cargando: boolean }) {
+  const { href } = useEnlaces()
+  return (
+    <section aria-label="Cola de moderación">
+      <Titulo
+        accion={
+          <Link to={href('moderacion')} className="text-[13px] font-bold text-c2-violeta">
+            Ver la cola
+          </Link>
+        }
+      >
+        Cola de moderación
+      </Titulo>
+      {casos.length === 0 ? (
+        <p className="p-5 rounded-[20px] bg-c2-card border border-c2-linea/70 text-sm text-text-secondary">
+          {cargando ? 'Cargando casos...' : 'No hay casos pendientes.'}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2.5">
+          {casos.map((r) => {
+            const color = r.prioridad ? COLOR_PRIORIDAD[r.prioridad] : 'gris'
+            return (
+              <li key={r.id} data-testid="caso-resumen">
+                <Link
+                  to={href('moderacion', { caso: r.id })}
+                  className="flex items-center gap-3 p-2.5 pr-3 rounded-2xl bg-c2-card border border-c2-linea/70 hover:border-c2-violeta/40 transition-colors"
+                >
+                  <span
+                    className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                      color === 'peligro'
+                        ? 'bg-rose-500/15 text-rose-400'
+                        : 'bg-c2-morado/20 text-c2-violeta'
+                    }`}
+                  >
+                    <Icono nombre={ICONO_TIPO[r.target_type] ?? 'flag'} tam={20} />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[13.5px] font-bold truncate">{r.resumen}</span>
+                    <span className="block text-[11.5px] text-text-secondary truncate">
+                      {definicionTipo(r.target_type).etiqueta} · {motivoDe(r)} ·{' '}
+                      {haceCuanto(r.created_at)}
+                    </span>
+                  </span>
+                  {r.prioridad && (
+                    <span className="hidden sm:inline-flex">
+                      <Chip color={color}>{NOMBRE_PRIORIDAD[r.prioridad]}</Chip>
+                    </span>
+                  )}
+                  <span className="inline-flex items-center h-7 px-3 rounded-full bg-gradient-to-r from-c2-morado to-fuchsia-500 text-white text-[11.5px] font-bold">
+                    Revisar
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
   )
 }

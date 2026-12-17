@@ -45,7 +45,26 @@ export function validarEvento(e: Partial<EventoAdmin>): Errores {
       x.precio = 'El precio admite hasta dos decimales.'
   }
   if (largo(e.pago_instrucciones) > 1000)
-    x.pago_instrucciones = 'Las instrucciones de pago admiten hasta 1000 caracteres.'
+    x.pago_instrucciones = 'Las notas de pago admiten hasta 1000 caracteres.'
+  const fuente = (e.source_url ?? '').trim()
+  if (fuente && (!/^https:\/\//i.test(fuente) || fuente.length > 500))
+    x.source_url = 'El enlace debe empezar con https:// y tener hasta 500 caracteres.'
+  if (e.es_pagado) Object.assign(x, validarCuenta(e))
+  return x
+}
+
+/** Cuenta para transferir (events_pago_datos_check de 060). Todos los campos son opcionales. */
+export function validarCuenta(e: Partial<EventoAdmin>): Errores {
+  const x: Errores = {}
+  const t = (s: string | null | undefined) => s?.trim() ?? ''
+  if (t(e.pago_banco).length > 80) x.pago_banco = 'El banco admite hasta 80 caracteres.'
+  const numero = t(e.pago_numero_cuenta)
+  if (numero && !/^[0-9 -]{4,30}$/.test(numero))
+    x.pago_numero_cuenta = 'El número de cuenta lleva de 4 a 30 dígitos, espacios o guiones.'
+  if (t(e.pago_titular).length > 120) x.pago_titular = 'El titular admite hasta 120 caracteres.'
+  const id = t(e.pago_identificacion)
+  if (id && !/^[0-9]{10,13}$/.test(id))
+    x.pago_identificacion = 'La cédula o el RUC lleva de 10 a 13 dígitos.'
   return x
 }
 

@@ -102,6 +102,14 @@ data class EventoAdmin(
     val precio: Double? = null,
     val moneda: String = "USD",
     val pagoInstrucciones: String = "",
+    /** Migracion 060: cuenta para transferir en campos separados (todos opcionales). */
+    val pagoBanco: String = "",
+    /** "ahorros", "corriente" o vacio. */
+    val pagoTipoCuenta: String = "",
+    val pagoNumeroCuenta: String = "",
+    val pagoTitular: String = "",
+    /** Cedula o RUC del titular. */
+    val pagoIdentificacion: String = "",
 )
 
 /** Fila de admin_comprobantes (058): comprobante de pago de un corredor para un evento. */
@@ -119,6 +127,9 @@ data class ComprobanteAdmin(
     val estado: String,
     val motivo: String?,
     val creadoEn: String?,
+    /** Cuando se aprobo o rechazo (revisado_at); null si sigue pendiente. */
+    val revisadoEn: String? = null,
+    val avatarUrl: String? = null,
 )
 
 data class RutaAdmin(

@@ -729,19 +729,33 @@ export function SubNav({
   etiqueta: string
 }) {
   return (
-    <div className="adm-subnav" role="tablist" aria-label={etiqueta}>
-      {items.map((it) => (
-        <Link
-          key={it.id}
-          to={it.a}
-          role="tab"
-          aria-selected={it.id === activo}
-          data-testid={`subnav-${it.id}`}
-        >
-          {it.etiqueta}
-          {it.cuenta != null && <span className="adm-subnav-n">{entero(it.cuenta)}</span>}
-        </Link>
-      ))}
+    <div
+      className="inline-flex max-w-full overflow-x-auto gap-1 p-1 rounded-full bg-c2-card border border-c2-linea/60 [scrollbar-width:none]"
+      role="tablist"
+      aria-label={etiqueta}
+    >
+      {items.map((it) => {
+        const sel = it.id === activo
+        return (
+          <Link
+            key={it.id}
+            to={it.a}
+            role="tab"
+            aria-selected={sel}
+            data-testid={`subnav-${it.id}`}
+            className={`shrink-0 inline-flex items-center gap-2 h-9 px-4 rounded-full text-[13px] font-bold no-underline transition-colors ${
+              sel
+                ? 'bg-c2-morado/25 border border-c2-morado/60 text-text-primary'
+                : 'border border-transparent text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            {it.etiqueta}
+            {it.cuenta != null && (
+              <span className="text-[11px] text-c2-muted">{entero(it.cuenta)}</span>
+            )}
+          </Link>
+        )
+      })}
     </div>
   )
 }
