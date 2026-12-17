@@ -268,6 +268,39 @@ describe('panel de administración', () => {
     expect(screen.getByTestId('capa-mapa')).toHaveTextContent('incidentes de corredores')
   })
 
+  it('SOS y en vivo enlaza el perfil de quien pidio ayuda y lleva el SOS al mapa', async () => {
+    renderRuta('/admin/en-vivo?sos=s1&demo')
+    const detalle = await screen.findByTestId('detalle-sos')
+    await waitFor(() => expect(detalle).toHaveTextContent('Andrea Montaño'))
+    expect(within(detalle).getByTestId('sos-ver-perfil').getAttribute('href')).toBe(
+      '/admin/usuarios?usuario=u0&demo'
+    )
+    fireEvent.click(within(detalle).getByRole('button', { name: 'Ver en el mapa' }))
+    expect(screen.getByTestId('capa-mapa')).toHaveTextContent('alertas SOS en 24 h')
+  })
+
+  it('SOS y en vivo en el telefono abre el SOS a pantalla completa y vuelve a la lista', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      renderRuta('/admin/en-vivo?demo')
+      const [fila] = await screen.findAllByTestId('fila-sos')
+      expect(screen.queryByTestId('detalle-sos')).not.toBeInTheDocument()
+      fireEvent.click(fila)
+      const sos = await screen.findByRole('dialog', { name: 'SOS de Andrea Montaño' })
+      expect(sos).toHaveAttribute('data-testid', 'detalle-sos')
+      expect(within(sos).getByRole('link', { name: 'Ver perfil' })).toBeInTheDocument()
+      fireEvent.click(within(sos).getByRole('button', { name: 'Volver a la lista' }))
+      await waitFor(() => expect(screen.queryByTestId('detalle-sos')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('moderacion abre el caso de ?caso= y enlaza la ficha del usuario reportado', async () => {
     const caso = (await fuenteDemo().reportes()).find((r) => r.resumen === 'Richard Carapaz')!
     renderRuta(`/admin/moderacion?caso=${caso.id}&demo`)
