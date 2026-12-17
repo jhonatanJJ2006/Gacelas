@@ -13,7 +13,7 @@ test.describe('Correr con GPS simulado', () => {
   }) => {
     test.setTimeout(90_000)
     await page.getByTestId('acceso-correr').click()
-    await expect(page.getByText('GPS Activado')).toBeVisible()
+    await expect(page.getByTestId('estado-gps')).toHaveText(/GPS listo/)
     await page.getByRole('button', { name: 'Comenzar carrera' }).click()
     await page.getByRole('button', { name: 'Aceptar y empezar' }).click()
     await expect(page).toHaveURL(/\/correr\/en-curso/)

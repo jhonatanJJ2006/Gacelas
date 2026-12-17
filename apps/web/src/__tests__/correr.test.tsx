@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fijarEstado } from '../app/estado'
 import { descartarCarrera, tracker } from '../contexts/actividad/application/carreraStore'
 import { useActividad } from '../contexts/actividad/application/estado'
+import { useIdentidad } from '../contexts/identidad/api'
 import { instalarGpsFalso, prepararApp, renderRuta } from '../test/utils'
 
 describe('grabar una carrera con GPS', () => {
@@ -31,8 +32,7 @@ describe('grabar una carrera con GPS', () => {
 
   it('Correr muestra la señal del GPS y empieza la carrera', async () => {
     renderRuta('/correr')
-    expect(await screen.findByText('GPS Activado')).toBeInTheDocument()
-    expect(screen.getByText(/Señal fuerte/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('estado-gps')).toHaveTextContent('GPS listo · ± 5 m'))
     await userEvent.click(screen.getByRole('button', { name: 'Comenzar carrera' }))
     expect(await screen.findByText('En curso')).toBeInTheDocument()
     expect(gps.geo.watchPosition).toHaveBeenCalled()
@@ -41,12 +41,44 @@ describe('grabar una carrera con GPS', () => {
   it('cuenta regresiva de ajustes antes de arrancar el GPS', async () => {
     fijarEstado((s) => ({ ajustes: { ...s.ajustes, cuentaRegresivaSeg: 3 } }))
     renderRuta('/correr')
-    await screen.findByText('GPS Activado')
+    await waitFor(() => expect(screen.getByTestId('estado-gps')).toHaveTextContent('GPS listo'))
     await userEvent.click(screen.getByRole('button', { name: 'Comenzar carrera' }))
     expect(screen.getByTestId('cuenta-regresiva')).toHaveTextContent('3')
     expect(gps.geo.watchPosition).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Empezar ya' }))
     expect(await screen.findByText('En curso')).toBeInTheDocument()
+  })
+
+  it('elige el modo, el objetivo y la cuenta antes de correr, y sigue el objetivo en carrera', async () => {
+    renderRuta('/correr')
+    await screen.findByTestId('listo-para-correr')
+    await userEvent.click(screen.getByRole('radio', { name: /Libre/ }))
+    expect(screen.getByTestId('panel-libre')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Comenzar carrera' })).toHaveTextContent('Empezar')
+
+    await userEvent.click(screen.getByRole('radio', { name: /Objetivo/ }))
+    expect(screen.getByTestId('objetivo-valor')).toHaveTextContent('6 km')
+    await userEvent.click(screen.getByRole('button', { name: 'Más' }))
+    expect(screen.getByTestId('objetivo-valor')).toHaveTextContent('7 km')
+    expect(screen.getByRole('button', { name: 'Comenzar carrera' })).toHaveTextContent('Empezar · 7 km')
+    await userEvent.click(screen.getByRole('radio', { name: 'Tiempo' }))
+    expect(screen.getByTestId('objetivo-valor')).toHaveTextContent('30 min')
+    await userEvent.click(screen.getByRole('button', { name: 'Menos' }))
+    expect(screen.getByTestId('objetivo-valor')).toHaveTextContent('25 min')
+    expect(useIdentidad.getState().ajustes.objetivoTipo).toBe('tiempo')
+    expect(useIdentidad.getState().ajustes.objetivoValor).toBe(1500)
+
+    // La cuenta va de sin cuenta a 3, 5 y 10 s.
+    expect(screen.getByTestId('correr-cuenta')).toHaveTextContent('YA')
+    await userEvent.click(screen.getByTestId('correr-cuenta'))
+    expect(useIdentidad.getState().ajustes.cuentaRegresivaSeg).toBe(3)
+    await userEvent.click(screen.getByTestId('correr-cuenta'))
+    expect(useIdentidad.getState().ajustes.cuentaRegresivaSeg).toBe(5)
+    fijarEstado((s) => ({ ajustes: { ...s.ajustes, cuentaRegresivaSeg: 0 } }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Comenzar carrera' }))
+    await screen.findByText('En curso')
+    expect(screen.getByTestId('objetivo-carrera')).toHaveTextContent('Faltan 25:00')
   })
 
   it('Correr avisa si el GPS falla', async () => {
