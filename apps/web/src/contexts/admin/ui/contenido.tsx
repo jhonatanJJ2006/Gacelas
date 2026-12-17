@@ -1,7 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { consultarSeguridadDeRuta, type Nivel } from '../../seguridad'
-import { Chip, type Tono } from './kit'
-import type { EventoAdmin, FuenteAdmin } from './fuente'
+import type { ReactNode } from 'react'
+import type { EventoAdmin } from './fuente'
 
 /* Piezas compartidas por las secciones Rutas, Eventos y Clubes. */
 
@@ -52,46 +50,6 @@ export function FechaCaja({ iso, chica }: { iso: string | null; chica?: boolean 
       <b>{fecha.getDate()}</b>
       <small>{fecha.toLocaleDateString('es-EC', { month: 'short' }).replace('.', '')}</small>
     </span>
-  )
-}
-
-const NIVEL_ORDEN: Nivel[] = ['bajo', 'medio', 'alto']
-const NIVEL_TONO: Record<Nivel, Tono> = { bajo: 'ok', medio: 'warn', alto: 'bad' }
-
-/** Nivel de riesgo del peor dia segun el indice de seguridad (ECU 911 y reportes de corredores). */
-export function SeguridadRuta({ id, f }: { id: string; f: FuenteAdmin }) {
-  const [nivel, setNivel] = useState<Nivel | null | undefined>(undefined)
-  useEffect(() => {
-    let vivo = true
-    // Los datos de ejemplo traen su propio nivel: el modo demo no consulta el servidor.
-    const consulta: Promise<Nivel | null> = f.seguridadRuta
-      ? f.seguridadRuta(id)
-      : consultarSeguridadDeRuta(id).then((z) => {
-          const niveles = (z?.dias ?? []).map((d) => NIVEL_ORDEN.indexOf(d.nivel))
-          return niveles.length ? NIVEL_ORDEN[Math.max(...niveles)] : null
-        })
-    consulta.then(
-      (n) => vivo && setNivel(n),
-      () => vivo && setNivel(null)
-    )
-    return () => {
-      vivo = false
-    }
-  }, [id, f])
-  if (nivel === undefined) return <span className="adm-t3">Cargando</span>
-  if (nivel === null)
-    return (
-      <span className="adm-t3" title="La ruta no tiene datos de seguridad del ECU 911 todavía.">
-        Sin datos
-      </span>
-    )
-  return (
-    <Chip
-      tono={NIVEL_TONO[nivel]}
-      titulo="Nivel del peor día de la semana. Fuente: ECU 911 y reportes de corredores."
-    >
-      Peor día: {nivel}
-    </Chip>
   )
 }
 
