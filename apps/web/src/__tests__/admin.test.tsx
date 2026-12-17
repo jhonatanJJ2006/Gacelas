@@ -634,6 +634,25 @@ describe('panel de administración', () => {
     expect(screen.queryAllByRole('button', { name: 'Ver detalle' })).toHaveLength(0)
   })
 
+  it('rachas destaca quien se corta hoy y publicaciones abre el menu de cada post', async () => {
+    renderRuta('/admin/usuarios?vista=rachas&demo')
+    const kpis = await screen.findByTestId('rachas-kpis')
+    await waitFor(() => expect(kpis).toHaveTextContent('Se cortan hoy2'))
+    const ranking = screen.getByTestId('rachas-ranking')
+    expect(within(ranking).getAllByRole('button').length).toBeGreaterThan(2)
+    renderRuta('/admin/usuarios?vista=publicaciones&demo')
+    const posts = await screen.findAllByTestId('publicacion')
+    const resumen = screen.getByRole('complementary', { name: 'Resumen del feed' })
+    await waitFor(() => expect(resumen).toHaveTextContent('Publicaciones' + posts.length))
+    const opciones = within(posts[0]).getByRole('button', { name: 'Opciones de la publicación' })
+    fireEvent.click(opciones)
+    expect(opciones).toHaveAttribute('aria-expanded', 'true')
+    const menu = within(posts[0]).getByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: 'Eliminar publicación' })).toBeInTheDocument()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Eliminar publicación' }))
+    expect(await screen.findByText('¿Eliminar la publicación?')).toBeInTheDocument()
+  })
+
   it('estadisticas usa ?rango= y baja a #ecu911', async () => {
     const bajar = vi.fn()
     Element.prototype.scrollIntoView = bajar
