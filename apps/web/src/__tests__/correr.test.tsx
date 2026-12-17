@@ -87,7 +87,7 @@ describe('grabar una carrera con GPS', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Bien' }))
     expect(screen.getByRole('radio', { name: 'Bien' })).toHaveAttribute('aria-checked', 'true')
     await userEvent.click(screen.getByRole('checkbox'))
-    await userEvent.click(screen.getByRole('button', { name: /guardar carrera/i }))
+    await userEvent.click(screen.getByRole('button', { name: /guardar (carrera|y publicar)/i }))
     // Al guardar se vuelve a Inicio con el aviso; la carrera queda en el perfil.
     expect(await screen.findByText('Carrera guardada en tu perfil')).toBeInTheDocument()
     expect(useActividad.getState().carreras).toHaveLength(1)
