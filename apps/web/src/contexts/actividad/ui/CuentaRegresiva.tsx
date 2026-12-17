@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { sonarSilbato, sonarTic, vibrarCuenta } from './sonidoCuenta'
 
@@ -12,8 +12,8 @@ export function textoCuenta(n: number): string {
 }
 
 /**
- * Altura (en % de la pantalla) de la banda diagonal: sube un poco con cada numero para que la
- * cuenta se sienta como avance. Va de 58 % (primer numero) a 42 % (ultimo numero).
+ * Altura (en % de la pantalla) de la banda diagonal en cada numero: va de 58 % (primer numero) a
+ * 42 % (ultimo numero). La animacion cr-banda recorre esa misma subida de forma continua.
  */
 export function alturaBanda(total: number, n: number): number {
   if (total <= 1) return 50
@@ -39,15 +39,32 @@ const CORTE =
 const NUMERO =
   'font-display leading-none whitespace-nowrap -skew-x-[11deg] text-[clamp(150px,44vw,280px)]'
 
+/** Punto de la pantalla (px) desde el que nace la cuenta: el centro del boton Empezar. */
+export interface OrigenCuenta {
+  x: number
+  y: number
+}
+
 /**
- * Cuenta regresiva previa a la carrera (3, 2, 1, ¡YA!). Pantalla completa oscura con las rayas de
- * Gacelas, numero gigante en cursiva que entra desde la derecha, el anterior sale desenfocado por
- * la izquierda, lineas de velocidad y una banda morada que sube cada segundo. En el "¡YA!" toda la
- * pantalla se vuelve morada. Tic y vibracion corta por numero; silbato y vibracion larga al
- * arrancar. Los tiempos se miden desde el inicio (sin acumular desfase) y la capa va en un portal
- * sobre el body. Con "reducir movimiento" los numeros cambian sin animar.
+ * Cuenta regresiva previa a la carrera (3, 2, 1, ¡YA!). Nace en un circulo que se abre desde el
+ * boton Empezar (`origen`) y tapa la pantalla de antes de correr. Fondo oscuro con las rayas de
+ * Gacelas, numero gigante en cursiva que entra desde la derecha y sigue derivando despacio todo su
+ * segundo, el anterior sale por la izquierda sin desenfoque, lineas de velocidad, una banda morada
+ * que sube de forma continua y barras que se llenan con el segundo. En el "¡YA!" una onda morada
+ * cubre la pantalla desde el centro. Todo va con CSS (sin re-render por fotograma): los numeros
+ * cambian con un temporizador medido desde el inicio y cada animacion dura su segundo exacto.
+ * Tic y vibracion corta por numero; silbato y vibracion larga al arrancar. La capa va en un portal
+ * sobre el body. Con "reducir movimiento" no hay circulo ni onda y los numeros cambian sin animar.
  */
-export function CuentaRegresiva({ total, onTerminar }: { total: number; onTerminar: () => void }) {
+export function CuentaRegresiva({
+  total,
+  origen = null,
+  onTerminar,
+}: {
+  total: number
+  origen?: OrigenCuenta | null
+  onTerminar: () => void
+}) {
   const [n, setN] = useState(total)
   const [previo, setPrevio] = useState<number | null>(null)
   const terminar = useRef(onTerminar)
@@ -91,6 +108,11 @@ export function CuentaRegresiva({ total, onTerminar }: { total: number; onTermin
 
   const ya = n <= 0
   const hechos = total - n
+  // Variables del circulo de entrada y duracion de la subida de la banda (todo el conteo).
+  const estilo = {
+    '--cr-x': origen ? `${Math.round(origen.x)}px` : '50%',
+    '--cr-y': origen ? `${Math.round(origen.y)}px` : '100%',
+  } as CSSProperties
 
   const capa = (
     <div
@@ -98,45 +120,45 @@ export function CuentaRegresiva({ total, onTerminar }: { total: number; onTermin
       aria-label="Cuenta regresiva"
       aria-live="assertive"
       data-ya={ya ? 'true' : 'false'}
-      className={`fixed inset-0 z-[60] overflow-hidden flex flex-col items-center px-6 pt-[max(56px,env(safe-area-inset-top))] pb-[max(32px,env(safe-area-inset-bottom))] select-none animate-cr-capa motion-reduce:animate-none ${
-        ya
-          ? 'bg-[linear-gradient(180deg,#C478FF_0%,#A855F7_45%,#7B1FA2_100%)] text-[#0B0813]'
-          : 'bg-[#0B0813] text-white'
-      }`}
+      data-origen={origen ? 'boton' : 'centro'}
+      style={estilo}
+      className={`fixed inset-0 z-[60] overflow-hidden flex flex-col items-center px-6 pt-[max(56px,env(safe-area-inset-top))] pb-[max(32px,env(safe-area-inset-bottom))] select-none bg-[#0B0813] ${
+        ya ? 'text-[#0B0813]' : 'text-white'
+      } ${origen ? 'animate-cr-revelar' : 'animate-cr-capa'} motion-reduce:animate-none`}
     >
       {/* Rayas finas de la marca */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 ${
-          ya
-            ? 'bg-[repeating-linear-gradient(112deg,transparent_0_32px,rgba(11,8,19,0.09)_32px_34px)]'
-            : 'bg-[repeating-linear-gradient(112deg,transparent_0_32px,rgba(255,255,255,0.035)_32px_34px)]'
-        }`}
+        className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(112deg,transparent_0_32px,rgba(255,255,255,0.035)_32px_34px)]"
       />
       {/* Resplandor detras del numero */}
-      {!ya && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_46%,rgba(168,85,247,0.32),transparent_60%)]"
-        />
-      )}
-      {/* Banda diagonal de velocidad: sube con cada numero */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-[-40%] w-[180%] -rotate-[18deg] transition-[top] duration-700 ease-out motion-reduce:transition-none"
-        style={{ top: `${ya ? 44 : alturaBanda(total, n)}%` }}
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_46%,rgba(168,85,247,0.32),transparent_60%)]"
+      />
+      {/* Banda diagonal de velocidad: sube sin saltos durante todo el conteo */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[-40%] top-[58%] w-[180%] -rotate-[18deg] animate-cr-banda motion-reduce:animate-none"
+        style={{ animationDuration: `${Math.max(1, total - 1) * PASO_CUENTA_MS}ms` }}
       >
-        <div className={`h-[3px] mb-14 ${ya ? 'bg-white/25' : 'bg-c2-violeta/45'}`} />
-        <div
-          className={`h-[150px] ${
-            ya
-              ? 'bg-[linear-gradient(90deg,rgba(255,255,255,0.10),rgba(236,72,153,0.22))]'
-              : 'bg-[linear-gradient(90deg,#7B1FA2,#EC4899)] opacity-80'
-          }`}
-        />
+        <div className="h-[3px] mb-14 bg-c2-violeta/45" />
+        <div className="h-[150px] bg-[linear-gradient(90deg,#7B1FA2,#EC4899)] opacity-80" />
       </div>
+      {/* "¡YA!": onda morada que cubre la pantalla desde el centro */}
+      {ya && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,#C478FF_0%,#A855F7_45%,#7B1FA2_100%)] animate-cr-onda motion-reduce:animate-none"
+        >
+          <div className="absolute inset-0 bg-[repeating-linear-gradient(112deg,transparent_0_32px,rgba(11,8,19,0.09)_32px_34px)]" />
+        </div>
+      )}
 
-      <div className="relative z-[1] flex flex-col items-center gap-2 text-center">
+      <div
+        key={ya ? 'ya' : 'cuenta'}
+        className={`relative z-[1] flex flex-col items-center gap-2 text-center ${ya ? 'animate-cr-aparecer motion-reduce:animate-none' : ''}`}
+      >
         <span className="font-label-md text-label-md uppercase tracking-[0.32em]">
           {ya ? 'En marcha' : 'Prepárate'}
         </span>
@@ -169,7 +191,7 @@ export function CuentaRegresiva({ total, onTerminar }: { total: number; onTermin
           <span
             key={'p' + previo}
             aria-hidden="true"
-            className={`[grid-area:1/1] ${NUMERO} text-c2-violeta animate-cr-salir motion-reduce:hidden`}
+            className={`[grid-area:1/1] ${NUMERO} ${ya ? 'text-white/70' : 'text-c2-violeta'} animate-cr-salir motion-reduce:hidden`}
           >
             {textoCuenta(previo)}
           </span>
@@ -179,14 +201,14 @@ export function CuentaRegresiva({ total, onTerminar }: { total: number; onTermin
             <span
               key={'e2' + n}
               aria-hidden="true"
-              className={`[grid-area:1/1] -translate-x-[16%] ${NUMERO} text-transparent [-webkit-text-stroke:2px_rgba(192,132,252,0.22)] animate-cr-entrar motion-reduce:animate-none`}
+              className={`[grid-area:1/1] -translate-x-[16%] ${NUMERO} text-transparent [-webkit-text-stroke:2px_rgba(192,132,252,0.22)] animate-cr-eco motion-reduce:hidden`}
             >
               {textoCuenta(n)}
             </span>
             <span
               key={'e1' + n}
               aria-hidden="true"
-              className={`[grid-area:1/1] -translate-x-[8%] ${NUMERO} text-transparent [-webkit-text-stroke:2px_rgba(192,132,252,0.45)] animate-cr-entrar motion-reduce:animate-none`}
+              className={`[grid-area:1/1] -translate-x-[8%] ${NUMERO} text-transparent [-webkit-text-stroke:2px_rgba(192,132,252,0.45)] animate-cr-eco motion-reduce:hidden`}
             >
               {textoCuenta(n)}
             </span>
@@ -198,7 +220,7 @@ export function CuentaRegresiva({ total, onTerminar }: { total: number; onTermin
           className={
             ya
               ? '[grid-area:1/1] font-display leading-none whitespace-nowrap -skew-x-[11deg] text-[clamp(110px,32vw,200px)] text-[#0B0813] animate-cr-ya motion-reduce:animate-none'
-              : `[grid-area:1/1] ${NUMERO} text-white drop-shadow-[0_18px_30px_rgba(0,0,0,0.55)] animate-cr-entrar motion-reduce:animate-none`
+              : `[grid-area:1/1] ${NUMERO} text-white drop-shadow-[0_18px_30px_rgba(0,0,0,0.55)] animate-cr-numero motion-reduce:animate-none`
           }
         >
           {textoCuenta(n)}
@@ -206,24 +228,44 @@ export function CuentaRegresiva({ total, onTerminar }: { total: number; onTermin
       </div>
 
       <div className="relative z-[1] w-full max-w-[380px] flex flex-col items-center gap-8">
-        <p className={`font-body-lg text-body-lg ${ya ? 'text-[#0B0813]' : 'text-c2-muted'}`}>
+        <p
+          key={ya ? 'ya' : 'cuenta'}
+          className={`font-body-lg text-body-lg ${ya ? 'text-[#0B0813] animate-cr-aparecer motion-reduce:animate-none' : 'text-c2-muted'}`}
+        >
           {ya ? 'Cronómetro en marcha' : 'Respira y arranca suave'}
         </p>
-        <div className="flex w-full justify-center gap-3" aria-hidden="true">
+        {/* Barras: cada una se llena durante su segundo, sin saltos */}
+        <div
+          className="flex w-full justify-center gap-3"
+          aria-hidden="true"
+          data-testid="barras-cuenta"
+        >
           {Array.from({ length: total }, (_, i) => (
             <span
               key={i}
-              className={`h-2.5 flex-1 max-w-[120px] -skew-x-[30deg] transition-colors duration-300 ${
-                ya ? 'bg-[#0B0813]' : i < hechos ? 'bg-c2-violeta' : 'bg-white/15'
+              className={`relative h-2.5 flex-1 max-w-[120px] -skew-x-[30deg] overflow-hidden transition-colors duration-300 ${
+                ya ? 'bg-[#0B0813]' : 'bg-white/15'
               }`}
-            />
+            >
+              {!ya && (
+                <>
+                  <span
+                    className="absolute inset-0 origin-left bg-c2-violeta animate-cr-barra motion-reduce:hidden"
+                    style={{ animationDelay: `${i * PASO_CUENTA_MS}ms` }}
+                  />
+                  {i < hechos && (
+                    <span className="absolute inset-0 bg-c2-violeta hidden motion-reduce:block" />
+                  )}
+                </>
+              )}
+            </span>
           ))}
         </div>
         {ya ? (
           <button
             type="button"
             onClick={cerrar}
-            className={`h-14 w-56 bg-[#0B0813] text-white font-label-lg text-label-lg ${CORTE}`}
+            className={`h-14 w-56 bg-[#0B0813] text-white font-label-lg text-label-lg animate-cr-aparecer motion-reduce:animate-none ${CORTE}`}
           >
             Ver carrera
           </button>

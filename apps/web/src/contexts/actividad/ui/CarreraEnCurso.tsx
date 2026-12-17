@@ -28,6 +28,7 @@ import {
 } from '../application/carreraStore'
 import { caloriasEstimadas } from '../domain/metricas'
 import { estaActiva, ritmoPromedio } from '../domain/runTracker'
+import { ObjetivoEnCarrera } from './ObjetivoEnCarrera'
 
 export function CarreraEnCurso() {
   const navigate = useNavigate()
@@ -319,6 +320,11 @@ export function CarreraEnCurso() {
               .join(' · ')}
           </span>
         </div>
+        <ObjetivoEnCarrera
+          segundos={e.segundos}
+          distanciaKm={e.distanciaKm}
+          className="absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+56px)] z-20 max-w-[60%]"
+        />
         <div
           className="absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+56px)] z-20 flex flex-col gap-2 items-center"
           data-testid="controles-carrera"
@@ -498,6 +504,8 @@ export function CarreraEnCurso() {
               </span>
             )}
           </div>
+
+          <ObjetivoEnCarrera segundos={e.segundos} distanciaKm={e.distanciaKm} />
 
           <div className="rounded-3xl bg-c2-card border border-c2-linea p-6 text-center">
             <div className="text-label-md text-text-secondary uppercase tracking-widest mb-1">
