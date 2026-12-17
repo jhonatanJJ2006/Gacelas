@@ -8,6 +8,7 @@ import com.gacelas.ui.movimiento.entradaEscalonada
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.filled.Layers
@@ -1481,23 +1482,29 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
                 ) { trazado() } else com.gacelas.ui.components.MapaEsquemaC2(emptyList(), Modifier.fillMaxSize())
                 Box(Modifier.fillMaxWidth().height(300.dp).align(Alignment.BottomCenter).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, com.gacelas.ui.components.Tablero.Noche.copy(alpha = 0.92f), com.gacelas.ui.components.Tablero.Noche))))
                 Box(Modifier.fillMaxWidth().height(110.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))))
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.gacelas.ui.components.BotonVolverMapa({ descartarCarrera(context, tracker); onCerrar() })
-                    Spacer(Modifier.weight(1f))
-                    if (kms.size >= 2) LeyendaRitmoC2()
-                    if (estado.puntos.size >= 2) Row(
-                        Modifier.height(44.dp).vidrioResumen().clickable(onClickLabel = if (vista3d) "Ver en 2D" else "Ver en 3D") { vista3d = !vista3d }.testTag("resumen-3d").padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.Layers, null, tint = GColors.TextPrimary, modifier = Modifier.size(18.dp))
-                        Text(if (vista3d) "  Ver en 2D" else "  Ver en 3D", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
+                // Maqueta 2026: cerrar a la izquierda, 3D y compartir redondos a la derecha, y la leyenda debajo.
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.gacelas.ui.components.BotonVolverMapa({ descartarCarrera(context, tracker); onCerrar() })
+                        Spacer(Modifier.weight(1f))
+                        if (estado.puntos.size >= 2) Box(
+                            Modifier.height(42.dp).width(60.dp).vidrioResumen(androidx.compose.foundation.shape.CircleShape).clickable(onClickLabel = if (vista3d) "Ver en 2D" else "Ver en 3D") { vista3d = !vista3d }.testTag("resumen-3d"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(if (vista3d) "2D" else "3D", style = GType.labelLg.copy(fontWeight = negrita), color = GColors.TextPrimary)
+                        }
+                        if (estado.segundos > 0) Box(
+                            Modifier.size(42.dp).vidrioResumen(androidx.compose.foundation.shape.CircleShape).clickable(onClickLabel = "Compartir carrera") { compartiendo = true }.testTag("resumen-compartir-arriba"),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Filled.Share, "Compartir carrera", tint = GColors.TextPrimary, modifier = Modifier.size(18.dp)) }
                     }
+                    if (kms.size >= 2) LeyendaRitmoC2()
                 }
                 if (estado.puntos.size < 2) Text("Sin recorrido GPS", style = GType.labelLg, color = GColors.C2Muted, modifier = Modifier.align(Alignment.Center))
                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (estado.segundos == 0) ChipLogro("Sin datos", GColors.C2Muted, "chip-sin-datos")
-                        if (objetivo.activo && objetivo.cumplido(estado)) ChipLogro("Objetivo cumplido", GColors.C2Menta, "chip-objetivo-cumplido")
+                        if (estado.segundos == 0) ChipLogro("Sin datos", GColors.C2Muted, "chip-sin-datos", contorno = true)
+                        if (objetivo.activo && objetivo.cumplido(estado)) ChipLogro("Objetivo cumplido", GColors.C2Menta, "chip-objetivo-cumplido", contorno = true)
                         record?.let { ChipLogro("Récord ${it.etiqueta}", com.gacelas.ui.components.Tablero.Ambar, "nuevo-record") }
                     }
                     Text(
@@ -1505,16 +1512,20 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
                         style = GType.headlineLg.copy(fontSize = 34.sp, lineHeight = 36.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal), color = GColors.TextPrimary, maxLines = 2,
                     )
                     Text(if (estado.segundos > 0) horaTexto.replaceFirstChar { it.uppercase() } else "No hay datos de carrera para guardar", style = GType.bodySm, color = GColors.TextPrimary.copy(alpha = 0.7f))
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp).testTag("resumen-principal"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CifraPortada("Distancia", Modifier.weight(1.2f)) {
-                            com.gacelas.ui.movimiento.CifraAnimada(estado.distanciaKm, { Unidades.texto(it, m).replace('.', ',') }, androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 40.sp, lineHeight = 42.sp), GColors.TextPrimary)
-                            Text(" ${Unidades.etiquetaDistancia(m)}", style = GType.labelLg, color = GColors.TextPrimary.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 5.dp))
+                    // Maqueta 2026: distancia grande a la izquierda; ritmo y tiempo apilados a la derecha.
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp).testTag("resumen-principal"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                        CifraPortada("Distancia", Modifier.weight(1f)) {
+                            com.gacelas.ui.movimiento.CifraAnimada(estado.distanciaKm, { Unidades.texto(it, m).replace('.', ',') }, androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 64.sp, lineHeight = 64.sp), GColors.TextPrimary)
+                            Text(" ${Unidades.etiquetaDistancia(m)}", style = GType.labelLg, color = GColors.C2Muted, modifier = Modifier.padding(bottom = 8.dp))
                         }
-                        CifraPortada("Ritmo", Modifier.weight(1f).testTag("resumen-ritmo-medio")) {
-                            Text(formatearRitmo(Unidades.ritmo(estado.ritmoPromedioSegKm, m)), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 28.sp), color = GColors.C2Menta, maxLines = 1)
-                        }
-                        CifraPortada("Tiempo", Modifier.weight(1f)) {
-                            Text(if (estado.segundos < 3600) formatearMs(estado.segundos) else com.gacelas.tracking.formatearHms(estado.segundos), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 28.sp), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.testTag("resumen-tiempo"))
+                        Column(Modifier.width(130.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CifraPortada("Ritmo", Modifier.testTag("resumen-ritmo-medio")) {
+                                Text(formatearRitmo(Unidades.ritmo(estado.ritmoPromedioSegKm, m)), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 30.sp), color = GColors.C2Menta, maxLines = 1)
+                                Text(" ${Unidades.etiquetaRitmo(m)}", style = GType.labelMd.copy(fontSize = 11.sp), color = GColors.C2Muted, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+                            }
+                            CifraPortada("Tiempo", Modifier) {
+                                Text(if (estado.segundos < 3600) formatearMs(estado.segundos) else com.gacelas.tracking.formatearHms(estado.segundos), style = androidx.compose.ui.text.TextStyle(fontFamily = com.gacelas.ui.theme.SpaceGrotesk, fontSize = 30.sp), color = GColors.TextPrimary, maxLines = 1, modifier = Modifier.testTag("resumen-tiempo"))
+                            }
                         }
                     }
                 }
@@ -1673,7 +1684,7 @@ fun ResumenPostCarreraScreen(onCerrar: () -> Unit, onGuardar: () -> Unit, onDesc
             }
             com.gacelas.ui.components.BotonTablero(
                 if (guardando) "Guardando..." else if (publica) "Guardar y publicar" else "Guardar carrera", guardar,
-                Modifier.weight(1f), icono = Icons.Filled.Save, enabled = !guardando, tag = "boton-guardar",
+                Modifier.weight(1f), icono = Icons.Filled.Check, enabled = !guardando, tag = "boton-guardar",
             )
         }
     }
@@ -1774,12 +1785,16 @@ internal fun ModalCompartirEnVivo(onSi: () -> Unit, onNo: () -> Unit) {
 
 /** Chip de logro del resumen (objetivo cumplido, record). */
 @Composable
-private fun ChipLogro(texto: String, color: Color, tag: String) {
-    Text(texto.uppercase(), style = GType.labelMd.copy(fontSize = 10.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black), color = Color(0xFF0C1322),
-        modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(color).padding(horizontal = 10.dp, vertical = 5.dp).testTag(tag))
+private fun ChipLogro(texto: String, color: Color, tag: String, contorno: Boolean = false) {
+    // Maqueta 2026: el record va relleno en ambar y el objetivo cumplido con borde menta sobre fondo oscuro.
+    val forma = androidx.compose.foundation.shape.CircleShape
+    Text(texto, style = GType.labelMd.copy(fontSize = 10.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = if (contorno) color else Color(0xFF3C2400),
+        modifier = Modifier.clip(forma).background(if (contorno) Color(0xD90A1E1A) else color)
+            .then(if (contorno) Modifier.border(1.dp, color.copy(alpha = 0.55f), forma) else Modifier).padding(horizontal = 9.dp, vertical = 5.dp).testTag(tag))
 }
 
-private fun Modifier.vidrioResumen(): Modifier = with(com.gacelas.ui.components.Tablero) { this@vidrioResumen.clip(RoundedCornerShape(16.dp)).background(Vidrio).border(1.dp, VidrioBorde, RoundedCornerShape(16.dp)) }
+private fun Modifier.vidrioResumen(forma: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp)): Modifier =
+    with(com.gacelas.ui.components.Tablero) { this@vidrioResumen.clip(forma).background(Vidrio).border(1.dp, VidrioBorde, forma) }
 
 /** "Mañana en Loja", "Tarde en Loja" o "Noche en Loja" segun la hora de inicio. */
 internal fun tituloSugerido(inicioMs: Long): String {

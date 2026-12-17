@@ -284,6 +284,7 @@ export function CarreraEnCurso() {
     const ultimoParcial = parciales[parciales.length - 1]
     const maxSeg = Math.max(1, ...ultimos.map((x) => x.segundos))
     const minSeg = Math.min(...ultimos.map((x) => x.segundos), maxSeg)
+    const segundosKmActual = e.segundos - parciales.reduce((suma, x) => suma + x.segundos, 0)
     const tiempoCorto =
       e.segundos < 3600 ? formatearHms(e.segundos).slice(3) : formatearHms(e.segundos)
     return (
@@ -301,36 +302,23 @@ export function CarreraEnCurso() {
           recentrar={recentrar}
         />
         <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-c2-bg/85 to-transparent pointer-events-none" />
-        <div className="absolute top-[max(env(safe-area-inset-top),12px)] inset-x-3 z-20 flex gap-2 items-center">
+        <div className="absolute top-[max(env(safe-area-inset-top),12px)] inset-x-3 z-20 flex gap-2.5 items-center">
           <BotonVolverMapa onVolver={() => navigate('/inicio')} />
           <span
-            className="h-9 px-3 flex items-center gap-2 rounded-full bg-c2-card/95 border border-c2-linea text-text-primary text-[12px] font-bold backdrop-blur-md shadow-lg"
+            className="h-[26px] px-2.5 flex items-center gap-1.5 rounded-full bg-c2-card/95 border border-text-primary/10 text-text-primary text-[11px] font-bold backdrop-blur-md"
             data-testid="chip-gps"
             data-senal={gps}
           >
             <span
-              className={`w-2.5 h-2.5 rounded-full ${pausada ? 'bg-c2-muted' : gps === 'fuerte' ? 'bg-c2-menta' : gps === 'media' ? 'bg-amber-400' : gps === 'debil' ? 'bg-c2-peligro' : 'bg-c2-muted animate-pulse'}`}
+              className={`w-2 h-2 rounded-full ${pausada ? 'bg-amber-400' : gps === 'fuerte' ? 'bg-c2-menta' : gps === 'media' ? 'bg-amber-400' : gps === 'debil' ? 'bg-c2-peligro' : 'bg-c2-muted animate-pulse'}`}
             />
-            {pausada
-              ? autoPausada
-                ? 'Autopausa'
-                : 'En pausa'
-              : precision == null
-                ? 'Buscando GPS'
-                : `GPS ±${Math.round(precision)} m`}
+            {[
+              pausada ? (autoPausada ? 'Autopausa' : 'En pausa') : null,
+              precision == null ? 'Buscando GPS' : `GPS ±${Math.round(precision)} m`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
-          <button
-            type="button"
-            onClick={() => setDescartar(true)}
-            aria-label="Salir de la carrera"
-            title="Salir y descartar la carrera"
-            className="ml-auto h-9 px-3 flex items-center gap-1 rounded-full bg-c2-card/95 border border-c2-linea text-text-primary text-[12px] font-bold uppercase shadow-lg backdrop-blur-md"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              close
-            </span>
-            Salir
-          </button>
         </div>
         <ObjetivoEnCarrera
           segundos={e.segundos}
@@ -338,30 +326,23 @@ export function CarreraEnCurso() {
           className="absolute left-3 top-[calc(max(env(safe-area-inset-top),12px)+56px)] z-20 max-w-[60%]"
         />
         <div
-          className="absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+56px)] z-20 flex flex-col gap-2 items-end"
+          className="absolute right-3 top-[calc(max(env(safe-area-inset-top),12px)+56px)] z-20 flex flex-col gap-2 items-center"
           data-testid="controles-carrera"
         >
           <BotonRedondoMapa
-            icono="my_location"
-            descripcion="Centrar el mapa en tu posición"
-            onClick={() => setRecentrar((n) => n + 1)}
-            testId="recentrar"
-          />
-          <BotonRedondoMapa
-            texto={vista3d ? '3D' : '2D'}
+            texto={vista3d ? '3D' : 'N'}
             descripcion={vista3d ? 'Cambiar a vista 2D' : 'Cambiar a vista 3D'}
             onClick={() => {
               void pedirPermisoBrujula()
               setVista3d(!vista3d)
+              setRecentrar((n) => n + 1)
             }}
             activo={vista3d}
             testId="vista-3d"
           />
-          <BotonRedondoMapa
-            icono="timer"
-            descripcion="Abrir cronómetro"
-            onClick={() => navigate('/correr/cronometro')}
-          />
+          <span className="-mt-1 text-[9px] font-bold text-c2-muted" aria-hidden="true">
+            {vista3d ? '3D' : '2D'}
+          </span>
           {permisoBrujula === 'sin-pedir' && (
             <BotonRedondoMapa
               icono="explore"
@@ -370,7 +351,6 @@ export function CarreraEnCurso() {
               testId="activar-brujula"
             />
           )}
-          <BotonSOS posicion={ultimoGps} />
         </div>
         <HojaCarrera
           distancia={Unidades.texto(e.distanciaKm, m)}
@@ -383,6 +363,7 @@ export function CarreraEnCurso() {
           onBloquear={() => setBloqueo(true)}
           onPausa={() => tracker.alternarPausa()}
           onTerminar={() => setModalFin(true)}
+          sobreHoja={<BotonSOS posicion={ultimoGps} />}
         >
           <div className="grid grid-cols-3 gap-2">
             <DatoHoja
@@ -392,44 +373,55 @@ export function CarreraEnCurso() {
                   {formatearRitmo(Unidades.ritmo(ritmoPromedio(e), m))}
                 </span>
               }
-              color="text-c2-cielo"
+              unidad="/km"
             />
             <DatoHoja
               etiqueta="Desnivel"
-              valor={`+${Math.round(e.desnivelM)} m`}
-              color="text-c2-menta"
+              valor={`+${Math.round(e.desnivelM)}`}
+              unidad="m"
+              color="text-c2-cielo"
             />
-            <DatoHoja etiqueta="Calorías" valor={caloriasEstimadas(e.distanciaKm)} />
+            <DatoHoja
+              etiqueta={`Km ${parciales.length + 1}`}
+              valor={formatearRitmo(Math.max(0, segundosKmActual))}
+              unidad="parcial"
+            />
           </div>
-          <div className="mt-3 flex items-end gap-1 h-6" data-testid="barras-parciales">
-            {Array.from({ length: 6 }, (_, i) => {
-              const p = ultimos[i]
-              const actual = i === ultimos.length
-              const alto = p
-                ? 45 + (55 * (maxSeg - p.segundos)) / Math.max(1, maxSeg - minSeg || 1)
-                : actual
-                  ? 50
-                  : 30
-              return (
-                <span
-                  key={i}
-                  className={`flex-1 rounded-[4px] ${actual ? 'bg-c2-menta' : p ? 'bg-gradient-to-b from-c2-violeta to-c2-morado' : 'bg-text-primary/10'}`}
-                  style={{ height: `${Math.min(100, alto)}%` }}
-                />
-              )
-            })}
-          </div>
-          <div className="mt-1 flex justify-between text-[10px] font-bold uppercase text-c2-muted">
-            <span>Parciales</span>
-            <span className="text-text-primary/90 normal-case">
-              {ultimoParcial
-                ? `Km ${ultimoParcial.numero} ${formatearRitmo(ultimoParcial.segundos)} · mejor km ${mejor?.numero} ${formatearRitmo(mejor?.segundos ?? null)}`
-                : 'Sin parciales aún'}
+          <div className="mt-3 h-[52px] rounded-[14px] bg-text-primary/5 border border-text-primary/10 px-3 flex items-center gap-3">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-c2-muted">
+              Parciales
             </span>
+            <div className="flex items-end gap-2 h-7" data-testid="barras-parciales">
+              {[...ultimos.slice(-2), null].map((p, i) => {
+                const alto = p
+                  ? 45 + (55 * (maxSeg - p.segundos)) / Math.max(1, maxSeg - minSeg || 1)
+                  : 35
+                return (
+                  <span
+                    key={i}
+                    className={`w-[22px] rounded-[3px] ${p ? 'bg-c2-violeta/90' : 'bg-c2-menta'}`}
+                    style={{ height: `${Math.min(100, alto)}%` }}
+                  />
+                )
+              })}
+            </div>
+            <div className="ml-auto text-right text-[11px] leading-tight">
+              {ultimoParcial ? (
+                <>
+                  <div className="font-semibold text-text-primary">
+                    Km {ultimoParcial.numero} {formatearRitmo(ultimoParcial.segundos)}
+                  </div>
+                  <div className="font-bold text-c2-menta">
+                    Mejor {formatearRitmo(mejor?.segundos ?? null)}
+                  </div>
+                </>
+              ) : (
+                <div className="font-semibold text-c2-muted">Sin parciales aún</div>
+              )}
+            </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <ChipHoja
-              icono={voz ? 'volume_up' : 'volume_off'}
               etiqueta={voz ? 'Voz sí' : 'Voz no'}
               descripcion={voz ? 'Silenciar avisos de voz' : 'Activar avisos de voz por kilómetro'}
               onClick={() => void actualizar({ anunciosVoz: !voz })}
@@ -437,20 +429,30 @@ export function CarreraEnCurso() {
               testId="boton-voz"
             />
             <ChipHoja
-              icono="view_in_ar"
+              etiqueta="Crono"
+              descripcion="Abrir cronómetro"
+              onClick={() => navigate('/correr/cronometro')}
+            />
+            <ChipHoja
               etiqueta="Vista 3D"
               descripcion={vista3d ? 'Cambiar a vista 2D' : 'Cambiar a vista 3D'}
               onClick={() => setVista3d(!vista3d)}
-              activo={vista3d}
             />
             <ChipHoja
-              icono="warning"
               etiqueta="Reportar"
               descripcion="Reportar incidente"
               onClick={() => setReportando(true)}
               peligro
             />
           </div>
+          <button
+            type="button"
+            onClick={() => setDescartar(true)}
+            aria-label="Salir de la carrera"
+            className="mt-3 text-[12px] font-semibold text-c2-muted underline underline-offset-2"
+          >
+            Descartar esta carrera
+          </button>
         </HojaCarrera>
         {bloqueo && (
           <div

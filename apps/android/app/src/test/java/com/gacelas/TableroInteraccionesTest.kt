@@ -139,8 +139,8 @@ class TableroInteraccionesTest {
 
     @Test fun resumenVista3dYCompartir() {
         abrir(Destinos.RESUMEN, FaseCarrera.Terminada)
-        assertTrue(hayTexto("Ver en 3D"))
-        compose.tocar("resumen-3d"); assertTrue(hayTexto("Ver en 2D"))
+        assertTrue(hayTexto("3D"))
+        compose.tocar("resumen-3d"); assertTrue(hayTexto("2D"))
         compose.tocar("boton-compartir"); assertTrue(hayTexto("Compartir"))
     }
 
