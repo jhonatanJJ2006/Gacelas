@@ -16,13 +16,15 @@ export function AppLayout() {
   const ajustes = useIdentidad((s) => s.ajustes)
   const sesion = useIdentidad((s) => s.sesion)
 
-  // Comunidad (Figma C2) e Inicio (rediseno web) traen su propia cabecera en movil.
-  const sinBarra = location.pathname === '/comunidad' || location.pathname === '/inicio'
+  // Inicio, Rutas, Comunidad, Eventos y Perfil traen su propio titulo en movil, como en las maquetas.
+  const sinBarra = ['/inicio', '/rutas', '/comunidad', '/eventos', '/perfil'].includes(
+    location.pathname
+  )
 
   const navItems = [
     { path: '/inicio', label: 'Inicio', icon: 'home' },
     { path: '/rutas', label: 'Rutas', icon: 'map' },
-    { path: '/correr', label: '', icon: 'play_arrow', isMain: true },
+    { path: '/correr', label: '', icon: 'directions_run', isMain: true },
     { path: '/comunidad', label: 'Comunidad', icon: 'groups' },
     { path: '/perfil', label: 'Perfil', icon: 'person' },
   ]
@@ -68,19 +70,19 @@ export function AppLayout() {
         </div>
       </main>
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-bg-secondary/95 backdrop-blur-xl border-t border-border-subtle pb-safe">
-        <div className="flex items-center justify-around h-20 px-2">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pointer-events-none">
+        <div className="pointer-events-auto flex items-center justify-around h-[62px] px-1 rounded-[24px] bg-c2-card/95 border border-text-primary/10 backdrop-blur-xl shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
           {navItems.map((item) =>
             item.isMain ? (
               <Link
                 key={item.path}
                 to={item.path}
                 aria-label="Correr"
-                className="flex flex-col items-center justify-center -mt-8"
+                className="flex items-center justify-center"
               >
-                <div className="w-14 h-14 rounded-full bg-primary-200 shadow-lg flex items-center justify-center text-on-primary active:scale-95 transition-transform">
+                <div className="w-[50px] h-[50px] rounded-full bg-gradient-to-r from-c2-morado to-fuchsia-500 shadow-[0_6px_18px_rgba(168,85,247,0.45)] flex items-center justify-center text-white active:scale-95 transition-transform">
                   <span
-                    className="material-symbols-outlined text-[32px]"
+                    className="material-symbols-outlined text-[28px]"
                     style={{ fontVariationSettings: "'FILL' 1" }}
                   >
                     {item.icon}
@@ -91,19 +93,18 @@ export function AppLayout() {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex flex-col items-center justify-center gap-1 px-3 py-2 rounded-lg transition-colors ${
-                  isActive(item.path)
-                    ? 'text-primary-200'
-                    : 'text-text-secondary hover:text-text-primary'
+                className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors ${
+                  isActive(item.path) || (item.path === '/comunidad' && isActive('/eventos'))
+                    ? 'text-c2-violeta'
+                    : 'text-c2-muted hover:text-text-primary'
                 }`}
               >
                 <span
-                  className={`material-symbols-outlined text-[24px] ${isActive(item.path) ? 'mov-icono-activo' : ''}`}
-                  style={{ fontVariationSettings: "'FILL' 1" }}
+                  className={`material-symbols-outlined text-[22px] ${isActive(item.path) ? 'mov-icono-activo' : ''}`}
                 >
                   {item.icon}
                 </span>
-                <span className="font-label-md text-label-md">
+                <span className="text-[10px] font-semibold">
                   {item.label ? traducir(ajustes.idioma, item.label) : ''}
                 </span>
               </Link>

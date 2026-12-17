@@ -6,6 +6,7 @@ import { useActividad } from '../../../actividad/api'
 import { useEstadoLogros } from '../../../comunidad'
 import { useComunidad } from '../../../comunidad/api'
 import { useIdentidad } from '../../application/estado'
+import { Unidades } from '../../../../shared/lib/geo'
 import { CabeceraPerfil, RecordsCarrusel, SemanaPerfil } from './CabeceraPerfil'
 import { CarrerasPestana } from './CarrerasPerfil'
 import { LogrosPerfil } from './LogrosPerfil'
@@ -65,15 +66,43 @@ export function Perfil() {
   }, [sesion, refrescarFeed])
   const ordenadas = useMemo(() => [...carreras].sort((a, b) => b.inicioMs - a.inicioMs), [carreras])
   const conRecord = useMemo(() => carrerasConRecord(carreras), [carreras])
-  const logrosGanados = useEstadoLogros().filter((x) => x.lograda).length
+  const estadoLogros = useEstadoLogros()
+  const logrosGanados = estadoLogros.filter((x) => x.lograda).length
+  const totalKm = carreras.reduce((suma, c) => suma + c.distanciaKm, 0)
   const irPagina = (n: number) => {
     setPagina(n)
     document.querySelector('[data-testid="pestanas-perfil"]')?.scrollIntoView?.({ block: 'start' })
   }
 
   return (
-    <div className="flex flex-col w-full px-4 lg:px-8 lg:max-w-[1440px] lg:mx-auto pb-space-3xl lg:pb-10 pt-space-md lg:pt-0">
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-5">
+    <div className="flex flex-col w-full px-4 lg:px-8 lg:max-w-[1440px] lg:mx-auto pb-space-3xl lg:pb-10 pt-[calc(env(safe-area-inset-top)+12px)] lg:pt-0">
+      {pestana !== 'Resumen' && (
+        <div className="flex items-center gap-3" data-testid="cabecera-compacta-perfil">
+          <FotoPerfil foto={sesion?.foto} nombre={nombre} className="w-9 h-9 !border !text-base" />
+          <div className="min-w-0 flex-1">
+            <div className="titular-c2 text-[19px] leading-none text-text-primary truncate">
+              {nombre}
+            </div>
+            <div className="mt-1 text-[11px] text-c2-muted">
+              {pestana === 'Carreras'
+                ? `${carreras.length} ${carreras.length === 1 ? 'carrera' : 'carreras'} · ${Unidades.texto(totalKm, m, 0)} ${Unidades.etiquetaDistancia(m)}`
+                : `${logrosGanados} de ${estadoLogros.length} logros`}
+            </div>
+          </div>
+          <Link
+            to="/mi-qr"
+            aria-label="Compartir perfil"
+            className="w-10 h-10 shrink-0 rounded-full bg-c2-card border border-text-primary/10 text-text-primary flex items-center justify-center"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+              ios_share
+            </span>
+          </Link>
+        </div>
+      )}
+      <div
+        className={`${pestana === 'Resumen' ? 'flex' : 'hidden lg:flex'} flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-5`}
+      >
         <CabeceraPerfil
           sesion={sesion}
           nombre={nombre}
@@ -89,7 +118,10 @@ export function Perfil() {
         </div>
       </div>
 
-      <div className="mt-6 mb-5 flex items-center gap-2 scroll-mt-4" data-testid="pestanas-perfil">
+      <div
+        className={`${pestana === 'Resumen' ? 'mt-6' : 'mt-4'} mb-5 flex items-center gap-2 scroll-mt-4`}
+        data-testid="pestanas-perfil"
+      >
         <div
           className="flex-1 grid grid-cols-3 gap-1 p-1 rounded-full bg-c2-card border border-c2-linea lg:max-w-[520px]"
           role="tablist"
@@ -113,17 +145,6 @@ export function Perfil() {
             </button>
           ))}
         </div>
-        <Link
-          to="/perfil/reportes"
-          data-testid="ir-reportes"
-          aria-label="Reportes"
-          className="h-11 px-3 rounded-full border border-c2-linea bg-c2-card text-c2-muted hover:text-text-primary flex items-center gap-1.5 text-[13px] font-semibold"
-        >
-          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-            insights
-          </span>
-          <span className="hidden sm:inline">Reportes</span>
-        </Link>
       </div>
 
       {pestana === 'Resumen' && (
@@ -137,6 +158,18 @@ export function Perfil() {
           onVerCarreras={() => setPestana('Carreras')}
           onVerLogros={() => setPestana('Logros')}
         />
+      )}
+      {pestana === 'Resumen' && (
+        <Link
+          to="/perfil/reportes"
+          data-testid="ir-reportes"
+          className="mt-4 h-11 px-4 rounded-full border border-c2-linea bg-c2-card text-c2-muted hover:text-text-primary flex items-center justify-center gap-1.5 text-[13px] font-semibold self-center"
+        >
+          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+            insights
+          </span>
+          Mis reportes
+        </Link>
       )}
       {pestana === 'Carreras' && (
         <CarrerasPestana

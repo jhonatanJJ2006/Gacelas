@@ -470,6 +470,12 @@ internal fun etiquetaOpcion(o: RutaNavegable, todas: List<RutaNavegable>): Strin
     return null
 }
 
+/** Ultimo pedido del camino a pie y si hay uno en curso (no es estado de la pantalla: no recompone). */
+private class PedidosCamino {
+    var ultimo: com.gacelas.rutas.domain.reglas.PedidoCamino? = null
+    var enCurso = false
+}
+
 @Composable
 fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolean) -> Unit) {
     val context = LocalContext.current
@@ -497,8 +503,35 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
     val plan = remember(trazo) { trazo.map { org.maplibre.android.geometry.LatLng(it.first, it.second) } }
     // Camino al inicio: solo se observa la posicion, sin grabar.
     val antes by com.gacelas.core.location.rememberUbicacionEnVivo(irAlInicio)
+    // Camino a pie por calles hasta el inicio. Sin red o si el servicio falla, linea recta.
+    val servicioCamino = remember { com.gacelas.rutas.infrastructure.CaminoAPie() }
+    val pedidos = remember { PedidosCamino() }
+    val alcanceCamino = rememberCoroutineScope()
+    var calles by remember { mutableStateOf<com.gacelas.rutas.domain.reglas.CaminoCalles?>(null) }
+    val posCruda = antes?.takeIf { irAlInicio }?.cruda?.let { it.lat to it.lng }
+    val inicioRuta = trazo.firstOrNull()
+    LaunchedEffect(posCruda, inicioRuta) {
+        val p = posCruda ?: return@LaunchedEffect
+        val inicio = inicioRuta ?: return@LaunchedEffect
+        // En las pruebas JVM no hay mapa ni red: se queda la linea recta.
+        if (pedidos.enCurso || !Mapas.configurado()) return@LaunchedEffect
+        val ahora = com.gacelas.shared.relojMonotonoMs()
+        if (!com.gacelas.rutas.domain.reglas.Guia.debePedirCamino(calles, inicio, p, pedidos.ultimo, ahora)) return@LaunchedEffect
+        pedidos.enCurso = true
+        pedidos.ultimo = com.gacelas.rutas.domain.reglas.PedidoCamino(ahora, false)
+        // Fuera del efecto: una nueva lectura del GPS no debe cancelar el pedido en curso.
+        alcanceCamino.launch {
+            try {
+                val c = servicioCamino.buscar(p, inicio)
+                pedidos.ultimo = com.gacelas.rutas.domain.reglas.PedidoCamino(ahora, c == null)
+                if (c != null) calles = c
+            } finally {
+                pedidos.enCurso = false
+            }
+        }
+    }
     // Para decidir la llegada vale la lectura cruda (el filtro va unos metros por detras).
-    val alInicio = antes?.takeIf { irAlInicio }?.let { com.gacelas.rutas.domain.reglas.Guia.caminoAlInicio(trazo, it.cruda.lat to it.cruda.lng) }
+    val alInicio = posCruda?.let { com.gacelas.rutas.domain.reglas.Guia.caminoAlInicio(trazo, it, calles) }
     val llego = alInicio?.llegaste == true && (antes?.cruda?.precisionM ?: 99f) <= com.gacelas.actividad.domain.reglas.ReglasGps.PRECISION_MAX_M
     // Al llegar al inicio la carrera empieza sola.
     LaunchedEffect(llego) { if (llego) irAlInicio = false }
@@ -517,7 +550,9 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
                 ritmoSegKm = estado.ritmoActualSegKm, plan = plan, adelanteM = 120.0,
                 posicion = aqui, precisionM = vivo?.precisionM, rumboGpsVivo = vivo?.rumboGps, velocidadVivoMs = vivo?.velocidadMs,
                 inicioPlan = true,
-                lineaAlInicio = if (irAlInicio && aqui != null && plan.isNotEmpty()) listOf(aqui, plan.first()) else emptyList(),
+                lineaAlInicio = if (irAlInicio && aqui != null && alInicio != null) {
+                    listOf(aqui) + alInicio.linea.drop(1).map { org.maplibre.android.geometry.LatLng(it.first, it.second) }
+                } else emptyList(),
             ) { }
         } else {
             MapaPlaceholder(rutaPrincipal = true)
@@ -546,7 +581,8 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
                         )
                         Text(
                             when {
-                                alInicio != null -> "Camina ${com.gacelas.rutas.domain.reglas.Guia.haciaDonde(alInicio.rumbo)} hasta el inicio · ${alInicio.minutosCaminando} min a pie"
+                                alInicio != null -> (if (alInicio.porCalles) "Sigue el camino" else "Camina") +
+                                    " ${com.gacelas.rutas.domain.reglas.Guia.haciaDonde(alInicio.rumbo)} hasta el inicio · ${alInicio.minutosCaminando} min a pie"
                                 !LocationService.tienePermiso(context) -> "Activa la ubicación para guiarte al inicio"
                                 else -> "Buscando tu ubicación…"
                             },
@@ -594,7 +630,14 @@ fun NavegacionRutaScreen(onCronometro: () -> Unit, onCerrar: (conCarrera: Boolea
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Ir al inicio de la ruta", style = GType.headlineSm, color = GColors.TextPrimary)
-            Text("Sigue la línea punteada hasta el punto verde. La carrera empieza sola cuando llegas al inicio.", style = GType.bodyMd, color = GColors.TextSecondary)
+            Text(
+                (if (alInicio?.porCalles == true) "Sigue el camino punteado por las calles hasta el punto verde." else "Sigue la línea punteada hasta el punto verde.") +
+                    " La carrera empieza sola cuando llegas al inicio.",
+                style = GType.bodyMd, color = GColors.TextSecondary,
+            )
+            if (alInicio?.porCalles == true) {
+                Text(com.gacelas.rutas.infrastructure.CaminoAPie.ATRIBUCION, style = GType.bodySm, color = GColors.TextSecondary.copy(alpha = 0.8f), modifier = Modifier.testTag("atribucion-camino"))
+            }
             com.gacelas.ui.components.BotonPrimario("Empezar desde aquí", { irAlInicio = false }, Modifier.fillMaxWidth().testTag("empezar-desde-aqui"))
         } else Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
