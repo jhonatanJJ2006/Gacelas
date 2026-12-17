@@ -56,6 +56,10 @@ fun eventoDesdeFila(f: JsonObject, uid: String? = null): Evento {
         precio = f.numero("precio"),
         moneda = f.texto("moneda")?.ifBlank { null } ?: "USD",
         pagoInstrucciones = f.texto("pago_instrucciones").orEmpty(),
+        pagoDatos = com.gacelas.comunidad.domain.reglas.datosPago(
+            f.texto("pago_banco"), f.texto("pago_tipo_cuenta"), f.texto("pago_numero_cuenta"),
+            f.texto("pago_titular"), f.texto("pago_identificacion"),
+        ),
         rutaId = f.texto("route_id")?.ifBlank { null },
     )
 }

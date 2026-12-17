@@ -81,6 +81,18 @@ export interface Evento {
   precio?: number | null
   moneda?: string
   pagoInstrucciones?: string | null
+  /** Datos para transferir en campos separados (migracion 060); null si el organizador no los lleno. */
+  pagoDatos?: DatosPago | null
+}
+
+/** Cuenta del organizador para pagar un evento por transferencia (migracion 060). */
+export interface DatosPago {
+  banco: string | null
+  tipoCuenta: 'ahorros' | 'corriente' | null
+  numeroCuenta: string | null
+  titular: string | null
+  /** Cedula o RUC del titular. */
+  identificacion: string | null
 }
 
 export interface RutaSugerida {

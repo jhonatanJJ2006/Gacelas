@@ -3,7 +3,6 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAviso } from '../../../hooks'
 import { eventosMock, type Evento } from '../../../mocks/data'
-import { ModalC2, ResumenModal } from '../../../shared/ui/modales'
 import { Panel } from '../../../shared/ui/Visual'
 import { useEsEscritorio } from '../../../shared/lib/useEsEscritorio'
 import { Aviso, BotonTexto, Dialogo, MensajeError } from '../../../shared/ui/ui'
@@ -14,6 +13,7 @@ import type { Ruta } from '../../../mocks/data'
 import {
   agruparPorSemana,
   DIA_MS,
+  estadoEvento,
   partesFalta,
   TIPOS_EVENTO,
   unirEventos,
@@ -23,6 +23,7 @@ import { useEventos } from '../application/estado'
 import { filtrarEventos, PESTANAS_EVENTOS, type PestanaEventos } from '../domain/filtros'
 import { validarEvento } from '../domain/validacion'
 import { CalendarioEventos } from './CalendarioEventos'
+import { HojaInscripcion } from './Inscripcion'
 import {
   AvataresVan,
   BarraCupo,
@@ -484,44 +485,21 @@ export function Eventos() {
         {clubId && <p className="text-primary-400">Se publicará como evento del club.</p>}
         <MensajeError mensaje={error} />
       </Dialogo>
-      <ModalC2
-        abierto={uniendo != null}
-        icono="event"
-        titulo="Unirse al evento"
-        texto={
-          uniendo
-            ? `${uniendo.titulo} · ${uniendo.fecha} ${uniendo.hora} · ${uniendo.ubicacion}`
-            : ''
-        }
-        primario="Inscribirme"
-        onPrimario={() => {
-          if (!uniendo) return
-          void alternar(uniendo.id)
-          mostrarAviso(`Te inscribiste a ${uniendo.titulo}`)
-          setUniendo(null)
-        }}
+      <HojaInscripcion
+        evento={uniendo}
         onCerrar={() => setUniendo(null)}
-        secundario="Ahora no"
-      >
-        {uniendo && (
-          <ResumenModal
-            datos={[
-              [`${uniendo.distanciaKm} km`, 'Distancia'],
-              [String(uniendo.participantes), 'Inscritos'],
-              [uniendo.cupo != null ? String(uniendo.cupo) : 'Libre', 'Cupo'],
-            ]}
-          />
-        )}
-      </ModalC2>
+        onConfirmar={async () => {
+          if (!uniendo) return
+          await alternar(uniendo.id)
+          const e = await estadoEvento(uniendo.id)
+          return e?.miEstado === 'waitlist' ? { espera: e.miPosicion ?? undefined } : {}
+        }}
+      />
       <ModalComprobante
         evento={pagando}
         pago={pagando ? pagos[pagando.id] : undefined}
         onCerrar={() => setPagando(null)}
-        onEnviado={() => {
-          setPagando(null)
-          recargarPagos()
-          mostrarAviso('Comprobante enviado. Te avisaremos cuando se apruebe')
-        }}
+        onEnviado={recargarPagos}
       />
       <Aviso mensaje={aviso} />
     </div>

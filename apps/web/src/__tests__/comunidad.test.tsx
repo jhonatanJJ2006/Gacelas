@@ -73,10 +73,13 @@ describe('comunidad', () => {
       .closest('article')!
     await userEvent.click(within(trail).getByRole('button', { name: 'Inscribirse' }))
     await userEvent.click(
-      within(screen.getByRole('dialog', { name: 'Unirse al evento' })).getByRole('button', {
-        name: 'Inscribirme',
+      within(screen.getByRole('dialog', { name: 'Confirma tu lugar' })).getByRole('button', {
+        name: 'Confirmar inscripción',
       })
     )
+    const pase = await screen.findByRole('dialog', { name: '¡Estás dentro!' })
+    expect(within(pase).getByTestId('pase-evento')).toHaveAttribute('data-estado', 'inscrito')
+    await userEvent.click(within(pase).getByRole('button', { name: 'Cerrar' }))
     expect(within(trail).getByRole('button', { name: 'Inscrito' })).toBeInTheDocument()
     expect(within(trail).getByText(/^9(\/\d+)?$/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Mis eventos' }))
@@ -107,8 +110,19 @@ describe('comunidad', () => {
     expect(await screen.findByText('Carrera Parque Jipiro')).toBeInTheDocument()
     expect(screen.getByTestId('participantes')).toHaveTextContent('15')
     await userEvent.click(screen.getByRole('button', { name: /inscribirme al evento/i }))
+    const hoja = screen.getByRole('dialog', { name: 'Confirma tu lugar' })
+    expect(within(hoja).getByRole('link', { name: /cómo llegar/i })).toHaveAttribute(
+      'href',
+      expect.stringContaining('google.com/maps')
+    )
+    // Nada cambia hasta confirmar.
+    expect(useEventos.getState().inscritos).toEqual([])
+    await userEvent.click(within(hoja).getByRole('button', { name: 'Confirmar inscripción' }))
+    const pase = await screen.findByRole('dialog', { name: '¡Estás dentro!' })
+    expect(within(pase).getByText('#16')).toBeInTheDocument()
     expect(screen.getByTestId('participantes')).toHaveTextContent('16')
     expect(useEventos.getState().inscritos).toEqual(['1'])
+    await userEvent.click(within(pase).getByRole('button', { name: 'Cerrar' }))
     await userEvent.click(screen.getByRole('button', { name: /cancelar inscripción/i }))
     expect(screen.getByTestId('participantes')).toHaveTextContent('15')
     await userEvent.click(screen.getByRole('button', { name: 'Compartir evento' }))
