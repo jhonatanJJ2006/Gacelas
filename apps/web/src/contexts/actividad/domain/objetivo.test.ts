@@ -46,16 +46,24 @@ describe('objetivo de carrera', () => {
     const dist = { tipo: 'distancia' as const, valor: 6000 }
     expect(progresoObjetivo(dist, { segundos: 600, distanciaKm: 3 })).toBe(0.5)
     expect(estadoObjetivo(dist, { segundos: 600, distanciaKm: 2.34 }, true)).toBe('Faltan 3,66 km')
-    expect(estadoObjetivo(dist, { segundos: 600, distanciaKm: 6.1 }, true)).toBe('Objetivo cumplido')
+    expect(estadoObjetivo(dist, { segundos: 600, distanciaKm: 6.1 }, true)).toBe(
+      'Objetivo cumplido'
+    )
     const tiempo = { tipo: 'tiempo' as const, valor: 1800 }
     expect(estadoObjetivo(tiempo, { segundos: 1050, distanciaKm: 3 }, true)).toBe('Faltan 12:30')
-    expect(progresoObjetivo({ tipo: 'ritmo', valor: 330 }, { segundos: 600, distanciaKm: 2 })).toBeNull()
+    expect(
+      progresoObjetivo({ tipo: 'ritmo', valor: 330 }, { segundos: 600, distanciaKm: 2 })
+    ).toBeNull()
   })
 
   it('compara el ritmo con el objetivo', () => {
     const ritmo = { tipo: 'ritmo' as const, valor: 330 }
     expect(estadoObjetivo(ritmo, { segundos: 0, distanciaKm: 0 }, true)).toBe('Aún sin ritmo')
-    expect(estadoObjetivo(ritmo, { segundos: 762, distanciaKm: 2 }, true)).toBe('Vas 6:21, 0:51 más lento')
-    expect(estadoObjetivo(ritmo, { segundos: 600, distanciaKm: 2 }, true)).toBe('Vas 5:00, en ritmo')
+    expect(estadoObjetivo(ritmo, { segundos: 762, distanciaKm: 2 }, true)).toBe(
+      'Vas 6:21, 0:51 más lento'
+    )
+    expect(estadoObjetivo(ritmo, { segundos: 600, distanciaKm: 2 }, true)).toBe(
+      'Vas 5:00, en ritmo'
+    )
   })
 })

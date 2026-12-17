@@ -29,7 +29,10 @@ export function objetivoDe(tipo: string | undefined, valor: number | undefined):
 export const objetivoActivo = (o: ObjetivoCarrera) => o.tipo !== 'libre' && o.valor > 0
 
 /** Valores por defecto al elegir un tipo: 6 km, 30 min y un ritmo algo mas rapido que el habitual. */
-export function objetivoPredeterminado(tipo: TipoObjetivo, ritmoMedio: number | null): ObjetivoCarrera {
+export function objetivoPredeterminado(
+  tipo: TipoObjetivo,
+  ritmoMedio: number | null
+): ObjetivoCarrera {
   switch (tipo) {
     case 'distancia':
       return { tipo, valor: 6000 }

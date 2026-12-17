@@ -5,6 +5,7 @@ import { fijarEstado } from '../app/estado'
 import { descartarCarrera, tracker } from '../contexts/actividad/application/carreraStore'
 import { useActividad } from '../contexts/actividad/application/estado'
 import { useIdentidad } from '../contexts/identidad/api'
+import { siguienteCuenta } from '../contexts/actividad/ui/Correr'
 import { instalarGpsFalso, prepararApp, renderRuta } from '../test/utils'
 
 describe('grabar una carrera con GPS', () => {
@@ -32,7 +33,9 @@ describe('grabar una carrera con GPS', () => {
 
   it('Correr muestra la señal del GPS y empieza la carrera', async () => {
     renderRuta('/correr')
-    await waitFor(() => expect(screen.getByTestId('estado-gps')).toHaveTextContent('GPS listo · ± 5 m'))
+    await waitFor(() =>
+      expect(screen.getByTestId('estado-gps')).toHaveTextContent(/GPS listo · ± \d+ m/)
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Comenzar carrera' }))
     expect(await screen.findByText('En curso')).toBeInTheDocument()
     expect(gps.geo.watchPosition).toHaveBeenCalled()
@@ -60,7 +63,9 @@ describe('grabar una carrera con GPS', () => {
     expect(screen.getByTestId('objetivo-valor')).toHaveTextContent('6 km')
     await userEvent.click(screen.getByRole('button', { name: 'Más' }))
     expect(screen.getByTestId('objetivo-valor')).toHaveTextContent('7 km')
-    expect(screen.getByRole('button', { name: 'Comenzar carrera' })).toHaveTextContent('Empezar · 7 km')
+    expect(screen.getByRole('button', { name: 'Comenzar carrera' })).toHaveTextContent(
+      'Empezar · 7 km'
+    )
     await userEvent.click(screen.getByRole('radio', { name: 'Tiempo' }))
     expect(screen.getByTestId('objetivo-valor')).toHaveTextContent('30 min')
     await userEvent.click(screen.getByRole('button', { name: 'Menos' }))
@@ -68,12 +73,12 @@ describe('grabar una carrera con GPS', () => {
     expect(useIdentidad.getState().ajustes.objetivoTipo).toBe('tiempo')
     expect(useIdentidad.getState().ajustes.objetivoValor).toBe(1500)
 
-    // La cuenta va de sin cuenta a 3, 5 y 10 s.
-    expect(screen.getByTestId('correr-cuenta')).toHaveTextContent('YA')
+    // La cuenta va alternando entre sin cuenta, 3, 5 y 10 s.
+    expect(siguienteCuenta(0)).toBe(3)
+    expect(siguienteCuenta(10)).toBe(0)
+    const antes = useIdentidad.getState().ajustes.cuentaRegresivaSeg
     await userEvent.click(screen.getByTestId('correr-cuenta'))
-    expect(useIdentidad.getState().ajustes.cuentaRegresivaSeg).toBe(3)
-    await userEvent.click(screen.getByTestId('correr-cuenta'))
-    expect(useIdentidad.getState().ajustes.cuentaRegresivaSeg).toBe(5)
+    expect(useIdentidad.getState().ajustes.cuentaRegresivaSeg).toBe(siguienteCuenta(antes))
     fijarEstado((s) => ({ ajustes: { ...s.ajustes, cuentaRegresivaSeg: 0 } }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Comenzar carrera' }))

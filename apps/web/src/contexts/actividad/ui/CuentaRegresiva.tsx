@@ -235,7 +235,11 @@ export function CuentaRegresiva({
           {ya ? 'Cronómetro en marcha' : 'Respira y arranca suave'}
         </p>
         {/* Barras: cada una se llena durante su segundo, sin saltos */}
-        <div className="flex w-full justify-center gap-3" aria-hidden="true" data-testid="barras-cuenta">
+        <div
+          className="flex w-full justify-center gap-3"
+          aria-hidden="true"
+          data-testid="barras-cuenta"
+        >
           {Array.from({ length: total }, (_, i) => (
             <span
               key={i}

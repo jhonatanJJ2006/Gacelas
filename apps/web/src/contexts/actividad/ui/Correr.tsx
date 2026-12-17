@@ -229,7 +229,11 @@ export function Correr({ incrustado = false }: { incrustado?: boolean } = {}) {
           </p>
         </div>
 
-        <div role="radiogroup" aria-label="Modo de carrera" className="grid grid-flow-col auto-cols-fr gap-2">
+        <div
+          role="radiogroup"
+          aria-label="Modo de carrera"
+          className="grid grid-flow-col auto-cols-fr gap-2"
+        >
           {ruta && (
             <BotonModo
               titulo="Ruta del día"
@@ -238,7 +242,10 @@ export function Correr({ incrustado = false }: { incrustado?: boolean } = {}) {
               activo={modo === 'ruta'}
               onClick={() => {
                 setModoElegido('ruta')
-                elegir({ tipo: 'distancia', valor: Math.max(1000, Math.round(ruta.distanciaKm * 1000)) })
+                elegir({
+                  tipo: 'distancia',
+                  valor: Math.max(1000, Math.round(ruta.distanciaKm * 1000)),
+                })
               }}
             />
           )}
@@ -268,7 +275,12 @@ export function Correr({ incrustado = false }: { incrustado?: boolean } = {}) {
         {/* Detalle del modo elegido, en el mismo lugar: cambia con un fundido corto. */}
         <div key={modo} className="animate-cr-detalle motion-reduce:animate-none">
           {modo === 'ruta' && ruta ? (
-            <PanelRuta ruta={ruta} ritmo={ritmo} m={m} onVer={() => navigate(`/rutas/${ruta.id}`)} />
+            <PanelRuta
+              ruta={ruta}
+              ritmo={ritmo}
+              m={m}
+              onVer={() => navigate(`/rutas/${ruta.id}`)}
+            />
           ) : modo === 'objetivo' ? (
             <PanelObjetivo objetivo={objetivo} ritmo={ritmo} m={m} onCambiar={elegir} />
           ) : (
@@ -304,7 +316,9 @@ export function Correr({ incrustado = false }: { incrustado?: boolean } = {}) {
           />
           <EstadoCorrer
             titulo="SOS"
-            valor={contactos === 0 ? 'Solo 911' : `${contactos} contacto${contactos === 1 ? '' : 's'}`}
+            valor={
+              contactos === 0 ? 'Solo 911' : `${contactos} contacto${contactos === 1 ? '' : 's'}`
+            }
             icono="shield"
             activo
             to="/ajustes/privacidad"
@@ -335,12 +349,16 @@ export function Correr({ incrustado = false }: { incrustado?: boolean } = {}) {
         <div className="flex items-stretch gap-2">
           <button
             type="button"
-            onClick={() => void actualizarAjustes({ cuentaRegresivaSeg: siguienteCuenta(cuentaSeg) })}
+            onClick={() =>
+              void actualizarAjustes({ cuentaRegresivaSeg: siguienteCuenta(cuentaSeg) })
+            }
             aria-label={`Cuenta regresiva: ${cuentaSeg === 0 ? 'sin cuenta' : `${cuentaSeg} segundos`}. Toca para cambiarla`}
             data-testid="correr-cuenta"
             className={`w-[68px] shrink-0 flex flex-col items-center justify-center bg-white/10 border border-white/15 hover:bg-white/15 transition-colors ${CORTE}`}
           >
-            <span className="font-display text-[24px] leading-none">{cuentaSeg === 0 ? 'YA' : cuentaSeg}</span>
+            <span className="font-display text-[24px] leading-none">
+              {cuentaSeg === 0 ? 'YA' : cuentaSeg}
+            </span>
             <span className="font-label-md text-[8.5px] font-extrabold uppercase tracking-wider text-white/60">
               {cuentaSeg === 0 ? 'Sin cuenta' : 'Seg'}
             </span>
@@ -566,7 +584,9 @@ function PanelObjetivo({
               objetivo.tipo !== t.tipo && onCambiar(objetivoPredeterminado(t.tipo, ritmo))
             }
             className={`h-8 rounded-full font-label-md text-label-md font-bold transition-colors ${
-              objetivo.tipo === t.tipo ? 'bg-c2-violeta text-white' : 'text-white/70 hover:text-white'
+              objetivo.tipo === t.tipo
+                ? 'bg-c2-violeta text-white'
+                : 'text-white/70 hover:text-white'
             }`}
           >
             {t.titulo}
@@ -574,7 +594,11 @@ function PanelObjetivo({
         ))}
       </div>
       <div className="mt-3 flex items-center">
-        <BotonPaso icono="remove" etiqueta="Menos" onClick={() => onCambiar(cambiarObjetivo(objetivo, -1))} />
+        <BotonPaso
+          icono="remove"
+          etiqueta="Menos"
+          onClick={() => onCambiar(cambiarObjetivo(objetivo, -1))}
+        />
         <div className="flex-1 text-center">
           <p
             className="font-display italic text-[40px] leading-[1.15] -skew-x-[6deg]"
@@ -585,14 +609,28 @@ function PanelObjetivo({
           </p>
           <p className="font-body-sm text-body-sm text-white/60">{sub}</p>
         </div>
-        <BotonPaso icono="add" etiqueta="Más" onClick={() => onCambiar(cambiarObjetivo(objetivo, 1))} />
+        <BotonPaso
+          icono="add"
+          etiqueta="Más"
+          onClick={() => onCambiar(cambiarObjetivo(objetivo, 1))}
+        />
       </div>
-      {estimado && <p className="mt-2 text-center font-body-sm text-[11.5px] text-white/60">{estimado}</p>}
+      {estimado && (
+        <p className="mt-2 text-center font-body-sm text-[11.5px] text-white/60">{estimado}</p>
+      )}
     </div>
   )
 }
 
-function BotonPaso({ icono, etiqueta, onClick }: { icono: string; etiqueta: string; onClick: () => void }) {
+function BotonPaso({
+  icono,
+  etiqueta,
+  onClick,
+}: {
+  icono: string
+  etiqueta: string
+  onClick: () => void
+}) {
   return (
     <button
       type="button"
