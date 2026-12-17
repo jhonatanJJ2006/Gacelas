@@ -503,6 +503,9 @@ function Pie() {
           <p className="mt-3 text-sm leading-relaxed text-c2-muted">
             Hecho en Loja, Ecuador. Proyecto de Jhonatan Jara, estudiante de Computación en la UTPL.
           </p>
+          <p className="mt-3 text-xs text-c2-muted">
+            © 2026 Jhonatan Jara y Sebastian Ludeña. Todos los derechos reservados.
+          </p>
         </div>
         <nav aria-label="Documentos legales" className="flex gap-6">
           <Link

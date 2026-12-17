@@ -666,7 +666,9 @@ Descripción clara de la feature.
 
 ## Licencia
 
-Al contribuir, aceptas que tus contribuciones serán licenciadas bajo la misma licencia del proyecto.
+Runcity es software propietario. Ver [LICENSE](../LICENSE).
+
+Antes de aceptar una contribución externa hace falta un acuerdo escrito con ambos titulares sobre los derechos del código aportado. Pide el acuerdo antes de enviar un pull request.
 
 ---
 

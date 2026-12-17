@@ -127,13 +127,15 @@ La documentación completa está en la carpeta `docs/`:
 
 **[Jhonatan Jara](https://github.com/jhonatanJJ2006)** - Estudiante de Computación, UTPL, Ecuador
 
-## Contribuidores
+**[Sebastian Ludeña](https://github.com/sebastianlude)** - Cotitular del proyecto
 
-- **[Sebastian Ludeña](https://github.com/sebastianlude)** ([@sebastianlude](https://github.com/sebastianlude))
+## Licencia
 
-## Licencia Licencia
+Software propietario. Copyright (c) 2026 Jhonatan Jara y Sebastian Ludeña. Todos los derechos reservados.
 
-[Definir licencia]
+El código no se puede usar, copiar, modificar ni distribuir sin el permiso previo y por escrito de ambos titulares. Ver [LICENSE](LICENSE).
+
+Los componentes de terceros conservan su propia licencia. Ver [AVISOS-TERCEROS.md](AVISOS-TERCEROS.md).
 
 ## Enlaces Útiles
 
