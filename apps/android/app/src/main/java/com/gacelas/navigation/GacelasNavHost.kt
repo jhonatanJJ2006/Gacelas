@@ -259,7 +259,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
     }
     composable(Destinos.MIS_REPORTES) { com.gacelas.perfil.MisReportesScreen(onAtras = { nav.atras() }) }
     composable(Destinos.EDITAR_PERFIL) { EditarPerfilScreen(onAtras = { nav.atras() }, onGuardar = { nav.atras() }, onAvatar = { nav.ir(Destinos.AVATAR) }) }
-    composable(Destinos.DETALLE_CARRERA) { e -> com.gacelas.perfil.DetalleCarreraScreen(e.arguments?.getString("id").orEmpty(), onAtras = { nav.atras() }) }
+    composable(Destinos.DETALLE_CARRERA) { e -> com.gacelas.perfil.DetalleCarreraScreen(e.arguments?.getString("id").orEmpty(), onAtras = { nav.atras() }, onComparar = { nav.ir(Destinos.COMPARAR) }) }
     composable(Destinos.COMPARAR) { com.gacelas.perfil.CompararCarrerasScreen(onAtras = { nav.atras() }) }
     composable(Destinos.LOGROS) { com.gacelas.social.LogrosScreen(onAtras = { nav.atras() }) }
     composable(Destinos.AVATAR) { Avatar3DScreen(onAtras = { nav.atras() }, onGuardar = { nav.atras() }) }
