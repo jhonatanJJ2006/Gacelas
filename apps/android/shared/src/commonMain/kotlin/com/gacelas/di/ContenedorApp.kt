@@ -286,6 +286,7 @@ class ContenedorApp(
     fun detalleEventoViewModel(id: String) = com.gacelas.comunidad.presentation.DetalleEventoViewModel(id, eventos, clubes)
     fun detalleClubViewModel(id: String) = com.gacelas.comunidad.presentation.DetalleClubViewModel(id, clubes)
     fun eventoEnVivoViewModel(id: String) = com.gacelas.comunidad.presentation.EventoEnVivoViewModel(id, clubes, enVivo)
+    fun corredoresViewModel(consulta: String = "") = com.gacelas.comunidad.presentation.CorredoresViewModel(feed, consulta)
     fun listaEnVivoViewModel() = com.gacelas.comunidad.presentation.ListaEnVivoViewModel(enVivo)
     fun detalleEnVivoViewModel(id: String) = com.gacelas.comunidad.presentation.DetalleEnVivoViewModel(id, enVivo)
     fun notificacionesViewModel(ejemplo: List<Notificacion>, ajustesRepo: AjustesRepository = ajustes) = NotificacionesViewModel(notificaciones, ajustesRepo, ejemplo)

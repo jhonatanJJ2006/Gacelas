@@ -48,7 +48,7 @@ test.describe('Ajustes, perfil y notificaciones', () => {
   test('editar perfil', async ({ page }) => {
     await page.goto('/perfil/editar')
     await page.getByLabel('Nombre completo').fill('Jhona Gacela')
-    await page.getByLabel('Bio').fill('Corro en Loja')
+    await page.getByLabel('Sobre ti').fill('Corro en Loja')
     await page.getByRole('button', { name: 'Guardar' }).click()
     await expect(page.getByText('Jhona Gacela')).toBeVisible()
     await page.reload()

@@ -44,7 +44,7 @@ describe('perfil', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/nombre/i)
     await userEvent.type(nombre, 'Jhona Gacela')
-    await userEvent.type(screen.getByLabelText('Bio'), 'Corro en Loja')
+    await userEvent.type(screen.getByLabelText('Sobre ti'), 'Corro en Loja')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByText('Jhona Gacela')).toBeInTheDocument()
     expect(screen.getByText('Corro en Loja')).toBeInTheDocument()
