@@ -282,6 +282,7 @@ describe('notificaciones', () => {
         message: 'Hola',
         read: false,
         created_at: '2026-10-10T11:00:00Z',
+        actor_id: 'u9',
       },
       ahora
     )
@@ -292,6 +293,8 @@ describe('notificaciones', () => {
       mensaje: 'Hola',
       tiempo: 'hace 1h',
       leida: false,
+      creadoMs: Date.parse('2026-10-10T11:00:00Z'),
+      actorId: 'u9',
     })
   })
 })

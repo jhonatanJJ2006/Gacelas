@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { URL_ANDROID } from '../../shared/lib/enlaces'
 import { Link } from 'react-router-dom'
 import { LogoGacelas } from '../../shared/ui/LogoGacelas'
 import { MAPAS_LANDING } from './mapasLanding'
@@ -10,7 +11,6 @@ import { MAPAS_LANDING } from './mapasLanding'
  */
 
 const TITULO = 'Runcity: corre con la manada de Loja'
-const URL_ANDROID = 'https://github.com/jhonatanJJ2006/Gacelas/releases/latest'
 
 const FOCO =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface'

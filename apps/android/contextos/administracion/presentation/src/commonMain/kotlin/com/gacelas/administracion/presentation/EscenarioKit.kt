@@ -38,6 +38,7 @@ import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import com.gacelas.ui.movimiento.entradaEscalonada
 
 /*
  * Kit visual de la propuesta 1 "Escenario" del panel (movil). Lo usan solo las pantallas del panel.
@@ -48,13 +49,14 @@ import kotlinx.datetime.Instant
 private fun modo(oscuro: Long, claro: Long) = Color(if (GColors.claro) claro else oscuro)
 
 internal object Esc {
-    val Fondo get() = modo(0xFF0B0813, 0xFFF4F3F8)
-    val Card get() = modo(0xFF181224, 0xFFFFFFFF)
-    val CardAlta get() = modo(0xFF251C36, 0xFFEDEBF4)
-    val Borde get() = modo(0xFF362A4E, 0xFFD9D5E6)
-    val Texto get() = modo(0xFFF3F5FA, 0xFF14111F)
-    val Texto2 get() = modo(0xFFA4ADC3, 0xFF54506A)
-    val Texto3 get() = modo(0xFF6F7993, 0xFF7C7893)
+    // Azul noche del admin de la web (rediseno #302 a #317): fondo, tarjeta y superficie alta.
+    val Fondo get() = modo(0xFF0C1322, 0xFFF4F3F8)
+    val Card get() = modo(0xFF191F2F, 0xFFFFFFFF)
+    val CardAlta get() = modo(0xFF232A3A, 0xFFEDEBF4)
+    val Borde get() = modo(0x1FFFFFFF, 0xFFD9D5E6)
+    val Texto get() = modo(0xFFFFFFFF, 0xFF14111F)
+    val Texto2 get() = modo(0xFFA8B0C2, 0xFF54506A)
+    val Texto3 get() = modo(0xFF768096, 0xFF7C7893)
     val Violeta get() = modo(0xFFC084FC, 0xFF7B1FA2)
     val Morado get() = Color(0xFF7B1FA2)
     val Menta get() = modo(0xFF68DBA9, 0xFF047857)
@@ -77,21 +79,23 @@ internal fun colorTono(t: Tono): Color = when (t) {
     Tono.Cielo -> Esc.Cielo
 }
 
-private val FormaTarjeta = RoundedCornerShape(18.dp)
+private val FormaTarjeta = RoundedCornerShape(20.dp)
 
 /** Titulo de pantalla: etiqueta pequena en violeta y titulo grande. */
 @Composable
 internal fun TituloEsc(eyebrow: String, titulo: String, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(eyebrow.uppercase(), style = GType.labelMd.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp), color = Esc.Violeta)
-        Text(titulo, style = GType.bodyMd.copy(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold), color = Esc.Texto)
+        // Titular grande en mayusculas (Anton en Android), como los titulos del admin de la web.
+        Text(titulo.uppercase(), style = GType.headlineXl.copy(fontStyle = null, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Normal), color = Esc.Texto)
     }
 }
 
 @Composable
-internal fun TarjetaEsc(modifier: Modifier = Modifier, fondo: Color = Esc.Card, borde: Color = Esc.Borde, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun TarjetaEsc(modifier: Modifier = Modifier, fondo: Color = Esc.Card, borde: Color = Esc.Borde, onClick: (() -> Unit)? = null, indice: Int = 0, content: @Composable ColumnScope.() -> Unit) {
     val interaccion = remember { MutableInteractionSource() }
-    var m = modifier.fillMaxWidth().clip(FormaTarjeta).background(fondo).border(BorderStroke(1.dp, borde), FormaTarjeta)
+    // Cada tarjeta entra con un fundido y una subida corta la primera vez que aparece.
+    var m = modifier.entradaEscalonada(indice).fillMaxWidth().clip(FormaTarjeta).background(fondo).border(BorderStroke(1.dp, borde), FormaTarjeta)
     if (onClick != null) m = m.pulsacionC2(interaccion).clickable(interaccion, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
     Column(m.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
@@ -122,7 +126,7 @@ internal fun <T> PestanasEsc(opciones: List<T>, activa: T, etiqueta: (T) -> Stri
                 style = GType.labelMd.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                 color = if (on) Color.White else Esc.Texto2, maxLines = 1, textAlign = TextAlign.Center,
                 modifier = Modifier.clip(RoundedCornerShape(11.dp))
-                    .background(if (on) Brush.linearGradient(listOf(Esc.Morado, Color(0xFF5E1781))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                    .background(if (on) Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFFD946EF))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                     .clickable(role = Role.Tab) { onElegir(o) }.semantics { selected = on }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             )
@@ -139,9 +143,9 @@ internal fun <T> FiltrosEsc(opciones: List<T>, activa: T, etiqueta: (T) -> Strin
             Text(
                 etiqueta(o),
                 style = GType.labelMd.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                color = if (on) Esc.Violeta else Esc.Texto2, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Esc.Violeta.copy(alpha = 0.16f) else Esc.Card)
-                    .border(BorderStroke(1.dp, if (on) Esc.Violeta.copy(alpha = 0.5f) else Esc.Borde), RoundedCornerShape(50))
+                color = if (on) Color(0xFF0C1322) else Esc.Texto, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Color.White else Esc.CardAlta)
+                    .border(BorderStroke(1.dp, if (on) Color.White else Esc.Borde), RoundedCornerShape(50))
                     .clickable(role = Role.Button) { onElegir(o) }.semantics { selected = on }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
@@ -153,11 +157,11 @@ internal enum class TipoBoton { Primario, Secundario, Peligro, Ok, Fantasma }
 
 @Composable
 internal fun BotonEsc(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, tipo: TipoBoton = TipoBoton.Primario, enabled: Boolean = true) {
-    val forma = RoundedCornerShape(14.dp)
+    val forma = RoundedCornerShape(50)
     val interaccion = remember { MutableInteractionSource() }
     val (fondo, color) = when {
         !enabled -> Brush.linearGradient(listOf(Esc.CardAlta, Esc.CardAlta)) to Esc.Texto3
-        tipo == TipoBoton.Primario -> Brush.linearGradient(listOf(Esc.Morado, Color(0xFF5E1781))) to Color.White
+        tipo == TipoBoton.Primario -> Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFFD946EF))) to Color.White
         tipo == TipoBoton.Peligro -> Brush.linearGradient(listOf(Color(0xFFE11D48), Color(0xFFBE123C))) to Color.White
         tipo == TipoBoton.Ok -> Brush.linearGradient(listOf(Color(0xFF68DBA9), Color(0xFF34D399))) to Color(0xFF053B28)
         tipo == TipoBoton.Secundario -> Brush.linearGradient(listOf(Esc.CardAlta, Esc.CardAlta)) to Esc.Texto

@@ -237,7 +237,7 @@ export function Correr({ incrustado = false }: { incrustado?: boolean } = {}) {
           {ruta && (
             <BotonModo
               titulo="Ruta del día"
-              detalle={`${km(ruta.distanciaKm)} segura`}
+              detalle={km(ruta.distanciaKm)}
               icono="map"
               activo={modo === 'ruta'}
               onClick={() => {
@@ -477,7 +477,7 @@ function BotonModo({
       role="radio"
       aria-checked={activo}
       onClick={onClick}
-      className={`flex flex-col items-start gap-1 rounded-2xl border p-3 text-left transition-colors ${
+      className={`flex min-w-0 flex-col items-start gap-1 rounded-2xl border p-3 text-left transition-colors ${
         activo
           ? 'border-c2-violeta bg-[linear-gradient(160deg,rgba(168,85,247,0.35),rgba(123,31,162,0.18))] shadow-[0_10px_24px_-12px_rgba(168,85,247,0.8)]'
           : 'border-white/10 bg-white/[0.05] hover:bg-white/10'
@@ -489,8 +489,12 @@ function BotonModo({
       >
         {icono}
       </span>
-      <span className="font-label-lg text-label-lg font-bold">{titulo}</span>
-      <span className="font-body-sm text-[11px] leading-tight text-white/70">{detalle}</span>
+      <span className="w-full break-words font-label-lg text-label-lg font-bold leading-tight">
+        {titulo}
+      </span>
+      <span className="w-full break-words font-body-sm text-[11px] leading-tight text-white/70">
+        {detalle}
+      </span>
     </button>
   )
 }
@@ -521,11 +525,13 @@ function PanelRuta({
         <p className="font-label-md text-[10.5px] font-extrabold uppercase tracking-wider text-c2-violeta">
           Ruta del día
         </p>
-        <p className="font-title-md text-title-md uppercase truncate">{ruta.nombre}</p>
+        <p className="font-title-md text-title-md uppercase break-words line-clamp-2">
+          {ruta.nombre}
+        </p>
         <p className="font-body-sm text-body-sm text-white/70">
           {`${Unidades.texto(ruta.distanciaKm, m, 1)} ${Unidades.etiquetaDistancia(m)} · unos ${minutos} min a tu ritmo`}
         </p>
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <span className="rounded-full bg-c2-menta/15 px-2 py-0.5 font-label-md text-[10.5px] font-bold text-c2-menta">
             Ruta segura hoy
           </span>

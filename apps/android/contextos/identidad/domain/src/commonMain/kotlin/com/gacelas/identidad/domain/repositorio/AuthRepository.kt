@@ -14,6 +14,12 @@ interface AuthRepository {
     suspend fun iniciarSesion(email: String, password: String): ResultadoAuth
     suspend fun registrar(nombre: String, email: String, password: String): ResultadoAuth
     suspend fun recuperarContrasena(email: String): ResultadoAuth
+    /** Abre la sesion del enlace de recuperacion que llego por correo. */
+    suspend fun abrirEnlaceRecuperacion(enlace: String): ResultadoAuth =
+        ResultadoAuth.Error("Este enlace ya no sirve. Pide uno nuevo.")
+    /** Guarda la contrasena nueva de la sesion abierta con el enlace. */
+    suspend fun cambiarContrasena(password: String): ResultadoAuth =
+        ResultadoAuth.Error("No se pudo cambiar la contraseña. Inténtalo de nuevo.")
     suspend fun actualizarPerfil(perfil: Perfil)
     suspend fun cerrarSesion()
     /** True si la app puede entrar con Google (hay servidor configurado). */

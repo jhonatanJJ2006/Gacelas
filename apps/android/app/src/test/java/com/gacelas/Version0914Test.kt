@@ -121,6 +121,22 @@ class Version0914Test {
         captura("cronometro")
     }
 
+    @Test fun cronometroPestanasIntervalosYRitmo() {
+        compose.setContent { GacelasTheme { com.gacelas.correr.CronometroScreen(onAtras = {}, onFin = {}) } }
+        compose.onNodeWithText("LISTO").assertIsDisplayed()
+        compose.onNodeWithTag("pestana-intervalos").performClick()
+        compose.onNodeWithText("ESTE ENTRENO").assertExists()
+        compose.onNodeWithText("6 × 1:00 fuerte + 0:30 suave").assertExists()
+        compose.onNodeWithTag("editar-entreno").performClick()
+        compose.onNodeWithText("Rondas").assertExists()
+        captura("cronometro-intervalos")
+        compose.onNodeWithTag("pestana-ritmo").performClick()
+        compose.onNodeWithText("RITMO OBJETIVO").assertExists()
+        compose.onNodeWithTag("lectura-ritmo").assertExists()
+        compose.onNodeWithText("METRÓNOMO").assertExists()
+        captura("cronometro-ritmo")
+    }
+
     @Test fun resumenC2() {
         compose.setContent { GacelasTheme { com.gacelas.correr.ResumenPostCarreraScreen(onCerrar = {}, onGuardar = {}, onDescartar = {}) } }
         compose.waitForIdle()

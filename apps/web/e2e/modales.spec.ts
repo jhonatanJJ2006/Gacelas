@@ -43,7 +43,7 @@ const MODALES: {
     ruta: '/comunidad/eventos',
     abrir: 'Crear evento',
     dialogo: 'Crear evento',
-    principal: 'Crear',
+    principal: 'Siguiente: dónde',
   },
   {
     nombre: 'cerrar-sesion',

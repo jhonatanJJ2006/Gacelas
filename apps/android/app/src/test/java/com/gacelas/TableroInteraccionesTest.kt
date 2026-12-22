@@ -86,7 +86,7 @@ class TableroInteraccionesTest {
         assertTrue("La ruta del dia sale de la ultima lista segura del servidor", existe("inicio-ruta-ir"))
         compose.tocar("inicio-ruta-ir"); assertTrue(existe("mapa-detalle-ruta"))
         atras()
-        compose.tocar("inicio-notificaciones"); assertTrue(hayTexto("Notificaciones"))
+        compose.tocar("inicio-notificaciones"); assertTrue(hayTexto("AVISOS"))
         atras()
         compose.tocar("inicio-buscar"); assertTrue(hayTexto("¿A dónde quieres correr?"))
     }

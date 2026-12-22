@@ -6,6 +6,7 @@ import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.parseSessionFromFragment
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
@@ -35,6 +36,13 @@ interface Backend {
     /** Devuelve el usuario si quedo con sesion, o null si debe confirmar el correo. */
     suspend fun registrar(email: String, password: String, datos: JsonObject): UsuarioRemoto?
     suspend fun recuperarContrasena(email: String)
+    /**
+     * Abre la sesion que trae el enlace del correo de recuperacion (fragmento con type=recovery).
+     * Devuelve el usuario, o null si el enlace no es de recuperacion o ya no sirve.
+     */
+    suspend fun abrirEnlaceRecuperacion(url: String): UsuarioRemoto? = null
+    /** Cambia la contrasena de la sesion abierta (la que abrio el enlace de recuperacion). */
+    suspend fun cambiarContrasena(password: String): Unit = throw ErrorRemoto("No se pudo cambiar la contraseña")
     suspend fun entrarConIdTokenGoogle(idToken: String, nonce: String?): UsuarioRemoto
     /** Sign in with Apple (iOS): ID token de AuthenticationServices con el nonce original. */
     suspend fun entrarConIdTokenApple(idToken: String, nonce: String?): UsuarioRemoto =
@@ -52,6 +60,11 @@ interface Backend {
      * con marca y clave, las filas estrictamente posteriores (no se salta empates).
      */
     suspend fun selectPagina(consulta: ConsultaPagina): List<JsonObject>
+    /**
+     * Perfiles publicos por nombre o usuario (como la web: ilike en full_name y username), sin el
+     * propio. Texto vacio = los primeros por nombre. Solo columnas publicas.
+     */
+    suspend fun buscarPerfiles(texto: String, excluirId: String, limite: Int = 24): List<JsonObject> = emptyList()
     suspend fun insert(tabla: String, filas: List<JsonObject>)
     suspend fun upsert(tabla: String, filas: List<JsonObject>, onConflict: String): List<JsonObject>
     suspend fun update(tabla: String, valores: JsonObject, filtros: Map<String, String>)
@@ -66,6 +79,9 @@ interface Backend {
 }
 
 /** True si PostgREST rechazo la consulta porque [columna] no existe (SQLSTATE 42703). */
+/** Quita del texto de busqueda los caracteres que cambian el filtro de PostgREST (igual que la web). */
+fun textoBusquedaPerfiles(texto: String): String = texto.trim().replace(Regex("[%,()*]"), "")
+
 fun esColumnaInexistente(mensaje: String?, columna: String): Boolean {
     val m = mensaje.orEmpty().lowercase()
     return columna.lowercase() in m && ("42703" in m || "does not exist" in m || "could not find" in m)
@@ -144,7 +160,24 @@ class SupabaseBackend(url: String, clave: String) : Backend {
         cliente.auth.currentSessionOrNull()?.user?.let(::aUsuario)
     }
 
-    override suspend fun recuperarContrasena(email: String) = remoto { cliente.auth.resetPasswordForEmail(email) }
+    override suspend fun recuperarContrasena(email: String) = remoto {
+        cliente.auth.resetPasswordForEmail(email, redirectUrl = EnlaceRecuperacion.URL)
+    }
+
+    override suspend fun abrirEnlaceRecuperacion(url: String): UsuarioRemoto? {
+        val fragmento = EnlaceRecuperacion.fragmento(url) ?: return null
+        return remoto {
+            val sesion = cliente.auth.parseSessionFromFragment(fragmento)
+            val usuario = cliente.auth.retrieveUser(sesion.accessToken)
+            cliente.auth.importSession(sesion.copy(user = usuario))
+            aUsuario(usuario)
+        }
+    }
+
+    override suspend fun cambiarContrasena(password: String) = remoto {
+        cliente.auth.updateUser { this.password = password }
+        Unit
+    }
 
     override suspend fun entrarConIdTokenGoogle(idToken: String, nonce: String?) = remoto {
         cliente.auth.signInWith(IDToken) {
@@ -170,6 +203,21 @@ class SupabaseBackend(url: String, clave: String) : Backend {
         cliente.from(tabla).select {
             filter { filtros.forEach { (k, v) -> eq(k, v) } }
             if (ordenarPor != null) order(ordenarPor, if (descendente) Order.DESCENDING else Order.ASCENDING)
+        }.decodeList<JsonObject>()
+    }
+
+    override suspend fun buscarPerfiles(texto: String, excluirId: String, limite: Int) = remoto {
+        val q = textoBusquedaPerfiles(texto)
+        cliente.from("profiles").select(io.github.jan.supabase.postgrest.query.Columns.list("id", "full_name", "username", "avatar_url", "location", "frase")) {
+            filter {
+                neq("id", excluirId)
+                if (q.isNotEmpty()) or {
+                    ilike("full_name", "%$q%")
+                    ilike("username", "%$q%")
+                }
+            }
+            order("full_name", Order.ASCENDING)
+            limit(limite.toLong())
         }.decodeList<JsonObject>()
     }
 

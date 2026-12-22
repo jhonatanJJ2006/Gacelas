@@ -61,6 +61,10 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Sos
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Policy
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -90,26 +94,9 @@ import com.gacelas.ui.tr
 import com.gacelas.ui.theme.GType
 
 @Composable
-private fun EtiquetaSeccion(titulo: String, detalle: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { EtiquetaGrupo(titulo) }
-        Text(detalle, style = GType.bodySm, color = GColors.TextSecondary)
-    }
-}
-
-@Composable
-private fun Paso(texto: String, tag: String, menos: () -> Unit, mas: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = menos) { Icon(Icons.Filled.Remove, "Menos $tag", tint = GColors.Primary500) }
-        Text(texto, style = GType.labelMd, color = GColors.Primary, modifier = Modifier.testTag(tag))
-        IconButton(onClick = mas) { Icon(Icons.Filled.Add, "Más $tag", tint = GColors.Primary500) }
-    }
-}
-
-@Composable
 fun PantallaConEncabezado(titulo: String, onAtras: () -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
-        EncabezadoAtras(titulo, onAtras)
+    Column(Modifier.fillMaxSize().background(GColors.C2Bg)) {
+        CabeceraC2(titulo, onAtras)
         Pantalla(Modifier.weight(1f).navigationBarsPadding()) { content() }
     }
 }
@@ -142,129 +129,131 @@ fun AjustesContenido(
     onRecuperarDatos: (() -> Unit)? = null,
 ) {
     var dialogo by remember { mutableStateOf<String?>(null) }
-    PantallaConEncabezado("Ajustes", onAtras) {
-        // Tarjeta de cuenta con gradiente y tres cifras rapidas reales (meta, version y vista del mapa).
-        Column(
-            Modifier.fillMaxWidth().clip(com.gacelas.ui.components.FormaC2)
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(GColors.Primary.copy(alpha = 0.55f), GColors.C2Card)))
-                .padding(16.dp).testTag("ajustes-cuenta"),
-        ) { cabecera() }
-        com.gacelas.ui.components.TiraCifrasC2(listOf(
-            com.gacelas.ui.components.DatoCifra("${a.metaKmSemana}", if (a.unidadesMetricas) "km" else "mi", "Meta semanal", GColors.C2Violeta),
-            com.gacelas.ui.components.DatoCifra(version.removePrefix("Versión ").substringBefore(' '), "", "Versión"),
-            com.gacelas.ui.components.DatoCifra(if (a.vistaMapa3d) "3D" else "2D", "", "Vista mapa", GColors.C2Menta),
-        ), tag = "ajustes-cifras", tamano = 18)
-        EtiquetaSeccion("Preferencias de carrera", "Entrenamiento")
-        Tarjeta(padding = 0.dp) {
-            FilaAjuste(Icons.Filled.Straighten, "Unidades de distancia", "Sistema métrico para rutas andinas", trailing = {
-                Row(Modifier.clip(RoundedCornerShape(8.dp)).background(GColors.SurfaceHigh).padding(2.dp)) {
-                    listOf("km" to true, "mi" to false).forEach { (t, v) ->
-                        val activo = a.unidadesMetricas == v
-                        Text(t, style = GType.labelMd, color = if (activo) GColors.OnPrimary else GColors.TextSecondary,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (activo) GColors.Primary else GColors.SurfaceHigh)
-                                .clickable { guardar { it.copy(unidadesMetricas = v) } }.padding(horizontal = 12.dp, vertical = 4.dp).testTag("unidad-$t"))
+    val m = a.unidadesMetricas
+    PantallaConEncabezado(tr(a.idioma, "Ajustes"), onAtras) {
+        // Tu perfil arriba: toca para editarlo.
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(GColors.C2Morado.copy(alpha = 0.3f), GColors.C2Card)))
+                .border(1.dp, GColors.C2Violeta.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
+                .clickable(onClick = onEditarPerfil).padding(16.dp).testTag("ajustes-cuenta"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) { cabecera() }
+            Icon(Icons.Filled.ChevronRight, contentDescription = tr(a.idioma, "Editar perfil"), tint = GColors.C2Violeta)
+        }
+        SeccionC2(tr(a.idioma, "Tu cuenta")) {
+            if (onAdmin != null || onAdminDemo != null) {
+                Column(Modifier.testTag("ajustes-admin")) {
+                    if (onAdmin != null) FilaAjuste(Icons.Filled.AdminPanelSettings, "Panel de administración", "Usuarios, moderación y métricas", colorIcono = TonoAjuste.ambar, onClick = onAdmin)
+                    if (onAdminDemo != null) Box(Modifier.testTag("ajustes-admin-demo")) {
+                        FilaAjuste(Icons.Filled.AdminPanelSettings, "Panel de administración (demo)", "Datos de ejemplo, sin servidor", colorIcono = TonoAjuste.ambar, onClick = onAdminDemo)
                     }
                 }
+                DivisorC2()
+            }
+            val quienVe = when (a.visibilidad) {
+                com.gacelas.identidad.domain.modelo.Visibilidad.Privado -> "Solo tú ves tus carreras"
+                com.gacelas.identidad.domain.modelo.Visibilidad.Seguidores -> "Tus seguidores ven tus carreras"
+                else -> "Todos ven tus carreras"
+            }
+            FilaAjuste(Icons.Filled.Lock, tr(a.idioma, "Privacidad y ubicación"), quienVe + if (a.ocultarHogar) " · zona oculta" else "", colorIcono = TonoAjuste.menta, onClick = onPrivacidad)
+            DivisorC2()
+            val notif = listOf(a.notifLikes, a.notifComentarios, a.notifSeguidores, a.notifEnVivo, a.notifEventos, a.notifEmail)
+            FilaAjuste(Icons.Filled.Notifications, tr(a.idioma, "Notificaciones"), "${notif.count { it }} de ${notif.size} activas", colorIcono = TonoAjuste.violeta, onClick = onNotificaciones)
+            DivisorC2()
+            FilaAjuste(Icons.Filled.Sos, "Contactos de emergencia",
+                if (a.contactosEmergencia.isEmpty()) "Sin contactos: el SOS solo llama al 911" else "${a.contactosEmergencia.size} de 3 contactos",
+                colorIcono = TonoAjuste.rosa, onClick = onPrivacidad)
+            if (onRecuperarDatos != null) {
+                DivisorC2()
+                Box(Modifier.testTag("recuperar-datos")) {
+                    FilaAjuste(Icons.Filled.Download, "Volver a descargar mis datos", "Trae de nuevo el historial si falta algo", colorIcono = TonoAjuste.cielo, onClick = onRecuperarDatos)
+                }
+            }
+        }
+        SeccionC2(tr(a.idioma, "Al correr")) {
+            FilaAjuste(Icons.Filled.Straighten, tr(a.idioma, "Unidades de distancia"), colorIcono = TonoAjuste.ambar, trailing = {
+                SegmentadoC2(listOf("km", "mi"), if (m) 0 else 1, { i -> guardar { it.copy(unidadesMetricas = i == 0) } }, tag = "unidades")
             })
-            FilaAjuste(Icons.Filled.Speed, "Objetivo de ritmo (Pacer)", "Ritmo objetivo predeterminado", trailing = {
-                Paso("${a.ritmoObjetivoSeg / 60}:${(a.ritmoObjetivoSeg % 60).toString().padStart(2, '0')} /${if (a.unidadesMetricas) "km" else "mi"}", "ritmo",
+            DivisorC2()
+            FilaInterruptor(Icons.Filled.PauseCircle, tr(a.idioma, "Autopausa"), "Se detiene en semáforos y cruces", checked = a.autopausa, onChange = { v -> guardar { it.copy(autopausa = v) } }, colorIcono = TonoAjuste.menta)
+            DivisorC2()
+            FilaInterruptor(Icons.Filled.RecordVoiceOver, tr(a.idioma, "Anuncios de voz"), "Cada 1 ${if (m) "km" else "mi"}", checked = a.anunciosVoz, onChange = { v -> guardar { it.copy(anunciosVoz = v) } }, colorIcono = TonoAjuste.violeta)
+            DivisorC2()
+            FilaAjuste(Icons.Filled.Speed, tr(a.idioma, "Ritmo objetivo"), colorIcono = TonoAjuste.cielo, trailing = {
+                PasoC2("${a.ritmoObjetivoSeg / 60}:${(a.ritmoObjetivoSeg % 60).toString().padStart(2, '0')} /${if (m) "km" else "mi"}", "ritmo",
+                    "Bajar ritmo objetivo", "Subir ritmo objetivo",
                     { guardar { it.copy(ritmoObjetivoSeg = (it.ritmoObjetivoSeg - 15).coerceAtLeast(180)) } },
                     { guardar { it.copy(ritmoObjetivoSeg = (it.ritmoObjetivoSeg + 15).coerceAtMost(600)) } })
             })
-            FilaInterruptor(Icons.Filled.PauseCircle, "Autopausa", "Detener al parar en semáforos o cruces", checked = a.autopausa, onChange = { v -> guardar { it.copy(autopausa = v) } })
-            FilaInterruptor(Icons.Filled.RecordVoiceOver, "Anuncios de voz", "Métricas audibles cada 1 ${if (a.unidadesMetricas) "km" else "mi"}", checked = a.anunciosVoz, onChange = { v -> guardar { it.copy(anunciosVoz = v) } })
-            FilaAjuste(Icons.Filled.Map, "Vista del mapa al correr", "Se recuerda la última que elegiste", onClick = { guardar { it.copy(vistaMapa3d = !it.vistaMapa3d) } }, trailing = {
-                Row(Modifier.clip(RoundedCornerShape(8.dp)).background(GColors.SurfaceHigh).padding(2.dp).testTag("ajuste-vista-mapa")) {
-                    listOf("3D" to true, "2D" to false).forEach { (t, v) ->
-                        val activo = a.vistaMapa3d == v
-                        Text(t, style = GType.labelMd, color = if (activo) GColors.OnPrimary else GColors.TextSecondary,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (activo) GColors.Primary else GColors.SurfaceHigh)
-                                .clickable { guardar { it.copy(vistaMapa3d = v) } }.padding(horizontal = 12.dp, vertical = 4.dp))
-                    }
-                }
+            DivisorC2()
+            FilaAjuste(Icons.Filled.Map, "Vista del mapa al correr", "Se recuerda la última que elegiste", colorIcono = TonoAjuste.menta, trailing = {
+                SegmentadoC2(listOf("3D", "2D"), if (a.vistaMapa3d) 0 else 1, { i -> guardar { it.copy(vistaMapa3d = i == 0) } }, tag = "ajuste-vista-mapa")
             })
-            FilaAjuste(Icons.Filled.Timer, "Cuenta regresiva de inicio", "Tiempo antes de arrancar el GPS", trailing = {
+            DivisorC2()
+            FilaAjuste(Icons.Filled.Timer, tr(a.idioma, "Cuenta regresiva"), colorIcono = TonoAjuste.rosa, trailing = {
                 val opciones = listOf(0, 3, 5, 10)
-                Text(if (a.cuentaRegresivaSeg == 0) "Sin cuenta" else "${a.cuentaRegresivaSeg} seg", style = GType.labelMd, color = GColors.Secondary500,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(GColors.SurfaceHigh)
+                Text(if (a.cuentaRegresivaSeg == 0) "Sin cuenta" else "${a.cuentaRegresivaSeg} seg", style = GType.labelMd, color = GColors.TextPrimary,
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(GColors.C2S2)
                         .clickable { guardar { it.copy(cuentaRegresivaSeg = opciones[(opciones.indexOf(it.cuentaRegresivaSeg) + 1) % opciones.size]) } }
-                        .padding(horizontal = 10.dp, vertical = 4.dp).testTag("cuenta-regresiva"))
+                        .padding(horizontal = 12.dp, vertical = 6.dp).testTag("cuenta-regresiva"))
             })
         }
-        // Seguridad y privacidad (nuevo): lo decidido una vez se muestra aqui y se cambia en Privacidad.
-        EtiquetaSeccion("Seguridad y privacidad", "Nuevo")
-        Tarjeta(padding = 0.dp, modifier = Modifier.testTag("ajustes-seguridad")) {
-            FilaAjuste(Icons.Filled.Sensors, "Compartir en vivo", when (a.compartirEnVivo) {
-                true -> "Sí, con tus seguidores. Se eligió una vez"
-                false -> "No compartes. Se eligió una vez"
-                null -> "Se pregunta al empezar tu primera carrera"
-            }, onClick = onPrivacidad)
-            FilaInterruptor(Icons.Filled.Home, "Ocultar zona de casa", "Radio de ${a.radioHogarM} m sin mostrar en mapas", checked = a.ocultarHogar, onChange = { v -> guardar { it.copy(ocultarHogar = v) } })
-            FilaInterruptor(Icons.Filled.Warning, "Alertas de zona", "Aviso al acercarte a reportes de inseguridad", checked = a.alertasZona, onChange = { v -> guardar { it.copy(alertasZona = v) } })
-            FilaAjuste(Icons.Filled.Sos, "Contactos de emergencia", if (a.contactosEmergencia.isEmpty()) "Sin contactos: el SOS solo llama al 911" else "${a.contactosEmergencia.size} de 3 contactos", onClick = onPrivacidad)
-        }
-        EtiquetaSeccion(tr(a.idioma, "Apariencia"), tr(a.idioma, "Interfaz"))
-        Tarjeta(padding = 0.dp) {
+        SeccionC2(tr(a.idioma, "App")) {
             SelectorTema(a.tema, a.idioma) { t -> guardar { it.copy(tema = t) } }
-            FilaAjuste(Icons.Filled.Language, tr(a.idioma, "Idioma de la aplicación"), tr(a.idioma, "Configuración regional"), onClick = { guardar { it.copy(idioma = if (it.idioma == "en") "es-EC" else "en") } }, trailing = {
-                Text(if (a.idioma == "en") "English" else "Español (Ecuador)", style = GType.labelMd, color = GColors.TextPrimary)
+            onMapasOffline?.let { DivisorC2(); FilaAjuste(Icons.Filled.Map, tr(a.idioma, "Mapas sin conexión"), "Rutas de Loja sin conexión", colorIcono = TonoAjuste.menta, onClick = it) }
+            onBrujula?.let { DivisorC2(); FilaAjuste(Icons.Filled.Explore, tr(a.idioma, "Brújula"), colorIcono = TonoAjuste.ambar, onClick = it) }
+            DivisorC2()
+            FilaAjuste(Icons.Filled.Language, tr(a.idioma, "Idioma de la aplicación"), colorIcono = TonoAjuste.cielo, onClick = { guardar { it.copy(idioma = if (it.idioma == "en") "es-EC" else "en") } }, trailing = {
+                Text(if (a.idioma == "en") "English" else "Español", style = GType.labelMd, color = GColors.TextPrimary,
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(GColors.C2S2).padding(horizontal = 12.dp, vertical = 6.dp))
             })
-        }
-        EtiquetaGrupo("Mapa")
-        if (onMapasOffline != null || onBrujula != null) Tarjeta(padding = 0.dp) {
-            onMapasOffline?.let { FilaAjuste(Icons.Filled.Download, "Mapas offline", "Rutas de Loja sin conexión", onClick = it) }
-            onBrujula?.let { FilaAjuste(Icons.Filled.Explore, "Brújula", "Rumbo y calibración", onClick = it) }
         }
         mapaOffline()
-        EtiquetaSeccion(tr(a.idioma, "Rachas"), tr(a.idioma, "Constancia"))
-        Tarjeta(padding = 0.dp) {
-            FilaAjuste(Icons.Filled.LocalFireDepartment, tr(a.idioma, "Meta semanal"), tr(a.idioma, "Carreras por semana para mantener la racha"), trailing = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { guardar { it.copy(metaSemanal = (it.metaSemanal - 1).coerceAtLeast(1)) } }) {
-                        Icon(Icons.Filled.Remove, "Menos carreras por semana", tint = GColors.Primary500)
-                    }
-                    Text("${a.metaSemanal}", style = GType.titleMd, color = GColors.TextPrimary)
-                    IconButton(onClick = { guardar { it.copy(metaSemanal = (it.metaSemanal + 1).coerceAtMost(7)) } }) {
-                        Icon(Icons.Filled.Add, "Más carreras por semana", tint = GColors.Primary500)
-                    }
-                }
+        SeccionC2(tr(a.idioma, "Constancia")) {
+            FilaAjuste(Icons.Filled.LocalFireDepartment, tr(a.idioma, "Carreras por semana"), tr(a.idioma, "Para mantener tu racha"), colorIcono = TonoAjuste.ambar, trailing = {
+                PasoC2("${a.metaSemanal}", "meta-semanal", "Menos carreras por semana", "Más carreras por semana",
+                    { guardar { it.copy(metaSemanal = (it.metaSemanal - 1).coerceAtLeast(1)) } },
+                    { guardar { it.copy(metaSemanal = (it.metaSemanal + 1).coerceAtMost(7)) } }, grande = true)
             })
         }
-        if (onAdmin != null || onAdminDemo != null) {
-            EtiquetaSeccion("Administración", if (onAdmin != null) "Solo para tu rol" else "Build de desarrollo")
-            Tarjeta(padding = 0.dp, modifier = Modifier.testTag("ajustes-admin")) {
-                if (onAdmin != null) {
-                    FilaAjuste(Icons.Filled.AdminPanelSettings, "Panel de administración", "Usuarios, moderación y métricas", colorIcono = GColors.C2Violeta, onClick = onAdmin)
-                }
-                if (onAdminDemo != null) {
-                    Box(Modifier.testTag("ajustes-admin-demo")) {
-                        FilaAjuste(Icons.Filled.AdminPanelSettings, "Panel de administración (demo)", "Datos de ejemplo, sin servidor", colorIcono = GColors.C2Violeta, onClick = onAdminDemo)
-                    }
-                }
-            }
-        }
-        EtiquetaSeccion("Cuenta", "Seguridad y dispositivos")
-        Tarjeta(padding = 0.dp) {
-            FilaAjuste(Icons.Filled.Person, "Editar perfil", onClick = onEditarPerfil)
-            FilaAjuste(Icons.Filled.Lock, "Privacidad y ubicación", onClick = onPrivacidad)
-            FilaAjuste(Icons.Filled.Notifications, "Notificaciones", onClick = onNotificaciones)
-            if (onRecuperarDatos != null) {
-                Box(Modifier.testTag("recuperar-datos")) {
-                    FilaAjuste(
-                        Icons.Filled.Download, "Volver a descargar mis datos",
-                        "Trae de nuevo el historial si falta algo", onClick = onRecuperarDatos,
-                    )
-                }
-            }
-            FilaAjuste(Icons.Filled.Info, "Acerca de", version, onClick = { dialogo = "acerca" })
-            FilaAjuste(Icons.AutoMirrored.Filled.Help, "Ayuda y soporte", onClick = { dialogo = "ayuda" })
+        SeccionC2(tr(a.idioma, "Ayuda")) {
+            FilaAjuste(Icons.AutoMirrored.Filled.Help, tr(a.idioma, "Ayuda y soporte"), colorIcono = TonoAjuste.violeta, onClick = { dialogo = "ayuda" })
             if (onLegal != null) {
-                FilaAjuste(Icons.Filled.Info, "Términos y condiciones", onClick = { onLegal(true) })
-                FilaAjuste(Icons.Filled.Info, "Política de privacidad", onClick = { onLegal(false) })
+                DivisorC2()
+                FilaAjuste(Icons.Filled.Gavel, tr(a.idioma, "Términos y condiciones"), colorIcono = TonoAjuste.gris, onClick = { onLegal(true) })
+                DivisorC2()
+                FilaAjuste(Icons.Filled.Policy, tr(a.idioma, "Política de privacidad"), colorIcono = TonoAjuste.gris, onClick = { onLegal(false) })
             }
+            DivisorC2()
+            FilaAjuste(Icons.Filled.Info, tr(a.idioma, "Acerca de"), version, colorIcono = TonoAjuste.gris, onClick = { dialogo = "acerca" })
         }
-        Tarjeta(padding = 0.dp, fondo = GColors.Danger.copy(alpha = 0.1f), borde = GColors.Danger.copy(alpha = 0.4f)) {
-            FilaAjuste(Icons.AutoMirrored.Filled.Logout, "Cerrar sesión", colorIcono = GColors.Danger, onClick = { dialogo = "salir" }, trailing = {})
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(GColors.Rosa.copy(alpha = 0.1f))
+                .border(1.dp, GColors.Rosa.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                .clickable { dialogo = "salir" }.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = GColors.Rosa)
+            Spacer(Modifier.width(12.dp))
+            Text(tr(a.idioma, "Cerrar sesión"), style = GType.labelLg, color = GColors.Rosa)
+        }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(GColors.C2Card)
+                .border(1.dp, GColors.TextPrimary.copy(alpha = 0.08f), RoundedCornerShape(22.dp)).padding(16.dp).testTag("acerca-gacelas"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(GColors.C2Morado, androidx.compose.ui.graphics.Color(0xFFD946EF)))),
+                contentAlignment = Alignment.Center) {
+                Text("GV", style = GType.headlineXl.copy(fontSize = 18.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal), color = androidx.compose.ui.graphics.Color.White)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("GACELAS", style = GType.headlineXl.copy(fontSize = 20.sp, lineHeight = 22.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal), color = GColors.TextPrimary)
+                Text("$version · Hecha en Loja para correr Loja", style = GType.bodySm, color = GColors.C2Muted)
+            }
         }
     }
     when (dialogo) {
@@ -272,7 +261,7 @@ fun AjustesContenido(
             onDismissRequest = { dialogo = null },
             confirmButton = { com.gacelas.ui.components.BotonModalC2("Cerrar", { dialogo = null }) },
             title = { com.gacelas.ui.components.MarcaGacelasA(40.dp, "LOJA, ECUADOR", tamTexto = 18f) },
-            text = { Text("${version}. App del grupo de running Runcity de Loja, Ecuador. Graba tus carreras con GPS, descubre rutas y entrena con la comunidad.\n\nDatos del clima: Open-Meteo.com (CC BY 4.0).") },
+            text = { Text("${version}. Gacelas es la app de running de Loja, Ecuador. Graba tus carreras con GPS, descubre rutas y entrena con la comunidad.\n\nDatos del clima: Open-Meteo.com (CC BY 4.0).") },
             containerColor = GColors.BgSecondary,
         )
         "ayuda" -> com.gacelas.ui.components.DialogoC2(

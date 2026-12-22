@@ -359,6 +359,8 @@ class DetalleClubViewModel(private val id: String, private val fuente: ClubesRep
     }
     fun aprobar(usuario: String, onAviso: (String) -> Unit) = intentar("Solicitud aprobada", onAviso) { it.aprobar(id, usuario) }
     fun rechazar(usuario: String, onAviso: (String) -> Unit) = intentar("Solicitud rechazada", onAviso) { it.salir(id, usuario) }
+    fun expulsar(usuario: String, onAviso: (String) -> Unit) = intentar("Miembro expulsado", onAviso) { it.salir(id, usuario) }
+    fun borrarPost(postId: String, onAviso: (String) -> Unit) = intentar("Publicación borrada", onAviso) { it.borrarPost(postId) }
     fun alternarAdmin(m: MiembroClub, onAviso: (String) -> Unit) =
         intentar("Rol actualizado", onAviso) { it.cambiarRol(id, m.usuarioId, if (m.rol == RolClub.admin) RolClub.member else RolClub.admin) }
     fun publicar(onAviso: (String) -> Unit) {
@@ -377,32 +379,70 @@ class EventoEnVivoViewModel(private val id: String, fuente: ClubesRepository?, p
     private val _repeticion = MutableStateFlow<Float?>(null)
     /** Avance de la repeticion (0..1); null sin repeticion. */
     val repeticion: StateFlow<Float?> = _repeticion.asStateFlow()
+    private val _reproduciendo = MutableStateFlow(false)
+    /** true mientras la repeticion avanza sola. */
+    val reproduciendo: StateFlow<Boolean> = _reproduciendo.asStateFlow()
+    private val _velocidad = MutableStateFlow(4)
+    /** x1 repite toda la carrera en un minuto; x4 y x10 mas rapido (igual que la web). */
+    val velocidad: StateFlow<Int> = _velocidad.asStateFlow()
+    private val _miId = MutableStateFlow<String?>(null)
+    /** Mi usuario, para resaltar mi fila en la clasificacion. */
+    val miId: StateFlow<String?> = _miId.asStateFlow()
     private var animacion: Job? = null
 
     init {
-        fuente?.let { f -> viewModelScope.launch { while (true) { _corredores.value = f.corredores(id); delay(5000) } } }
+        fuente?.let { f ->
+            viewModelScope.launch { _miId.value = runCatching { f.miId() }.getOrNull() }
+            viewModelScope.launch { while (true) { _corredores.value = f.corredores(id); delay(5000) } }
+        }
     }
 
+    /** Abre la repeticion desde el principio y la reproduce, o la cierra. */
     fun alternarRepeticion() {
         val r = _repeticion.value
         mover(if (r == null || r >= 1f) 0f else null)
     }
 
+    /** Lleva la repeticion a [r] (null la cierra) y la deja corriendo si no ha llegado al final. */
     fun mover(r: Float?) {
         _repeticion.value = r
+        _reproduciendo.value = r != null && r < 1f
         if (r == null || r >= 1f || animacion?.isActive == true) return
+        animar()
+    }
+
+    /** Mueve la barra a mano sin cambiar si esta en pausa o reproduciendose. */
+    fun buscar(r: Float) {
+        _repeticion.value = r.coerceIn(0f, 1f)
+        if (_reproduciendo.value && animacion?.isActive != true) animar()
+    }
+
+    fun alternarPausa() {
+        val r = _repeticion.value ?: return
+        if (_reproduciendo.value) { _reproduciendo.value = false; animacion?.cancel() }
+        else mover(if (r >= 1f) 0f else r)
+    }
+
+    fun elegirVelocidad(v: Int) { _velocidad.value = v }
+
+    private fun animar() {
         animacion = viewModelScope.launch {
-            while (true) {
+            while (_reproduciendo.value) {
                 val v = _repeticion.value ?: break
-                if (v >= 1f) break
-                delay(80)
-                _repeticion.value = _repeticion.value?.let { minOf(1f, it + 0.01f) } ?: break
+                if (v >= 1f) { _reproduciendo.value = false; break }
+                delay(PASO_MS)
+                _repeticion.value = _repeticion.value?.let { minOf(1f, it + PASO_MS / 1000f / SEGUNDOS_A_X1 * _velocidad.value) } ?: break
             }
         }
     }
 
     /** Asocia la proxima carrera en vivo a este evento. */
     fun correrEnEvento() { enVivo?.eventoId = id }
+
+    companion object {
+        private const val PASO_MS = 80L
+        private const val SEGUNDOS_A_X1 = 60f
+    }
 }
 
 /** Corredores en vivo que puedo ver; se actualiza cada 10 s. null mientras busca. */

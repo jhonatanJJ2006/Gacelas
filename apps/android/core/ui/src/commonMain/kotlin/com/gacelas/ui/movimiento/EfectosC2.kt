@@ -65,6 +65,25 @@ fun Modifier.entradaEscalonada(indice: Int = 0): Modifier = composed {
     }
 }
 
+/**
+ * Como [entradaEscalonada], pero se repite cada vez que cambia [clave] (pasos de un formulario,
+ * pestanas, periodos). El contenido no se duplica durante el cambio: solo entra el nuevo.
+ */
+fun Modifier.entradaAlCambiar(clave: Any?): Modifier = composed {
+    val escala = Mov.escala
+    if (escala <= 0f) return@composed this
+    val progreso = remember(clave) { Animatable(0f) }
+    val desplazamiento = with(LocalDensity.current) { MovimientoC2.DESPLAZAMIENTO_DP.dp2px(density) }
+    LaunchedEffect(clave) {
+        progreso.animateTo(1f, MovimientoC2.spec(MovimientoC2.MEDIO, escala, MovimientoC2.Entrar))
+    }
+    graphicsLayer {
+        val p = progreso.value
+        alpha = p
+        translationY = (1f - p) * desplazamiento
+    }
+}
+
 private fun Int.dp2px(densidad: Float) = this * densidad
 
 /**

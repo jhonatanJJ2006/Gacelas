@@ -58,6 +58,15 @@ updates:
       # kotlinx-datetime 0.7 y 0.8 mueven Clock e Instant a kotlin.time.
       - dependency-name: org.jetbrains.kotlinx:kotlinx-datetime
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # Kotlin 2.5 exige AGP 8.8.2 o superior y el proyecto usa AGP 8.7.3. Se retoma
+      # con la migración a AGP 9. Los parches de 2.4 siguen.
+      - dependency-name: org.jetbrains.kotlin:*
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: org.jetbrains.kotlin.*
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # androidx.core 1.17 o superior exige compileSdk 36 (el proyecto usa 35).
+      - dependency-name: androidx.core:*
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
 
   # Workspace de pnpm (pnpm-lock.yaml en la raíz): apps/*, packages/* y backend.
   - package-ecosystem: npm

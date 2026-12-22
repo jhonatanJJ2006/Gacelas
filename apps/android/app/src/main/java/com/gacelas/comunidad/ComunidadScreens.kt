@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.combine
 @Composable
 fun FeedScreen(
     onEventos: () -> Unit, onEnVivo: () -> Unit = {}, onClubes: (() -> Unit)? = null, onEvento: (String) -> Unit = { onEventos() },
-    onClub: (String) -> Unit = {}, onNotificaciones: (() -> Unit)? = null,
+    onClub: (String) -> Unit = {}, onNotificaciones: (() -> Unit)? = null, onCorredores: (() -> Unit)? = null,
 ) {
     val alcance = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
@@ -103,6 +103,7 @@ fun FeedScreen(
         onEvento = onEvento,
         onClub = onClub,
         onNotificaciones = onNotificaciones,
+        onCorredores = onCorredores,
     )
 }
 
@@ -139,7 +140,23 @@ fun EventosScreen(onEvento: (String) -> Unit, onClubes: () -> Unit = {}) {
     EventosContenido(
         vm, eventos, inscritos, conClubes = c.clubes != null, clubId = clubId, onEvento = onEvento, onClubes = onClubes, onAviso = { context.aviso(it) },
         cargando = leyendo, trazoRuta = trazosDeRutas(), onCompartir = { context.compartir(it) },
+        rutasEvento = rutasParaEvento(),
     )
+}
+
+/** Rutas para elegir al crear un evento: las del servidor (si hay) y las oficiales de Loja. */
+@Composable
+private fun rutasParaEvento(): List<com.gacelas.comunidad.presentation.ui.RutaParaEvento> {
+    val c = contenedor()
+    val vacias = remember { kotlinx.coroutines.flow.MutableStateFlow<List<com.gacelas.rutas.domain.modelo.Ruta>?>(null) }
+    val remotas by (c.explorar?.rutas ?: vacias).collectAsState()
+    return remember(remotas) {
+        (com.gacelas.rutas.domain.modelo.RutasLoja.todas + remotas.orEmpty()).distinctBy { it.id }.take(20).map { r ->
+            com.gacelas.comunidad.presentation.ui.RutaParaEvento(
+                r.id, r.nombre, r.distanciaKm, r.elevacionM, TrazoEvento(r.puntos, r.elevacionM, r.perfilElevacion),
+            )
+        }
+    }
 }
 
 /** Trazo de la ruta planificada de un evento: rutas del servidor (si hay) y las oficiales de Loja. */

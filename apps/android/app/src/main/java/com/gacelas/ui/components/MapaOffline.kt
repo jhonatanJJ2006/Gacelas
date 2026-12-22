@@ -139,6 +139,7 @@ object MapaOffline {
                 if (status.isComplete) {
                     listas[i] = true
                     offlineRegion.setDownloadState(OfflineRegion.STATE_INACTIVE)
+                    if (listas.all { it }) guardarFecha(MapLibre.getApplicationContext(), com.gacelas.shared.ahoraMs())
                 }
                 _estado.value = if (listas.all { it }) EstadoDescarga.Lista(megas.sum())
                 else EstadoDescarga.Descargando((progreso.average() * 100).toInt().coerceIn(0, 99), megas.sum())
@@ -207,16 +208,42 @@ object MapaOffline {
         }
     }
 
-    fun eliminar(context: Context, r: RegionMapa = LOJA) {
+    /** Borra la zona (y cancela una descarga a medias). [despues] corre cuando ya no queda nada de la zona. */
+    fun eliminar(context: Context, r: RegionMapa = LOJA, despues: () -> Unit = {}) {
+        guardarFecha(context, null)
         regiones(context) { lista ->
-            lista.filter { it.clave().startsWith("${r.id}|") }.forEach { reg ->
+            val propias = lista.filter { it.clave().startsWith("${r.id}|") }
+            if (propias.isEmpty()) { _estado.value = EstadoDescarga.SinDescargar; despues(); return@regiones }
+            var faltan = propias.size
+            propias.forEach { reg ->
                 reg.setDownloadState(OfflineRegion.STATE_INACTIVE)
                 reg.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
-                    override fun onDelete() { _estado.value = EstadoDescarga.SinDescargar }
+                    override fun onDelete() {
+                        _estado.value = EstadoDescarga.SinDescargar
+                        if (--faltan == 0) despues()
+                    }
                     override fun onError(error: String) { _estado.value = EstadoDescarga.Error(error) }
                 })
             }
         }
+    }
+
+    /** Vuelve a bajar la zona con las teselas de esta semana: borra la vieja y descarga la nueva. */
+    fun actualizar(context: Context, r: RegionMapa = LOJA) {
+        val app = context.applicationContext
+        eliminar(app, r) { descargar(app, r) }
+    }
+
+    private const val CLAVE_FECHA = "fecha_loja"
+
+    /** Cuándo terminó la última descarga de la zona; null si no hay o no se sabe. */
+    fun fechaDescarga(context: Context): Long? =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(CLAVE_FECHA, 0L).takeIf { it > 0 }
+
+    private fun guardarFecha(context: Context, ms: Long?) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (ms == null) prefs.remove(CLAVE_FECHA) else prefs.putLong(CLAVE_FECHA, ms)
+        prefs.apply()
     }
 }
 

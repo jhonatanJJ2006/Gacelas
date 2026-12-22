@@ -81,7 +81,13 @@ export function BotonSOS({
           data-testid="boton-sos"
           data-activo={activa}
           onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture?.(e.pointerId)
+            // Si el navegador no puede capturar el puntero (lanza NotFoundError con un
+            // pointerId que no reconoce), el SOS igual tiene que empezar a contar.
+            try {
+              e.currentTarget.setPointerCapture?.(e.pointerId)
+            } catch {
+              // sin captura: soltar o salir del botón sigue cancelando
+            }
             pulsar()
           }}
           onPointerUp={soltar}

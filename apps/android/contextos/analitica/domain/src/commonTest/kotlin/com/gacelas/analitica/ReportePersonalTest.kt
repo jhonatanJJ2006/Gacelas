@@ -52,6 +52,18 @@ class ReportePersonalTest {
         assertTrue(ReportesPersonales.csv(anio).startsWith("Periodo;Km\r\nEne;0"))
     }
 
+    @Test fun seriePreviaYCuando() {
+        val r = ReportesPersonales.calcular(lista, PeriodoReporte.Semana, ref)
+        assertEquals(listOf(0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0), r.seriePrevia)
+        assertEquals(ms(10, 20), r.cuandoMasLargaMs)
+        assertEquals(ms(10, 19), r.cuandoMejorRitmoMs)
+        assertTrue(ReportesPersonales.textoCompartir(r).startsWith("Mi semana en Gacelas"))
+        // Una semana atras: la referencia cae en el lunes 12 y el reporte es el de esa semana.
+        val previa = ReportesPersonales.calcular(lista, PeriodoReporte.Semana, ReportesPersonales.referencia(PeriodoReporte.Semana, ref, 1))
+        assertEquals(6.0, previa.actual.km, 0.001)
+        assertEquals(ref, ReportesPersonales.referencia(PeriodoReporte.Semana, ref, 0))
+    }
+
     @Test fun vacio() {
         val r = ReportesPersonales.calcular(emptyList(), PeriodoReporte.Semana, ref)
         assertNull(r.actual.ritmoSegKm)

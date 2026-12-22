@@ -25,6 +25,9 @@ import com.gacelas.administracion.domain.ReporteAdmin
 import com.gacelas.administracion.domain.RolAdmin
 import com.gacelas.administracion.domain.PerfilEditable
 import com.gacelas.administracion.domain.RutaAdmin
+import com.gacelas.administracion.domain.PublicacionAdmin
+import com.gacelas.administracion.domain.RachaAdmin
+import com.gacelas.administracion.domain.RachasAdmin
 import com.gacelas.administracion.domain.UsuarioAdmin
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -61,7 +64,14 @@ open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminR
         EventoAdmin("e1", "10K Ciudad de Loja", "Carrera urbana por el centro histórico.", "2026-11-15T07:00:00-05:00", "Parque Central", 10.0, true),
         EventoAdmin("e2", "Trail Podocarpus", "Salida grupal de montaña.", "2026-11-29T06:30:00-05:00", "Cajanuma", 18.0, false),
     )
-    val rutas = mutableListOf(RutaAdmin("r1", "Parque Jipiro", 3.2, "Fácil"), RutaAdmin("r2", "Mirador Las Pavas", 7.8, "Difícil"))
+    val rutas = mutableListOf(
+        RutaAdmin(
+            "r1", "Parque Jipiro", 3.2, "Fácil", oficial = true,
+            trazado = listOf(-3.9725 to -79.2005, -3.9700 to -79.1990, -3.9705 to -79.1960, -3.9735 to -79.1950, -3.9755 to -79.1975, -3.9740 to -79.2000)
+                .map { (a, b) -> com.gacelas.administracion.domain.PuntoGeo(a, b) },
+        ),
+        RutaAdmin("r2", "Mirador Las Pavas", 7.8, "Difícil"),
+    )
     val clubes = mutableListOf(ClubAdmin("c1", "Club Gacelas Loja", "Club principal."), ClubAdmin("c2", "Runners UNL", "Universitarios."))
     val ajustes = mutableListOf(
         AjusteApp("mantenimiento", JsonPrimitive(false)),
@@ -95,6 +105,20 @@ open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminR
         ImportacionEcu("2026-11", "incidentes_noviembre_2026.csv", 0, 0, false, "No se pudo leer el archivo", "2026-11-21T09:00:00Z"),
     )
     val moderaciones = mutableListOf<Triple<String, AccionModeracion, String>>()
+    val publicaciones = mutableListOf(
+        PublicacionAdmin("p1", "u0", "Andrea Montaño", "Fondo en Jipiro", "2026-10-31T06:40:00Z", 4.0, 300, 3, null),
+        PublicacionAdmin("p2", "u1", "Kevin Jaramillo", "Tebaida al amanecer", "2026-10-30T06:10:00Z", 5.3, 315, 2, null),
+        PublicacionAdmin("p3", "u2", "Daniela Cueva", "Orillas del Zamora", "2026-10-29T17:30:00Z", 6.6, 330, 1, null),
+    )
+    var rachasDemo = RachasAdmin(
+        vigentes = listOf(
+            RachaAdmin("u1", "Kevin Jaramillo", "kevin.jaramillo", null, 12, 12, "2026-10-30"),
+            RachaAdmin("u0", "Andrea Montaño", "andre.mont", null, 9, 14, "2026-10-31"),
+            RachaAdmin("u2", "Daniela Cueva", "dani.cueva", null, 8, 8, "2026-10-31"),
+            RachaAdmin("u3", "Luis Ordóñez", "luiso.trail", null, 6, 21, "2026-10-31"),
+        ),
+        enRiesgo = listOf(RachaAdmin("u1", "Kevin Jaramillo", "kevin.jaramillo", null, 12, 12, "2026-10-30")),
+    )
 
     private fun revisar() {
         if (fallar) throw IllegalStateException("Sin conexión con el servidor")
@@ -106,6 +130,11 @@ open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminR
     }
 
     override suspend fun rolActual(): RolAdmin? { revisar(); return rol }
+
+    /** Nombre del admin de ejemplo para el saludo del Inicio. */
+    var nombre: String? = "Jhona"
+
+    override suspend fun nombreActual(): String? = nombre
 
     override suspend fun metricas(): MetricasAdmin {
         soloAdmin()
@@ -236,4 +265,7 @@ open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminR
     override suspend fun versionesPublicadas(): List<VersionPublicada> { soloAdmin(); return versiones.toList() }
     override suspend fun versionesEnUso(): List<VersionEnUso> { soloAdmin(); return enUso.toList() }
     override suspend fun importacionesEcu(): List<ImportacionEcu> { soloAdmin(); return importaciones.toList() }
+    override suspend fun feed(): List<PublicacionAdmin> { soloAdmin(); return publicaciones.toList() }
+    override suspend fun rachas(): RachasAdmin { soloAdmin(); return rachasDemo }
+    override suspend fun borrarPublicacion(id: String) { soloAdmin(); publicaciones.removeAll { it.id == id } }
 }

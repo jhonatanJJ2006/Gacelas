@@ -6,6 +6,8 @@ object Destinos {
     const val INICIO_SESION = "inicio-sesion"
     const val REGISTRO = "registro"
     const val RECUPERAR_CONTRASENA = "recuperar-contrasena"
+    /** A donde lleva el enlace del correo de recuperacion (igual que la web). */
+    const val NUEVA_CONTRASENA = "nueva-contrasena"
     const val PERMISOS_UBICACION = "permisos-ubicacion"
 
     const val INICIO = "inicio"
@@ -36,6 +38,7 @@ object Destinos {
 
     const val CREAR_RUTA = "rutas/crear"
     const val CLUBES = "comunidad/clubes"
+    const val CORREDORES = "comunidad/corredores"
     const val DETALLE_CLUB = "comunidad/clubes/{id}"
     fun detalleClub(id: String) = "comunidad/clubes/$id"
     const val EVENTO_EN_VIVO = "comunidad/eventos/{id}/en-vivo"
@@ -66,7 +69,7 @@ object Destinos {
     const val POLITICA_PRIVACIDAD = "legal/privacidad"
 
     /** Pantallas del flujo de acceso, fuera del scaffold con barra inferior. */
-    val acceso = listOf(BIENVENIDA, INICIO_SESION, REGISTRO, RECUPERAR_CONTRASENA, PERMISOS_UBICACION)
+    val acceso = listOf(BIENVENIDA, INICIO_SESION, REGISTRO, RECUPERAR_CONTRASENA, NUEVA_CONTRASENA, PERMISOS_UBICACION)
 
     /** Pantallas con barra inferior. */
     val conBarraInferior = listOf(INICIO, RUTAS, COMUNIDAD, EVENTOS, PERFIL)
@@ -76,7 +79,7 @@ object Destinos {
 
     val todas = acceso + conBarraInferior + listOf(
         CORRER, CARRERA_EN_CURSO, CRONOMETRO, RESUMEN,
-        BUSCADOR_RUTAS, NAVEGACION, DETALLE_EVENTO, EN_VIVO, DETALLE_EN_VIVO, DETALLE_RUTA, CREAR_RUTA, CLUBES, DETALLE_CLUB, EVENTO_EN_VIVO,
+        BUSCADOR_RUTAS, NAVEGACION, DETALLE_EVENTO, EN_VIVO, DETALLE_EN_VIVO, DETALLE_RUTA, CREAR_RUTA, CLUBES, CORREDORES, DETALLE_CLUB, EVENTO_EN_VIVO,
         EDITAR_PERFIL, AVATAR, LOGROS,
         SEMANA, PASOS, CLIMA, MAPA_SEGURIDAD,
         AJUSTES, PRIVACIDAD, CONFIG_NOTIFICACIONES, NOTIFICACIONES, BRUJULA, MAPAS_OFFLINE,
