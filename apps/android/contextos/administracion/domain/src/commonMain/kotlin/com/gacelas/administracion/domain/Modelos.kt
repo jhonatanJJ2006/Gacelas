@@ -110,6 +110,10 @@ data class EventoAdmin(
     val pagoTitular: String = "",
     /** Cedula o RUC del titular. */
     val pagoIdentificacion: String = "",
+    /** Migracion 061: evento oficial de Gacelas Running Team; sale primero en la app. */
+    val oficial: Boolean = false,
+    /** Publicacion de origen (por ejemplo, el post de Instagram); solo cuenta si es oficial. */
+    val fuenteUrl: String = "",
 )
 
 /** Fila de admin_comprobantes (058): comprobante de pago de un corredor para un evento. */
@@ -141,6 +145,8 @@ data class RutaAdmin(
     val desnivelM: Int = 0,
     /** false: archivada (no se ve en la app). */
     val publica: Boolean = true,
+    /** Ruta oficial de Runcity (is_official): sin autor y con origen "oficial". */
+    val oficial: Boolean = false,
 )
 
 data class ClubAdmin(
@@ -180,3 +186,30 @@ const val CLAVE_VERSION_MINIMA = "version_minima_android"
 
 /** Valida una version semantica simple (1.2.3). */
 fun versionValida(v: String): Boolean = Regex("""^\d+\.\d+\.\d+$""").matches(v.trim())
+
+/** Publicacion de la comunidad para revisar en el panel (feed_comunidad, como la web). */
+data class PublicacionAdmin(
+    val id: String,
+    val usuarioId: String,
+    val autor: String,
+    val titulo: String,
+    val inicio: String,
+    val km: Double,
+    val ritmoSeg: Int?,
+    val likes: Int,
+    val imagen: String?,
+)
+
+/** Racha de un corredor (admin_rachas). */
+data class RachaAdmin(
+    val id: String,
+    val nombre: String,
+    val usuario: String,
+    val avatarUrl: String?,
+    val actual: Int,
+    val mejor: Int,
+    val ultima: String?,
+)
+
+/** Rachas vigentes y las que se cortan hoy si no corren. */
+data class RachasAdmin(val vigentes: List<RachaAdmin>, val enRiesgo: List<RachaAdmin>)

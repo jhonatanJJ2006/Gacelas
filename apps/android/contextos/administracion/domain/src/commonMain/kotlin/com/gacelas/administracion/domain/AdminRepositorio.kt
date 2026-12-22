@@ -54,4 +54,11 @@ interface AdminRepositorio {
     suspend fun revisarComprobante(id: String, aprobar: Boolean, motivo: String?): String = ""
     /** URL firmada del archivo del comprobante (bucket privado comprobantes-pago). */
     suspend fun urlComprobante(path: String): String? = null
+
+    // Pestanas Publicaciones y Rachas de Usuarios (igual que la web).
+    /** Ultimas publicaciones de la comunidad (feed_comunidad). */
+    suspend fun feed(): List<PublicacionAdmin> = emptyList()
+    /** admin_rachas: vigentes y en riesgo. */
+    suspend fun rachas(): RachasAdmin = RachasAdmin(emptyList(), emptyList())
+    suspend fun borrarPublicacion(id: String) {}
 }

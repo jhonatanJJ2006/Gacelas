@@ -128,7 +128,7 @@ fun ResumenAdmin(repo: AdminRepositorio, onSalir: () -> Unit, onAtender: (String
             }
         }
     }
-    Marco("Resumen", vm, onSalir, eyebrow = "Loja, Ecuador") {
+    Marco("Inicio", vm, onSalir, eyebrow = hoyTexto(LocalAhoraAdmin.current())) {
         SegunCarga(carga, { vm.recargar(); cola.recargar(); esc.recargar() }) { m ->
             val escenario = (vivo as? Carga.Listo)?.datos
             MapaVivo(escenario, m.reportesPendientes.toString())
@@ -207,6 +207,8 @@ private fun AtenderSiguiente(siguiente: ReporteAdmin?, onClick: () -> Unit) {
 
 private enum class FiltroUsuarios(val etiqueta: String) { Todos("Todos"), Suspendidos("Suspendidos") }
 
+private enum class VistaUsuarios(val etiqueta: String) { Cuentas("Cuentas"), Rachas("Rachas"), Publicaciones("Publicaciones") }
+
 @Composable
 fun UsuariosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
     val vm = viewModel { UsuariosAdminViewModel(repo) }
@@ -215,28 +217,37 @@ fun UsuariosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
     var detalle by remember { mutableStateOf<String?>(null) }
     var filtro by rememberSaveable { mutableStateOf(FiltroUsuarios.Todos) }
     val ahora = LocalAhoraAdmin.current()
+    var vista by rememberSaveable { mutableStateOf(VistaUsuarios.Cuentas) }
     Marco("Usuarios", vm, onSalir, eyebrow = "Comunidad Runcity") {
-        CampoTexto("Buscar", busqueda, vm::buscar, placeholder = "Nombre o usuario")
-        PestanasEsc(FiltroUsuarios.entries, filtro, { it.etiqueta }, { filtro = it })
-        SegunCarga(carga, vm::recargar, { visibles(vm, it, filtro).isEmpty() }, "No hay usuarios con ese criterio") { todos ->
-            visibles(vm, todos, filtro).forEach { u ->
-                TarjetaEsc(Modifier.testTag("admin-usuario-${u.id}"), onClick = { detalle = u.id }) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AvatarEsc(u.nombreVisible)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(u.nombreVisible, style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto, maxLines = 1)
-                            Text("@${u.username} · ${u.carreras} carreras · ${kmTexto(u.km)} km", style = GType.bodySm, color = Esc.Texto2, maxLines = 1)
-                            Text(textoAcceso(u, ahora), style = GType.bodySm, color = Esc.Texto3, maxLines = 1, modifier = Modifier.testTag("acceso-${u.id}"))
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            u.rol?.let { ChipEsc(it.etiqueta, Tono.Violeta) }
-                            if (u.suspendido) ChipEsc("Suspendido", Tono.Peligro) else ChipEsc("Activo", Tono.Menta)
+        // Cuentas, Rachas y Publicaciones, como el submenu de Usuarios en la web.
+        PestanasEsc(VistaUsuarios.entries, vista, { it.etiqueta }, { vista = it }, Modifier.testTag("usuarios-subnav"))
+        when (vista) {
+            VistaUsuarios.Rachas -> RachasVista(repo)
+            VistaUsuarios.Publicaciones -> PublicacionesVista(repo, vm::avisar)
+            VistaUsuarios.Cuentas -> {
+                CampoTexto("Buscar", busqueda, vm::buscar, placeholder = "Nombre o usuario")
+                PestanasEsc(FiltroUsuarios.entries, filtro, { it.etiqueta }, { filtro = it })
+                SegunCarga(carga, vm::recargar, { visibles(vm, it, filtro).isEmpty() }, "No hay usuarios con ese criterio") { todos ->
+                    visibles(vm, todos, filtro).forEach { u ->
+                        TarjetaEsc(Modifier.testTag("admin-usuario-${u.id}"), onClick = { detalle = u.id }) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AvatarEsc(u.nombreVisible)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(u.nombreVisible, style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto, maxLines = 1)
+                                    Text("@${u.username} · ${u.carreras} carreras · ${kmTexto(u.km)} km", style = GType.bodySm, color = Esc.Texto2, maxLines = 1)
+                                    Text(textoAcceso(u, ahora), style = GType.bodySm, color = Esc.Texto3, maxLines = 1, modifier = Modifier.testTag("acceso-${u.id}"))
+                                }
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    u.rol?.let { ChipEsc(it.etiqueta, Tono.Violeta) }
+                                    if (u.suspendido) ChipEsc("Suspendido", Tono.Peligro) else ChipEsc("Activo", Tono.Menta)
+                                }
+                            }
                         }
                     }
+                    val sel = todos.firstOrNull { it.id == detalle }
+                    if (sel != null) DetalleUsuario(sel, vm, onCerrar = { detalle = null })
                 }
             }
-            val sel = todos.firstOrNull { it.id == detalle }
-            if (sel != null) DetalleUsuario(sel, vm, onCerrar = { detalle = null })
         }
     }
 }
