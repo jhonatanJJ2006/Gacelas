@@ -25,7 +25,9 @@ describe('formulario de club', () => {
       mios: new Set(),
     })
   })
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
   it('un grupo se crea en tres pasos con toques', async () => {
     const crear = vi.spyOn(clubes, 'crear').mockResolvedValue({ id: 'g9' } as Club)
