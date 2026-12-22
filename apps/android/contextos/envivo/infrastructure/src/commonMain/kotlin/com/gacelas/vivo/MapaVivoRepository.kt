@@ -42,9 +42,12 @@ class MapaVivoRepository(
 
     override suspend fun listar(): List<CorredorEnMapa> = runCatching {
         val filas = backend.select("runner_positions", emptyMap(), "updated_at", descendente = true)
+        // Una sola consulta de perfiles para todos (antes era una por corredor).
+        val perfiles = runCatching { backend.selectEn("profiles", "id", filas.mapNotNull { it.texto("user_id") }) }.getOrDefault(emptyList())
+            .associateBy { it.texto("id") }
         val lista = filas.mapNotNull { f ->
             val id = f.texto("user_id") ?: return@mapNotNull null
-            val p = runCatching { backend.select("profiles", mapOf("id" to id)).firstOrNull() }.getOrNull()
+            val p = perfiles[id]
             CorredorEnMapa(
                 id, p?.texto("full_name") ?: p?.texto("username") ?: "Corredor", p?.texto("avatar_url"),
                 f.numero("lat") ?: return@mapNotNull null, f.numero("lng") ?: return@mapNotNull null,
