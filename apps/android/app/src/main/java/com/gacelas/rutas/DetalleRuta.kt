@@ -1,5 +1,7 @@
 package com.gacelas.rutas
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
 import com.gacelas.shared.decimalEs
 import com.gacelas.ui.movimiento.entradaEscalonada
 import androidx.compose.material.icons.filled.Share
@@ -201,26 +203,30 @@ fun DetalleRutaScreen(id: String, onAtras: () -> Unit, onCorrer: () -> Unit) {
             }
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 androidx.compose.foundation.layout.FlowRow(Modifier.entradaEscalonada(0), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (ruta.oficial) com.gacelas.ui.components.ChipParalelogramo("Oficial Runcity", tag = "insignia-oficial")
+                    if (ruta.oficial) com.gacelas.ui.components.ChipParalelogramo("Oficial", tag = "insignia-oficial")
                     com.gacelas.ui.components.ChipParalelogramo(ruta.dificultad.etiqueta, color = GColors.C2Menta)
                     ruta.categoria?.let { com.gacelas.ui.components.ChipParalelogramo(it.etiqueta, color = GColors.C2Cielo) }
                     ruta.superficie?.let { com.gacelas.ui.components.ChipParalelogramo(it, color = GColors.C2Muted) }
+                    ruta.valoracion?.let { v ->
+                        Text("★ ${decimalEs(v)} · ${ruta.resenas} ${if (ruta.resenas == 1) "reseña" else "reseñas"}", style = GType.labelLg, color = GColors.TextPrimary, modifier = Modifier.testTag("valoracion-cabecera"))
+                    }
                 }
                 Text(ruta.nombre.uppercase(), style = GType.headlineLg, color = GColors.TextPrimary, modifier = Modifier.entradaEscalonada(1))
                 if (ruta.descripcion.isNotBlank()) Text(ruta.descripcion, style = GType.bodyMd, color = GColors.TextSecondary, modifier = Modifier.entradaEscalonada(2))
                 val mejor = tusCarreras.minByOrNull { it.segundos }
-                Column(Modifier.fillMaxWidth().entradaEscalonada(3).testTag("cifras-ruta"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        com.gacelas.ui.components.CeldaTablero("Distancia", Unidades.texto(ruta.distanciaKm, m, 1).replace('.', ','), Modifier.weight(1f), unidad = Unidades.etiquetaDistancia(m), color = GColors.C2Violeta, tamano = 26)
-                        com.gacelas.ui.components.CeldaTablero("Desnivel", "+${ruta.elevacionM}", Modifier.weight(1f), unidad = "m", color = GColors.C2Cielo, tamano = 26)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        com.gacelas.ui.components.CeldaTablero("Tu mejor", mejor?.let { com.gacelas.tracking.formatearMs(it.segundos) } ?: "Sin tiempo", Modifier.weight(1f), color = if (mejor != null) GColors.C2Menta else GColors.C2Muted, tamano = if (mejor != null) 26 else 18)
-                        com.gacelas.ui.components.CeldaTablero(if (sociales) "Corredores" else "Tus carreras", "${if (sociales) maxOf(corredores.second, tusCarreras.size) else tusCarreras.size}", Modifier.weight(1f), tamano = 26)
-                    }
+                // Tres cifras en fila, como la web: km, desnivel y minutos a tu ritmo (tus ultimas carreras o tu ritmo objetivo).
+                val minutos = ((ritmoMedio ?: ajustes.ritmoObjetivoSeg) * ruta.distanciaKm / 60).toInt()
+                Row(Modifier.fillMaxWidth().entradaEscalonada(3).testTag("cifras-ruta"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CifraRuta(Unidades.texto(ruta.distanciaKm, m, 1).replace('.', ','), Unidades.etiquetaDistancia(m), GColors.C2Violeta, Modifier.weight(1f))
+                    CifraRuta("+${ruta.elevacionM}", "m desnivel", GColors.C2Cielo, Modifier.weight(1f))
+                    CifraRuta("$minutos", "min a tu ritmo", GColors.TextPrimary, Modifier.weight(1f))
+                }
+                mejor?.let { Text("Tu mejor tiempo aquí: ${com.gacelas.tracking.formatearMs(it.segundos)}", style = GType.bodySm, color = GColors.C2Menta) }
+                if (ruta.perfilElevacion.size > 1) Column(Modifier.entradaEscalonada(5), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.gacelas.ui.components.EtiquetaC2("Subidas y bajadas")
+                    PerfilElevacion(ruta.perfilElevacion, ruta.distanciaKm)
                 }
                 Box(Modifier.entradaEscalonada(4)) { com.gacelas.seguridad.ui.TarjetaSeguridad(id) }
-                if (ruta.perfilElevacion.size > 1) Box(Modifier.entradaEscalonada(5)) { PerfilElevacion(ruta.perfilElevacion, ruta.distanciaKm) }
                 if (ruta.etiquetas.isNotEmpty()) Text(ruta.etiquetas.joinToString("  ") { "#" + (ETIQUETAS_RUTA[it] ?: it) }, style = GType.labelLg, color = GColors.TextPrimary)
                 ruta.fuente?.let { Text("Trazado: $it. Datos (c) colaboradores de OpenStreetMap.", style = GType.labelMd, color = GColors.C2Muted) }
                 ruta.autorNombre?.let { Text("Creada por $it", style = GType.bodySm, color = GColors.TextSecondary) }
@@ -238,25 +244,44 @@ fun DetalleRutaScreen(id: String, onAtras: () -> Unit, onCorrer: () -> Unit) {
                     }
                 }
             if (sociales) {
+                com.gacelas.ui.components.EtiquetaC2("La han corrido")
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("total-corredores")) {
+                    if (corredores.first.isNotEmpty()) Box(Modifier.padding(end = 12.dp)) {
+                        corredores.first.take(5).forEachIndexed { i, (n, _) ->
+                            Box(
+                                Modifier.padding(start = (i * 26).dp).size(40.dp).clip(CircleShape).background(GColors.C2Morado.copy(alpha = 0.45f))
+                                    .border(2.dp, GColors.C2Bg, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(n.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }, style = GType.labelMd, color = GColors.TextPrimary) }
+                        }
+                    }
+                    if (corredores.second == 0) Text("Nadie la ha corrido todavía. ¡Sé el primero!", style = GType.bodySm, color = GColors.TextSecondary)
+                    else Column {
+                        Text("${corredores.second} ${if (corredores.second == 1) "corredor" else "corredores"}", style = GType.labelLg, color = GColors.TextPrimary)
+                        val total = corredores.first.sumOf { it.second }
+                        Text("$total ${if (total == 1) "carrera" else "carreras"} en total", style = GType.bodySm, color = GColors.C2Muted)
+                    }
+                }
+                corredores.first.forEach { (n, v) ->
+                    Row { Text(n, style = GType.bodyMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f)); Text("$v ${if (v == 1) "vez" else "veces"}", style = GType.bodySm, color = GColors.C2Muted) }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Fotos", style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
+                    com.gacelas.ui.components.EtiquetaC2("Fotos de corredores", Modifier.weight(1f))
                     if (perfil != null) androidx.compose.material3.TextButton(onClick = {
                         elegirFoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }, enabled = !subiendo) { Text(if (subiendo) "Subiendo..." else "Añadir foto", color = GColors.Primary400) }
+                    }, enabled = !subiendo) { Text(if (subiendo) "Subiendo..." else "Añadir foto", color = GColors.C2Violeta) }
                 }
-                if (fotos.isEmpty()) Text("Aún no hay fotos de esta ruta.", style = GType.bodySm, color = GColors.TextSecondary)
+                if (fotos.isEmpty()) Text("Aún no hay fotos de esta ruta.", style = GType.bodySm, color = GColors.C2Muted)
                 else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { fotos.forEach { FotoRemota(it) } }
-                Text("Quién la ha corrido", style = GType.titleMd, color = GColors.TextPrimary)
-                Text(
-                    if (corredores.second == 0) "Nadie la ha corrido todavía. ¡Sé el primero!" else "${corredores.second} ${if (corredores.second == 1) "persona" else "personas"}",
-                    style = GType.bodySm, color = GColors.TextSecondary,
-                )
-                corredores.first.forEach { (n, v) ->
-                    Row { Text(n, style = GType.bodyMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f)); Text("$v ${if (v == 1) "vez" else "veces"}", style = GType.bodySm, color = GColors.TextSecondary) }
-                }
+                com.gacelas.ui.components.EtiquetaC2("Reseñas")
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Reseñas", style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-                    ruta.valoracion?.let { Estrellas(it); Text(" ${decimalEs(it)} · ${ruta.resenas}", style = GType.labelMd, color = GColors.TextPrimary) }
+                    ruta.valoracion?.let { v ->
+                        Text(decimalEs(v), style = GType.headlineXl.copy(fontSize = 42.sp, lineHeight = 44.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal), color = GColors.TextPrimary)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Estrellas(v)
+                            Text("${ruta.resenas} ${if (ruta.resenas == 1) "reseña" else "reseñas"}", style = GType.bodySm, color = GColors.C2Muted)
+                        }
+                    } ?: Text("Aún sin valoración", style = GType.bodySm, color = GColors.C2Muted)
                 }
                 if (perfil != null) {
                     Tarjeta {
@@ -311,6 +336,16 @@ fun DetalleRutaScreen(id: String, onAtras: () -> Unit, onCorrer: () -> Unit) {
 }
 
 /** Grafica del perfil de elevacion (Canvas). */
+/** Una cifra del detalle de ruta (numero grande y su unidad). */
+@Composable
+private fun CifraRuta(valor: String, etiqueta: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier) = Column(
+    modifier.clip(RoundedCornerShape(18.dp)).background(GColors.C2Card).border(1.dp, GColors.TextPrimary.copy(alpha = 0.08f), RoundedCornerShape(18.dp)).padding(vertical = 12.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Text(valor, style = GType.headlineXl.copy(fontSize = 28.sp, lineHeight = 30.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal), color = color, maxLines = 1)
+    Text(etiqueta, style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
+}
+
 @Composable
 fun PerfilElevacion(alturas: List<Int>, distanciaKm: Double) {
     val min = alturas.min(); val max = alturas.max(); val rango = maxOf(max - min, 10).toFloat()
