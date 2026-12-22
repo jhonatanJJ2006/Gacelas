@@ -75,16 +75,25 @@ export function usePermisoBrujula(): EstadoPermiso {
   )
 }
 
-/** Rumbo de la brujula del telefono (grados desde el norte) o null si no hay sensor. */
-export function useRumboSensor(activo: boolean): number | null {
-  const [rumbo, setRumbo] = useState<number | null>(null)
+export interface LecturaBrujula {
+  /** Grados desde el norte; null mientras no llega ninguna lectura. */
+  rumbo: number | null
+  /** Error en grados que da el navegador (solo iPhone); null si no lo da. */
+  errorGrados: number | null
+}
+
+type EventoOrientacionPreciso = EventoOrientacion & { webkitCompassAccuracy?: number }
+
+/** Lectura de la brujula del telefono con el error que informe el navegador. */
+export function useLecturaBrujula(activo: boolean): LecturaBrujula {
+  const [lectura, setLectura] = useState<LecturaBrujula>({ rumbo: null, errorGrados: null })
   // En el iPhone los eventos llegan solo despues del permiso: se vuelve a escuchar al concederlo.
   const permisoBrujula = usePermisoBrujula()
   useEffect(() => {
     if (!activo || typeof window === 'undefined' || permisoBrujula === 'negado') return
     let previo: number | null = null
     const manejar = (e: Event) => {
-      const ev = e as EventoOrientacion
+      const ev = e as EventoOrientacionPreciso
       const crudo =
         ev.webkitCompassHeading != null
           ? ev.webkitCompassHeading
@@ -94,15 +103,25 @@ export function useRumboSensor(activo: boolean): number | null {
       if (crudo == null) return
       const g = normalizar(crudo + (screen.orientation?.angle ?? 0))
       previo = previo == null ? g : mezclar(previo, g, 0.25)
-      setRumbo(Math.round(previo))
+      const rumbo = Math.round(previo)
+      const errorGrados = ev.webkitCompassAccuracy ?? null
+      // Igual que antes: sin cambios no se vuelve a pintar.
+      setLectura((l) =>
+        l.rumbo === rumbo && l.errorGrados === errorGrados ? l : { rumbo, errorGrados }
+      )
     }
     const tipo =
       'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation'
     window.addEventListener(tipo, manejar)
     return () => {
       window.removeEventListener(tipo, manejar)
-      setRumbo(null)
+      setLectura({ rumbo: null, errorGrados: null })
     }
   }, [activo, permisoBrujula])
-  return rumbo
+  return lectura
+}
+
+/** Rumbo de la brujula del telefono (grados desde el norte) o null si no hay sensor. */
+export function useRumboSensor(activo: boolean): number | null {
+  return useLecturaBrujula(activo).rumbo
 }

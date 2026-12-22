@@ -42,59 +42,6 @@ import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
 import kotlin.math.roundToInt
 
-/** Punto cardinal abreviado para un rumbo en grados. */
-internal fun puntoCardinal(grados: Float): String {
-    val nombres = listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
-    return nombres[(((grados % 360 + 360) % 360 + 22.5f) / 45f).toInt() % 8]
-}
-
-/** Brujula C2: rosa de los vientos que gira con el rumbo del telefono y datos en tarjetas pequenas. */
-@Composable
-fun BrujulaScreen(onAtras: () -> Unit) {
-    val rumbo by rumboSensorState(activo = true)
-    var calibrando by remember { mutableStateOf(false) }
-    PantallaConEncabezado("Brújula", onAtras) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).aspectRatio(1f).testTag("rosa-brujula"), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().aspectRatio(1f).rotate(-(rumbo ?: 0f))) {
-                val r = size.minDimension / 2
-                drawCircle(GColors.C2Card, r)
-                drawCircle(GColors.C2Linea, r, style = Stroke(2.dp.toPx()))
-                for (k in 0 until 72) rotate(k * 5f) {
-                    val largo = if (k % 18 == 0) 18.dp.toPx() else if (k % 2 == 0) 10.dp.toPx() else 6.dp.toPx()
-                    drawLine(if (k % 18 == 0) GColors.C2Violeta else GColors.C2Muted.copy(alpha = 0.6f), Offset(center.x, center.y - r + 6.dp.toPx()), Offset(center.x, center.y - r + 6.dp.toPx() + largo), 2.dp.toPx())
-                }
-            }
-            // Aguja fija: siempre apunta hacia arriba (direccion del telefono).
-            Canvas(Modifier.fillMaxWidth(0.5f).aspectRatio(1f)) {
-                val w = size.width
-                val norte = Path().apply { moveTo(w / 2, 0f); lineTo(w / 2 + w * 0.1f, w / 2); lineTo(w / 2 - w * 0.1f, w / 2); close() }
-                val sur = Path().apply { moveTo(w / 2, w); lineTo(w / 2 + w * 0.1f, w / 2); lineTo(w / 2 - w * 0.1f, w / 2); close() }
-                drawPath(norte, GColors.C2Violeta)
-                drawPath(sur, GColors.C2S2)
-                drawCircle(GColors.TextPrimary, w * 0.04f)
-            }
-            Text("N", style = GType.titleMd.copy(fontWeight = FontWeight.Black), color = GColors.C2Violeta, modifier = Modifier.align(Alignment.TopCenter).padding(top = 30.dp))
-        }
-        val texto = rumbo?.let { "${it.roundToInt()}° ${puntoCardinal(it)}" } ?: "Sin sensor"
-        Text(texto, style = GType.headlineXl.copy(fontSize = 40.sp, fontWeight = FontWeight.Black), color = GColors.C2Violeta, modifier = Modifier.fillMaxWidth().testTag("rumbo"), textAlign = TextAlign.Center)
-        Text(if (rumbo == null) "Este teléfono no tiene brújula" else "Rumbo respecto al norte verdadero", style = GType.bodySm, color = GColors.C2Muted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        Row(Modifier.fillMaxWidth().clip(FormaC2).background(GColors.C2Card).border(1.dp, GColors.C2Linea, FormaC2).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricaC2(rumbo?.let { "${it.roundToInt()}°" } ?: "--", "Rumbo", Modifier.weight(1f), color = GColors.C2Violeta)
-            MetricaC2(rumbo?.let { puntoCardinal(it) } ?: "--", "Dirección", Modifier.weight(1f), color = GColors.C2Menta)
-            MetricaC2(if (rumbo == null) "--" else "Buena", "Calibración", Modifier.weight(1f))
-        }
-        BotonPrimario("Calibrar brújula", { calibrando = true }, icono = null)
-    }
-    if (calibrando) {
-        DialogoC2(
-            onDismissRequest = { calibrando = false },
-            confirmButton = { BotonModalC2("Listo", { calibrando = false }) },
-            title = { Text("Calibrar brújula") },
-            text = { Text("Mueve el teléfono dibujando un ocho en el aire tres veces, lejos de objetos metálicos.") },
-        )
-    }
-}
-
 /** Mapas offline C2: almacenamiento usado y la tarjeta de descarga del mapa de Loja. */
 @Composable
 fun MapasOfflineScreen(onAtras: () -> Unit) {
