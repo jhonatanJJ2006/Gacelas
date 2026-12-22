@@ -87,6 +87,7 @@ fun DetalleClubContenido(
             inicial = borradorDesdeClub(c), comunidades = datos.todos.filter { it.tipo == TipoClub.comunidad && it.id != c.id },
             permitirTipo = false, selectorPunto = selectorPunto, onCancelar = { editando = false },
             onGuardar = { b -> vm.editar(b, onListo = { editando = false }, onAviso = onAviso) }, textoGuardar = "Guardar cambios",
+            existentes = datos.todos, editandoId = c.id,
         )
         return
     }
