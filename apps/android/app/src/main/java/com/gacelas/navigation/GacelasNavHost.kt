@@ -286,7 +286,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
             com.gacelas.administracion.domain.AccesoAdmin(com.gacelas.administracion.domain.RolAdmin.Admin), repo, onAtras = { nav.atras() }, demo = true,
         )
     }
-    composable(Destinos.BRUJULA) { com.gacelas.ajustes.BrujulaScreen(onAtras = { nav.atras() }) }
+    composable(Destinos.BRUJULA) { com.gacelas.ajustes.BrujulaScreen(onAtras = { nav.atras() }, onCorrer = { nav.ir(Destinos.CORRER) }) }
     composable(Destinos.MAPAS_OFFLINE) { com.gacelas.ajustes.MapasOfflineScreen(onAtras = { nav.atras() }) }
     composable(Destinos.PRIVACIDAD) {
         PrivacidadUbicacionScreen(
