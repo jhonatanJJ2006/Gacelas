@@ -3,7 +3,12 @@ package com.gacelas.rutas
 import com.gacelas.rutas.domain.modelo.Dificultad
 import com.gacelas.rutas.domain.repositorio.PublicadorRutas
 import com.gacelas.rutas.presentation.DibujarRutaViewModel
+import com.gacelas.rutas.presentation.cerrarVuelta
+import com.gacelas.rutas.presentation.dificultadSugerida
 import com.gacelas.rutas.presentation.haversineKm
+import com.gacelas.rutas.presentation.idaYVuelta
+import com.gacelas.rutas.presentation.marcasKm
+import com.gacelas.rutas.presentation.minutosARitmo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -55,5 +60,45 @@ class DibujarRutaTest {
         DibujarRutaViewModel(null, { emptyList() }, { 0 }).publicar({ avisos += it }, {})
         assertEquals("Inicia sesión para publicar rutas", avisos.last())
         assertEquals(111.19, haversineKm(0.0 to 0.0, 0.0 to 1.0), 0.01)
+    }
+
+    @Test fun deshaceRehaceYCierraLaVuelta() = runTest {
+        val vm = DibujarRutaViewModel(null, { p -> p.map { 2000 } + listOf(2100) }, { 100 })
+        vm.agregar(0.0, 0.0); vm.agregar(0.0, 0.01); vm.agregar(0.01, 0.01)
+        vm.deshacer(); vm.deshacer()
+        assertEquals(1, vm.estado.value.puntos.size)
+        vm.rehacer()
+        assertEquals(2, vm.estado.value.puntos.size)
+        vm.cerrarVuelta()
+        assertEquals(listOf(0.0 to 0.0, 0.0 to 0.01, 0.0 to 0.0), vm.estado.value.puntos)
+        vm.deshacer(); vm.idaYVuelta()
+        assertEquals(listOf(0.0 to 0.0, 0.0 to 0.01, 0.0 to 0.0), vm.estado.value.puntos)
+        assertTrue(vm.estado.value.adelante.isEmpty())
+        vm.borrar(); vm.deshacer()
+        assertEquals(3, vm.estado.value.puntos.size)
+        val avisos = mutableListOf<String>()
+        vm.medirAltura()
+        assertEquals(100, vm.estado.value.subidaM)
+        vm.siguiente { avisos += it }
+        assertEquals(2, vm.estado.value.paso)
+        vm.volverAlMapa(); vm.borrar(); vm.siguiente { avisos += it }
+        assertEquals(1, vm.estado.value.paso)
+        assertEquals("Toca el mapa al menos dos veces para trazar la ruta", avisos.last())
+    }
+
+    @Test fun reglasDelDibujo() {
+        val ida = listOf(0.0 to 0.0, 0.0 to 0.01)
+        assertEquals(ida, cerrarVuelta(ida + (0.0 to 0.0001)).dropLast(1))
+        assertEquals(ida + (0.0 to 0.0001), cerrarVuelta(ida + (0.0 to 0.0001)))
+        assertEquals(listOf(0.0 to 0.0, 0.0 to 0.01, 0.0 to 0.0), idaYVuelta(ida))
+        // 0,03 grados de longitud en el ecuador son unos 3,3 km: tres marcas.
+        val marcas = marcasKm(listOf(0.0 to 0.0, 0.0 to 0.03))
+        assertEquals(3, marcas.size)
+        assertEquals(1.0, haversineKm(0.0 to 0.0, marcas[0]), 0.001)
+        assertEquals(Dificultad.Facil, dificultadSugerida(4.0, 50))
+        assertEquals(Dificultad.Moderado, dificultadSugerida(8.0, 50))
+        assertEquals(Dificultad.Dificil, dificultadSugerida(5.0, 320))
+        assertEquals(60, minutosARitmo(10.0, null))
+        assertEquals(50, minutosARitmo(10.0, 300))
     }
 }

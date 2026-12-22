@@ -74,6 +74,13 @@ fun DibujarRutaScreen(onAtras: () -> Unit, onCreada: (String) -> Unit) {
     val c = contenedor()
     val context = LocalContext.current
     val vm = androidx.lifecycle.viewmodel.compose.viewModel { c.dibujarRutaViewModel() }
+    // Ritmo real de las ultimas 10 carreras para estimar el tiempo (como en el detalle de una ruta).
+    val carreras by com.gacelas.ui.carrerasState()
+    val ritmo = remember(carreras) {
+        val u = carreras.sortedByDescending { it.inicioMs }.take(10).filter { it.distanciaKm > 0.2 }
+        if (u.isEmpty()) null else (u.sumOf { it.segundos } / u.sumOf { it.distanciaKm }).toInt()
+    }
+    val empezarAqui = com.gacelas.ui.rememberPedirUbicacion { (lat, lng) -> vm.agregar(lat, lng) }
     com.gacelas.rutas.presentation.ui.DibujarRutaContenido(
         vm, onAtras, onCreada, onAviso = { context.aviso(it) },
         mapa = if (!Mapas.configurado()) null else { trazos, circulos, alTocar ->
@@ -81,9 +88,12 @@ fun DibujarRutaScreen(onAtras: () -> Unit, onCreada: (String) -> Unit) {
                 Modifier.fillMaxSize(),
                 trazos = trazos.map { t -> TrazoMapa(t.puntos.map { LatLng(it.lat, it.lng) }, Color(t.argb), t.anchoDp, t.opacidad) },
                 circulos = circulos.map { k -> CirculoMapa(LatLng(k.centro.lat, k.centro.lng), k.radioDp, Color(k.relleno), Color(k.borde), k.bordeDp, k.id) },
+                centro = vm.estado.value.puntos.firstOrNull()?.let { LatLng(it.first, it.second) } ?: Mapas.CENTRO_LOJA,
                 zoom = 15.0,
                 alTocar = { alTocar(com.gacelas.mapa.Coord(it.latitude, it.longitude)) },
             )
         },
+        ritmoSegKm = ritmo,
+        empezarAqui = empezarAqui,
     )
 }
