@@ -58,6 +58,12 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
         return null
     }
 
+    override suspend fun nombreActual(): String? {
+        val id = backend.usuarioActual()?.id ?: return null
+        val f = backend.select("profiles", mapOf("id" to id)).firstOrNull() ?: return null
+        return f.texto("full_name")?.takeIf { it.isNotBlank() } ?: f.texto("username")
+    }
+
     override suspend fun metricas(): MetricasAdmin {
         val o = backend.rpc("admin_metricas", vacio) as? JsonObject ?: JsonObject(emptyMap())
         return MetricasAdmin(
@@ -158,6 +164,12 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
             descripcion = it.texto("description").orEmpty(), desnivelM = it.decimal("elevation_m").toInt(),
             publica = (it["is_public"] as? JsonPrimitive)?.booleanOrNull ?: true,
             oficial = (it["is_official"] as? JsonPrimitive)?.booleanOrNull ?: false,
+            trazado = (it["path"] as? JsonArray).orEmpty().mapNotNull { p ->
+                val o = p as? JsonObject ?: return@mapNotNull null
+                val lat = (o["lat"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                val lng = (o["lng"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                com.gacelas.administracion.domain.PuntoGeo(lat, lng)
+            },
         )
     }
 

@@ -83,6 +83,8 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
     var seccion by rememberSaveable { mutableStateOf(inicial?.name) }
     // Caso a mostrar al abrir Moderacion desde el Resumen ("Atender siguiente caso").
     var casoFoco by rememberSaveable { mutableStateOf<String?>(null) }
+    // Eventos abre directo en Pagos cuando se llega desde "Revisar" del Inicio.
+    var pagosAlEntrar by rememberSaveable { mutableStateOf(false) }
     when {
         acceso == null -> MarcoAdmin("Administración", onAtras) { Cargando() }
         !acceso.puedeEntrar -> MarcoAdmin("Administración", onAtras) { AccesoDenegado(onAtras) }
@@ -100,16 +102,29 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
             Column(Modifier.fillMaxSize().background(Esc.Fondo).testTag("panel-admin")) {
                 Box(Modifier.weight(1f)) {
                     when (actual) {
-                        SeccionAdmin.Dashboard -> ResumenAdmin(repo, onAtras) { id ->
-                            casoFoco = id
-                            seccion = SeccionAdmin.Moderacion.name
-                        }
+                        SeccionAdmin.Dashboard -> ResumenAdmin(
+                            repo, onAtras,
+                            onAtender = { id ->
+                                casoFoco = id
+                                seccion = SeccionAdmin.Moderacion.name
+                            },
+                            onIr = { d ->
+                                val destino = when (d) {
+                                    DestinoInicio.Moderacion -> SeccionAdmin.Moderacion
+                                    DestinoInicio.EnVivo -> SeccionAdmin.EnVivo
+                                    DestinoInicio.Pagos, DestinoInicio.Eventos -> SeccionAdmin.Eventos
+                                }
+                                pagosAlEntrar = d == DestinoInicio.Pagos
+                                casoFoco = null
+                                if (destino in acceso.secciones) seccion = destino.name
+                            },
+                        )
                         SeccionAdmin.Usuarios -> UsuariosAdmin(repo, onAtras)
                         SeccionAdmin.Moderacion -> ModeracionAdmin(repo, onAtras, casoFoco)
                         SeccionAdmin.Estadisticas -> EstadisticasAdmin(repo, onAtras)
                         SeccionAdmin.EnVivo -> EnVivoAdmin(repo, onAtras)
                         SeccionAdmin.Rutas -> RutasAdmin(repo, onAtras)
-                        SeccionAdmin.Eventos -> EventosAdmin(repo, onAtras)
+                        SeccionAdmin.Eventos -> EventosAdmin(repo, onAtras, pagosAlEntrar) { pagosAlEntrar = false }
                         SeccionAdmin.Clubes -> ClubesAdmin(repo, onAtras)
                         SeccionAdmin.Ajustes -> AjustesAdmin(repo, onAtras)
                     }
@@ -130,6 +145,7 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
                         seleccionado = actual.itemNav().id,
                         onElegir = { id ->
                             casoFoco = null
+                            pagosAlEntrar = false
                             seccion = (acceso.secciones.firstOrNull { it.itemNav().id == id } ?: actual).name
                         },
                     )

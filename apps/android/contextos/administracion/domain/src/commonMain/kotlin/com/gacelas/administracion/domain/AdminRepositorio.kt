@@ -9,6 +9,8 @@ import kotlinx.serialization.json.JsonElement
 interface AdminRepositorio {
     /** Rol de la sesion actual, preguntado al servidor cada vez (sin cache). */
     suspend fun rolActual(): RolAdmin?
+    /** Nombre de quien entra al panel, para el saludo del Inicio; null si no se sabe. */
+    suspend fun nombreActual(): String? = null
     suspend fun metricas(): MetricasAdmin
     suspend fun usuarios(): List<UsuarioAdmin>
     suspend fun suspender(id: String, suspender: Boolean)
