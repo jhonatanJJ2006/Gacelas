@@ -41,6 +41,8 @@ fun notificacionDesdeFila(f: JsonObject, ahora: Long = ahoraMs()): Notificacion?
         tiempo = haceCuanto(f.texto("created_at")?.let(FechaIso::leer), ahora),
         leida = (f["read"] as? JsonPrimitive)?.booleanOrNull ?: false,
         link = f.texto("link")?.ifBlank { null },
+        creadoMs = f.texto("created_at")?.let(FechaIso::leer),
+        actorId = f.texto("actor_id")?.ifBlank { null },
     )
 }
 

@@ -110,11 +110,12 @@ describe('ajustes', () => {
     )
   })
 
-  it('notificaciones: reto mensual y preferencias de alertas en la bandeja', async () => {
+  it('avisos: los ajustes no se repiten en la bandeja y el engrane lleva a ellos', async () => {
     renderRuta('/notificaciones')
-    expect(await screen.findByTestId('reto-notificacion')).toHaveTextContent('Andino')
-    await userEvent.click(screen.getByRole('switch', { name: 'Eventos del club' }))
-    expect(useIdentidad.getState().ajustes.notifEventos).toBe(false)
+    await screen.findAllByTestId('notificacion')
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Elegir qué avisos recibir' }))
+    expect(await screen.findByRole('switch', { name: /Me gusta/ })).toBeInTheDocument()
   })
 
   it('mapas offline en la web explica que la descarga es en Android y enlaza la app', async () => {
