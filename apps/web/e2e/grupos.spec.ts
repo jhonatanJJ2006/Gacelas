@@ -20,14 +20,22 @@ test.describe('Grupos y comunidades', () => {
     await page.goto('/comunidad/clubes')
     await page.getByTestId('crear-club').click()
     await expect(page.getByRole('heading', { name: 'Registrar grupo' })).toBeVisible()
+    // Paso 1: quiénes son.
     await page.getByLabel('Nombre').fill('Trail Villonaco')
     await page.getByLabel('Descripción').fill('Subidas al Villonaco')
+    await page.getByTestId('siguiente-club').click()
+    // Paso 2: entrenamientos con toques (ritmo de 15 en 15 s desde 5:30, cupo de 5 en 5 desde 20).
     await page.getByLabel('Punto de encuentro').fill('Redondel de la Argelia')
     await page.getByRole('button', { name: 'Jue' }).click()
-    await page.getByLabel('Hora').fill('05:30')
-    await page.getByLabel('Ritmo').fill('6:00')
-    await page.getByLabel('Nivel').selectOption('avanzado')
-    await page.getByLabel('Cupo').fill('15')
+    await page.getByRole('button', { name: '05:30' }).click()
+    await page.getByRole('button', { name: 'Libre' }).click()
+    await page.getByRole('button', { name: 'Ritmo más lento' }).click()
+    await page.getByRole('button', { name: 'Ritmo más lento' }).click()
+    await page.getByRole('radio', { name: 'Avanzado' }).click()
+    await page.getByRole('switch', { name: 'Poner cupo' }).click()
+    await page.getByRole('button', { name: 'Menos cupo' }).click()
+    await page.getByTestId('siguiente-club').click()
+    // Paso 3: imagen y privacidad.
     await page.getByTestId('guardar-club').click()
 
     await expect(page.getByRole('heading', { name: 'Trail Villonaco' })).toBeVisible()
@@ -46,7 +54,7 @@ test.describe('Grupos y comunidades', () => {
     // Nombre repetido: lo avisa antes de enviar.
     await page.goto('/comunidad/clubes/nuevo?tipo=grupo')
     await page.getByLabel('Nombre').fill('trail  villonaco')
-    await page.getByTestId('guardar-club').click()
+    await page.getByTestId('siguiente-club').click()
     await expect(page.getByRole('alert')).toHaveText(/Ya existe un grupo/)
   })
 })
