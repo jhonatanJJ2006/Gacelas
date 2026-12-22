@@ -59,6 +59,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="gacelas.vercel.app" android:pathPrefix="/seguir/" />
             </intent-filter>
+            <!-- Enlace del correo de recuperacion: https://gacelas.vercel.app/nueva-contrasena#... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="gacelas.vercel.app" android:path="/nueva-contrasena" />
+            </intent-filter>
         </activity>
 
         <!-- Location Service -->

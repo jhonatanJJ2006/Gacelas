@@ -6,6 +6,8 @@ object Destinos {
     const val INICIO_SESION = "inicio-sesion"
     const val REGISTRO = "registro"
     const val RECUPERAR_CONTRASENA = "recuperar-contrasena"
+    /** A donde lleva el enlace del correo de recuperacion (igual que la web). */
+    const val NUEVA_CONTRASENA = "nueva-contrasena"
     const val PERMISOS_UBICACION = "permisos-ubicacion"
 
     const val INICIO = "inicio"
@@ -67,7 +69,7 @@ object Destinos {
     const val POLITICA_PRIVACIDAD = "legal/privacidad"
 
     /** Pantallas del flujo de acceso, fuera del scaffold con barra inferior. */
-    val acceso = listOf(BIENVENIDA, INICIO_SESION, REGISTRO, RECUPERAR_CONTRASENA, PERMISOS_UBICACION)
+    val acceso = listOf(BIENVENIDA, INICIO_SESION, REGISTRO, RECUPERAR_CONTRASENA, NUEVA_CONTRASENA, PERMISOS_UBICACION)
 
     /** Pantallas con barra inferior. */
     val conBarraInferior = listOf(INICIO, RUTAS, COMUNIDAD, EVENTOS, PERFIL)

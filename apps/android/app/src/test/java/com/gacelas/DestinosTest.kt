@@ -15,7 +15,7 @@ class DestinosTest {
     @Test
     fun rutasCoincidenConLaWeb() {
         val web = listOf(
-            "bienvenida", "inicio-sesion", "registro", "recuperar-contrasena", "permisos-ubicacion",
+            "bienvenida", "inicio-sesion", "registro", "recuperar-contrasena", "nueva-contrasena", "permisos-ubicacion",
             "inicio", "rutas", "comunidad", "comunidad/eventos", "perfil",
             "correr", "correr/en-curso", "correr/cronometro", "correr/resumen",
             "rutas/buscar", "rutas/navegacion", "comunidad/eventos/{id}", "comunidad/en-vivo", "comunidad/en-vivo/{id}", "rutas/detalle/{id}", "rutas/crear", "comunidad/clubes", "comunidad/corredores", "comunidad/clubes/{id}", "comunidad/eventos/{id}/en-vivo",

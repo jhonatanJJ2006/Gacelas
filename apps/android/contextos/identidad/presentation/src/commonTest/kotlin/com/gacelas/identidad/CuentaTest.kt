@@ -10,6 +10,7 @@ import com.gacelas.identidad.domain.repositorio.AuthRepository
 import com.gacelas.identidad.presentation.AccesoSocialViewModel
 import com.gacelas.identidad.presentation.AjustesViewModel
 import com.gacelas.identidad.presentation.LoginViewModel
+import com.gacelas.identidad.presentation.NuevaContrasenaViewModel
 import com.gacelas.identidad.presentation.Proveedor
 import com.gacelas.identidad.presentation.RecuperarViewModel
 import com.gacelas.identidad.presentation.RegistroViewModel
@@ -42,6 +43,11 @@ private class AuthFalso(override val googleDisponible: Boolean = true) : AuthRep
     override suspend fun cerrarSesion() {}
     override suspend fun entrarConGoogle(idToken: String, nonce: String?): ResultadoAuth { ultimoToken = idToken; return if (idToken == "malo") ResultadoAuth.Error("") else ok("g@x.com") }
     override suspend fun entrarConApple(idToken: String, nonce: String?): ResultadoAuth { ultimoToken = "apple:$idToken"; return ok("a@x.com") }
+    var claveNueva: String? = null
+    override suspend fun abrirEnlaceRecuperacion(enlace: String) =
+        if (enlace.contains("type=recovery")) ok("ana@x.com") else ResultadoAuth.Error("Este enlace ya no sirve. Pide uno nuevo.")
+    override suspend fun cambiarContrasena(password: String) =
+        ValidacionAuth.password(password)?.let { ResultadoAuth.Error(it) } ?: run { claveNueva = password; ok("ana@x.com") }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -122,5 +128,27 @@ class CuentaTest {
         val vm = AjustesViewModel(repo)
         vm.actualizar { it.copy(metaSemanal = 5) }
         assertEquals(5, vm.ajustes.value.metaSemanal)
+    }
+
+    @Test fun nuevaContrasenaAbreElEnlaceYGuarda() = runTest {
+        val auth = AuthFalso()
+        val vm = NuevaContrasenaViewModel(auth, "https://gacelas.vercel.app/nueva-contrasena#type=recovery")
+        assertEquals("ana@x.com", vm.estado.value.email)
+        vm.password("gacela456"); vm.repetida("gacela457")
+        var guardo = false
+        vm.guardar { guardo = true }
+        assertEquals("Las contraseñas no coinciden", vm.estado.value.error)
+        vm.repetida("gacela456")
+        vm.guardar { guardo = true }
+        assertTrue(guardo)
+        assertEquals("gacela456", auth.claveNueva)
+    }
+
+    @Test fun nuevaContrasenaConEnlaceVencidoNoGuarda() = runTest {
+        val vm = NuevaContrasenaViewModel(AuthFalso(), "https://gacelas.vercel.app/nueva-contrasena#error=otp_expired")
+        assertTrue(vm.estado.value.enlaceInvalido)
+        var guardo = false
+        vm.password("gacela456"); vm.guardar { guardo = true }
+        assertFalse(guardo)
     }
 }
