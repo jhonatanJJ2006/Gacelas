@@ -39,6 +39,8 @@ interface NotificacionesRepository {
 /** Clubes: lista con los mios. La implementa data.SupabaseClubesRepository. */
 interface ClubesRepository {
     suspend fun listar(): Pair<List<Club>, Set<String>>
+    /** Km de los miembros de cada grupo en las ultimas [semanas] (RPC km_grupos, como la web). */
+    suspend fun kmGrupos(semanas: Int): Map<String, Double> = emptyMap()
     suspend fun miId(): String? = null
     suspend fun crear(nombre: String, descripcion: String, ubicacion: String, conAprobacion: Boolean): String = throw UnsupportedOperationException()
     /** Registra una comunidad o grupo; el creador queda como owner (trigger de la base). */

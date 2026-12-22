@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAviso } from '../../../hooks'
 import { useEsEscritorio } from '../../../shared/lib/useEsEscritorio'
 import { Aviso } from '../../../shared/ui/ui'
-import { Barras, Panel, Rotulo } from '../../../shared/ui/Visual'
+import { Panel } from '../../../shared/ui/Visual'
 import { decimal } from '../../../shared/lib/geo'
 import { useIdentidad } from '../../identidad/api'
 import {
@@ -25,11 +25,19 @@ import {
 } from '../api'
 
 const campo =
-  'w-full h-10 pl-10 pr-10 bg-c2-card border border-c2-linea rounded-md text-[13px] text-text-primary placeholder-c2-muted focus:border-c2-morado outline-none'
+  'w-full h-12 pl-11 pr-11 bg-c2-card border border-white/10 rounded-full text-[14px] text-text-primary placeholder-c2-muted focus:border-c2-violeta outline-none'
 
-/** Chip C2 (Android Chip de ClubesRegistro): esquinas cortadas arriba-izq y abajo-der. */
+/** Chip redondo de filtro (igual en Android). */
 const chip = (activo: boolean) =>
-  `h-8 px-3 rounded-md border text-[12.5px] font-semibold whitespace-nowrap shrink-0 ${activo ? 'border-c2-morado bg-c2-morado/20 text-text-primary' : 'border-c2-linea text-c2-muted hover:text-text-primary'}`
+  `h-9 px-4 rounded-full border text-[13px] font-semibold whitespace-nowrap shrink-0 ${activo ? 'border-c2-violeta bg-c2-morado/25 text-text-primary' : 'border-white/10 bg-c2-card text-c2-muted hover:text-text-primary'}`
+
+/** Color de la etiqueta de nivel sobre la portada. */
+const COLOR_NIVEL: Record<string, string> = {
+  principiante: 'bg-c2-menta text-black',
+  intermedio: 'bg-amber-300 text-black',
+  avanzado: 'bg-c2-violeta text-black',
+  trail: 'bg-rose-400 text-black',
+}
 
 /** Estado vacio ilustrado (Android VacioClubes). */
 function Vacio({
@@ -204,7 +212,6 @@ export function Clubes() {
     return semanas.map((w) => filas.find((f) => f.semana === w)?.km ?? 0)
   }
   const tarjeta = (c: Club, indice: number) => {
-    const comunidad = c.comunidadId ? comunidades.get(c.comunidadId) : undefined
     const horario = textoHorario(c.dias, c.hora)
     const ritmo = c.tipo === 'grupo' ? textoRitmo(c.ritmoSegKm) : ''
     const mio = mios.has(c.id)
@@ -212,137 +219,152 @@ export function Clubes() {
       c.tipo === 'comunidad' ? (lista ?? []).filter((g) => g.comunidadId === c.id).length : 0
     const lugar = c.lugarEncuentro || c.ciudad
     const salida = c.tipo === 'grupo' ? proximaSalida(c.dias, c.hora) : null
-    const kms = kmDe(c.id)
-    const conKm = kms.some((x) => x > 0)
+    const comunidad = c.comunidadId ? comunidades.get(c.comunidadId) : undefined
+    const accion =
+      !mio && sesion ? (
+        solicitados.has(c.id) ? (
+          <span className="text-xs text-c2-muted">Solicitud enviada</span>
+        ) : estaLleno(c) ? (
+          <span className="text-xs text-c2-muted">Grupo lleno</span>
+        ) : (
+          <button
+            data-testid="unirme-club"
+            onClick={() => void unirme(c)}
+            className={`h-10 px-5 shrink-0 rounded-full text-[13px] font-bold ${c.conAprobacion ? 'border border-white/25 text-text-primary' : 'bg-gradient-to-r from-c2-morado to-fuchsia-500 text-white'}`}
+          >
+            {c.conAprobacion ? 'Solicitar' : 'Unirme'}
+          </button>
+        )
+      ) : null
+
+    // Comunidad: fila compacta con foto, grupos y ciudad.
+    if (c.tipo === 'comunidad')
+      return (
+        <li
+          key={c.id}
+          style={estiloEscalon(indice)}
+          className="mov-escalon flex items-center gap-3 rounded-[20px] bg-c2-card border border-white/[.08] p-3 min-w-0"
+        >
+          <Link
+            to={`/comunidad/clubes/${c.id}`}
+            data-testid="tarjeta-club"
+            className="flex items-center gap-3 flex-1 min-w-0 group"
+          >
+            {urlPublica(c.portada) ? (
+              <img
+                src={urlPublica(c.portada)!}
+                alt=""
+                className="w-16 h-16 rounded-2xl object-cover shrink-0"
+              />
+            ) : (
+              <LogoClub club={c} grande />
+            )}
+            <span className="min-w-0">
+              <span className="block font-semibold text-text-primary truncate group-hover:text-c2-violeta">
+                {c.nombre}
+              </span>
+              <span className="block text-[12.5px] text-c2-muted truncate">
+                {grupos} {grupos === 1 ? 'grupo' : 'grupos'} · {c.ciudad || 'Loja'}
+              </span>
+            </span>
+          </Link>
+          {mio ? (
+            <span className="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-full bg-c2-menta/15 text-c2-menta">
+              Miembro
+            </span>
+          ) : (
+            (accion ?? (
+              <Link
+                to={`/comunidad/clubes/${c.id}`}
+                className="h-10 px-5 shrink-0 rounded-full border border-white/25 text-[13px] font-bold text-text-primary flex items-center"
+              >
+                Ver
+              </Link>
+            ))
+          )}
+        </li>
+      )
+
     return (
       <li
         key={c.id}
         style={estiloEscalon(indice)}
-        className="mov-escalon panel-c2 tarjeta-viva bg-c2-card border border-c2-linea p-4 flex flex-col gap-3 min-w-0 overflow-hidden"
+        className="mov-escalon tarjeta-viva rounded-[22px] bg-c2-card border border-white/[.08] flex flex-col min-w-0 overflow-hidden"
       >
         <Link
           to={`/comunidad/clubes/${c.id}`}
           tabIndex={-1}
           aria-hidden="true"
-          className="-mx-4 -mt-4 mb-1 block"
+          className="block relative"
         >
           <Portada
             src={urlPublica(c.portada)}
-            icono={c.tipo === 'comunidad' ? 'diversity_3' : 'directions_run'}
-            className="h-36 sm:h-40 portada-zoom"
+            icono="directions_run"
+            className="h-32 sm:h-36 portada-zoom"
             testId="portada-club"
           >
-            <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/50 to-transparent" />
+            <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/60 to-transparent" />
           </Portada>
+          <span
+            className={`absolute top-3 right-3 text-[10.5px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded-full ${COLOR_NIVEL[c.nivel] ?? 'bg-white text-black'}`}
+          >
+            {ETIQUETA_NIVEL[c.nivel]}
+          </span>
         </Link>
-        <Link
-          to={`/comunidad/clubes/${c.id}`}
-          data-testid="tarjeta-club"
-          className="flex items-center gap-3 group"
-        >
-          <LogoClub club={c} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap gap-1.5 mb-0.5">
-              <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-c2-morado/20 text-c2-violeta">
-                {c.tipo === 'grupo' ? ETIQUETA_NIVEL[c.nivel] : 'Comunidad'}
+        <div className="px-4 pb-4 -mt-7 relative flex flex-col gap-2">
+          <Link
+            to={`/comunidad/clubes/${c.id}`}
+            data-testid="tarjeta-club"
+            className="flex items-end gap-3 group"
+          >
+            <span className="rounded-2xl ring-4 ring-c2-card">
+              <LogoClub club={c} />
+            </span>
+            <span className="min-w-0 flex-1 pb-0.5">
+              <span className="block font-semibold text-[17px] text-text-primary truncate group-hover:text-c2-violeta">
+                {c.nombre}
               </span>
               {comunidad && (
-                <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-c2-s2 text-c2-muted truncate max-w-[160px]">
+                <span className="block text-[11.5px] text-c2-muted truncate">
                   {comunidad.nombre}
                 </span>
               )}
-            </div>
-            <p className="font-display italic text-[20px] leading-tight text-text-primary truncate group-hover:text-c2-violeta">
-              {c.nombre}
-            </p>
-            {c.frase && (
-              <p
-                className="text-[12.5px] text-c2-muted italic truncate"
-                data-testid="frase-club-tarjeta"
-              >
-                “{c.frase}”
-              </p>
+            </span>
+            {mio && (
+              <span className="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-full bg-c2-menta/15 text-c2-menta">
+                Miembro
+              </span>
             )}
-          </div>
-          {mio && (
-            <span className="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-full bg-c2-menta/15 text-c2-menta">
-              Miembro
-            </span>
-          )}
-          {c.conAprobacion && !mio && (
-            <span className="material-symbols-outlined text-c2-muted" aria-label="Privado">
-              lock
-            </span>
-          )}
-        </Link>
-        <dl className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)] gap-3 text-[12.5px]">
-          {c.tipo === 'grupo' ? (
-            <>
-              <DatoC2 t="Horario" v={horario || 'Sin horario'} />
-              <DatoC2 t="Ritmo" v={ritmo || 'Libre'} />
-            </>
-          ) : (
-            <>
-              <DatoC2 t="Grupos" v={`${grupos}`} />
-              <DatoC2 t="Ciudad" v={c.ciudad || 'Loja'} />
-            </>
-          )}
-          <DatoC2 t="Miembros" v={`${c.miembros}${c.cupo != null ? ` de ${c.cupo}` : ''}`} />
-        </dl>
-        {lugar && (
-          <p className="text-[12px] text-c2-muted flex items-center gap-1.5 min-w-0">
-            <span
-              aria-hidden="true"
-              className="material-symbols-outlined text-[16px] text-c2-violeta"
+            {c.conAprobacion && !mio && (
+              <span className="material-symbols-outlined text-c2-muted" aria-label="Privado">
+                lock
+              </span>
+            )}
+          </Link>
+          {c.frase && (
+            <p
+              className="text-[12.5px] text-c2-muted italic truncate"
+              data-testid="frase-club-tarjeta"
             >
-              place
-            </span>
-            <span className="truncate">{lugar}</span>
+              “{c.frase}”
+            </p>
+          )}
+          <p className="text-[12.5px] text-c2-muted truncate" data-testid="datos-tarjeta-club">
+            {[horario || 'Sin horario', lugar, ritmo, c.conAprobacion ? 'privado' : '']
+              .filter(Boolean)
+              .join(' · ')}
           </p>
-        )}
-        {c.tipo === 'grupo' && (
-          <div className="flex items-end gap-4 pt-3 border-t border-c2-linea">
-            <div className="flex-1 min-w-0">
-              <Rotulo className="mb-1.5">Km del grupo, 7 semanas</Rotulo>
-              {conKm ? (
-                <Barras
-                  valores={kms}
-                  etiquetas={semanas.map(() => '')}
-                  resaltar={kms.length - 1}
-                  alto={34}
-                  className="!gap-1"
-                />
-              ) : (
-                <p className="text-[11.5px] text-c2-muted">Sin carreras registradas aún</p>
-              )}
-            </div>
-            {salida && (
-              <div className="text-right shrink-0">
-                <Rotulo>Próxima salida</Rotulo>
-                <p className="text-[13px] font-semibold text-c2-violeta mt-0.5">
-                  {textoSalida(salida)}
-                </p>
-              </div>
-            )}
+          <div className="flex items-center gap-3 pt-1">
+            <span className="flex-1 min-w-0 text-[12.5px] text-c2-muted">
+              <span className="text-text-primary font-semibold">{c.miembros}</span>
+              {c.cupo != null ? ` de ${c.cupo}` : ''} miembros
+              {salida ? (
+                <span className="text-c2-violeta"> · próxima {textoSalida(salida)}</span>
+              ) : null}
+            </span>
+            {accion}
           </div>
-        )}
-        {!mio && sesion && (
-          <div className="flex justify-end mt-auto">
-            {solicitados.has(c.id) ? (
-              <span className="text-xs text-c2-muted">Solicitud enviada</span>
-            ) : estaLleno(c) ? (
-              <span className="text-xs text-c2-muted">Grupo lleno</span>
-            ) : (
-              <button
-                data-testid="unirme-club"
-                onClick={() => void unirme(c)}
-                className="panel-c2 h-9 px-5 bg-[linear-gradient(90deg,#7B1FA2,#A855F7)] text-on-primary text-[13px] font-bold"
-              >
-                {c.conAprobacion ? 'Solicitar' : 'Unirme'}
-              </button>
-            )}
-          </div>
-        )}
+        </div>
       </li>
     )
   }
@@ -366,17 +388,17 @@ export function Clubes() {
 
   return (
     <main className="w-full min-h-screen px-4 lg:px-8 lg:max-w-[1440px] lg:mx-auto pt-space-md lg:pt-8 pb-28 lg:pb-10">
-      <header className="flex items-center gap-2 mb-5">
+      <header className="flex items-center gap-3 mb-5">
         <button
           onClick={() => navigate('/comunidad')}
           aria-label="Volver"
-          className="lg:hidden w-10 h-10 -ml-2 shrink-0 flex items-center justify-center text-text-primary"
+          className="lg:hidden w-11 h-11 shrink-0 rounded-full bg-white/[.06] border border-white/10 flex items-center justify-center text-text-primary"
         >
           <span className="material-symbols-outlined">arrow_back</span>
         </button>
         <div className="flex-1 min-w-0">
-          <h1 className="titular-c2 text-[26px] lg:text-[34px] leading-none text-text-primary truncate">
-            Grupos y comunidades
+          <h1 className="font-display uppercase text-[30px] lg:text-[38px] leading-none text-text-primary truncate">
+            Clubes
           </h1>
           {lista && lista.length > 0 && (
             <p className="text-[12.5px] text-c2-muted mt-1">
@@ -390,23 +412,21 @@ export function Clubes() {
             onClick={crear}
             aria-label={tipo === 'comunidad' ? 'Registrar comunidad' : 'Registrar grupo'}
             data-testid="crear-club"
-            className="panel-c2 h-10 px-3 sm:px-4 shrink-0 bg-[linear-gradient(90deg,#7B1FA2,#A855F7)] text-on-primary text-[13px] font-bold inline-flex items-center gap-1.5"
+            className="h-10 px-4 shrink-0 rounded-full bg-white text-black text-[13px] font-bold inline-flex items-center gap-1"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
               add
             </span>
-            <span className="hidden sm:inline">
-              {tipo === 'comunidad' ? 'Registrar comunidad' : 'Crear grupo'}
-            </span>
+            Crear
           </button>
         )}
       </header>
       <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
         <div className="space-y-4 min-w-0 w-full">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="space-y-3">
             <div
               role="tablist"
-              className="flex gap-1 p-1 rounded-md bg-c2-card border border-c2-linea"
+              className="grid grid-cols-2 gap-1 p-1 rounded-full bg-c2-card border border-white/10"
             >
               {(['grupo', 'comunidad'] as const).map((t) => (
                 <button
@@ -415,17 +435,17 @@ export function Clubes() {
                   aria-selected={tipo === t}
                   data-testid={t === 'grupo' ? 'pestana-grupos' : 'pestana-comunidades'}
                   onClick={() => setParams(t === 'grupo' ? {} : { tipo: t }, { replace: true })}
-                  className={`h-8 px-3 rounded text-[13px] font-semibold whitespace-nowrap ${tipo === t ? 'bg-c2-s2 text-text-primary' : 'text-c2-muted hover:text-text-primary'}`}
+                  className={`h-10 rounded-full text-[14px] font-semibold whitespace-nowrap ${tipo === t ? 'bg-white text-black' : 'text-c2-muted hover:text-text-primary'}`}
                 >
                   {t === 'grupo' ? 'Grupos' : 'Comunidades'}
                   {lista && lista.length > 0 ? ` · ${total(t)}` : ''}
                 </button>
               ))}
             </div>
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative">
               <span
                 aria-hidden
-                className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-c2-muted text-[20px]"
+                className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-c2-muted text-[20px]"
               >
                 search
               </span>
@@ -450,6 +470,66 @@ export function Clubes() {
               )}
             </div>
           </div>
+          {!escritorio && tipo === 'grupo' && agenda.length > 0 && (
+            <section aria-label="Tu agenda" data-testid="agenda-movil" className="space-y-2">
+              <div className="flex items-baseline justify-between">
+                <h2 className="rotulo-c2">Tu agenda</h2>
+                <span className="text-[12px] text-c2-muted">Próximas salidas</span>
+              </div>
+              <ul className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
+                {agenda.slice(0, 5).map(({ c, ms }, i) => (
+                  <li key={c.id} className="shrink-0 w-[46%] max-w-[200px]">
+                    <Link
+                      to={`/comunidad/clubes/${c.id}`}
+                      className={`block rounded-[18px] p-3 border ${i === 0 ? 'bg-c2-morado/25 border-c2-violeta/50' : 'bg-c2-card border-white/[.08]'}`}
+                    >
+                      <span className="block text-[11px] font-bold uppercase text-c2-violeta">
+                        {textoSalida(ms)}
+                      </span>
+                      <span className="block text-[13px] font-semibold text-text-primary truncate">
+                        {c.nombre}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!escritorio && tipo === 'comunidad' && ranking.length > 0 && (
+            <section
+              aria-label="Ranking de grupos"
+              data-testid="ranking-movil"
+              className="space-y-2"
+            >
+              <div className="flex items-baseline justify-between">
+                <h2 className="rotulo-c2">Ranking de grupos</h2>
+                <span className="text-[12px] text-c2-muted">Últimas 4 semanas</span>
+              </div>
+              <ol className="rounded-[20px] bg-c2-card border border-white/[.08] p-4 space-y-3">
+                {ranking.map(({ c, km: k }, i) => (
+                  <li key={c.id} className="flex items-center gap-3">
+                    <span className="font-display text-[24px] w-5 text-center text-c2-violeta">
+                      {i + 1}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="flex justify-between text-[13px]">
+                        <span className="truncate text-text-primary font-semibold">{c.nombre}</span>
+                        <span className="text-text-primary font-semibold shrink-0">
+                          {decimal(k)} km
+                        </span>
+                      </span>
+                      <span className="block mt-1 h-1.5 rounded-full bg-c2-s2 overflow-hidden">
+                        <span
+                          className="block h-full rounded-full bg-gradient-to-r from-c2-morado to-fuchsia-500"
+                          style={{ width: `${(k / ranking[0]!.km) * 100}%` }}
+                        />
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           {tipo === 'grupo' && (
             <div
               className="fade-bordes-x flex gap-2 overflow-x-auto pb-1 -mx-margin px-margin lg:mx-0 lg:px-0"
@@ -549,6 +629,26 @@ export function Clubes() {
               </section>
             </>
           )}
+          {sesion && lista !== null && lista.length > 0 && (
+            <div className="rounded-[20px] p-4 bg-c2-morado/15 border border-c2-violeta/40 flex items-center gap-3">
+              <span className="flex-1 min-w-0">
+                <span className="block text-text-primary font-semibold">
+                  ¿Tu {singular} no está?
+                </span>
+                <span className="block text-[12.5px] text-c2-muted">
+                  {tipo === 'grupo'
+                    ? 'Regístralo: punto de encuentro, días y nivel'
+                    : 'Regístrala para reunir a los grupos de tu ciudad'}
+                </span>
+              </span>
+              <button
+                onClick={crear}
+                className="h-10 px-4 shrink-0 rounded-full bg-white text-black text-[13px] font-bold"
+              >
+                Registrar {singular}
+              </button>
+            </div>
+          )}
         </div>
         {escritorio && (
           <aside className="w-full space-y-5 lg:sticky lg:top-[88px]">
@@ -626,15 +726,6 @@ export function Clubes() {
       </div>
       <Aviso mensaje={aviso} />
     </main>
-  )
-}
-
-function DatoC2({ t, v }: { t: string; v: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="rotulo-c2">{t}</dt>
-      <dd className="text-text-primary font-semibold truncate">{v}</dd>
-    </div>
   )
 }
 
