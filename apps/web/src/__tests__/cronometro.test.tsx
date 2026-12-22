@@ -42,38 +42,45 @@ describe('cronometro', () => {
     vi.useRealTimers()
   })
 
-  it('inicia la carrera, marca vueltas y termina en el resumen', async () => {
+  it('inicia la carrera, marca vueltas comparadas y termina en el resumen', async () => {
     renderRuta('/correr/cronometro')
     expect(await screen.findByText('Listo')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /vuelta/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Vuelta' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar' }))
-    expect(screen.getByText('En marcha')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /vuelta/i }))
+    expect(screen.getByText('Tiempo total')).toBeInTheDocument()
+    expect(screen.getByText(/Km 1 ·/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Vuelta' }))
     expect(screen.getByText('Vuelta 1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Vuelta' }))
+    expect(screen.getByText('Vuelta 2')).toBeInTheDocument()
+    expect(screen.getByText(/Vuelta 3 ·/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Pausar' }))
     expect(screen.getByText('En pausa')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /fin/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar' }))
     expect(await screen.findByText('Carrera completada')).toBeInTheDocument()
   })
 
-  it('modo pacer compara con el objetivo y se puede ajustar', async () => {
+  it('ritmo compara con el objetivo guardado y se puede ajustar', async () => {
     renderRuta('/correr/cronometro')
-    await userEvent.click(await screen.findByRole('button', { name: /ritmo pacer/i }))
-    expect(screen.getByText(/Esperando ritmo/)).toBeInTheDocument()
-    expect(screen.getByText('5:00 /km')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Ritmo' }))
+    expect(screen.getByTestId('lectura-ritmo')).toHaveTextContent('Empieza a correr')
+    expect(screen.getByTestId('objetivo-ritmo')).toHaveTextContent('5:30')
     await userEvent.click(screen.getByRole('button', { name: 'Objetivo más rápido' }))
-    expect(screen.getByText('4:55 /km')).toBeInTheDocument()
+    expect(screen.getByTestId('objetivo-ritmo')).toHaveTextContent('5:25')
+    expect(useIdentidad.getState().ajustes.ritmoObjetivoSeg).toBe(325)
     await userEvent.click(screen.getByRole('button', { name: 'Objetivo más lento' }))
     await userEvent.click(screen.getByRole('button', { name: 'Objetivo más lento' }))
-    expect(screen.getByText('5:05 /km')).toBeInTheDocument()
+    expect(screen.getByTestId('objetivo-ritmo')).toHaveTextContent('5:35')
   })
 
-  it('intervalos: configura, guarda y cambia de fase con aviso', async () => {
+  it('intervalos: edita, guarda, cambia de fase con aviso, salta y pausa', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderRuta('/correr/cronometro')
-    await user.click(await screen.findByRole('button', { name: /fartlek/i }))
+    await user.click(await screen.findByRole('tab', { name: 'Intervalos' }))
     expect(screen.getByTestId('panel-intervalos')).toBeInTheDocument()
+    expect(screen.getByTestId('resumen-entreno')).toHaveTextContent('6 × 1:00 fuerte + 0:30 suave')
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
     await user.click(screen.getByRole('button', { name: 'Menos Trabajo' }))
     await user.click(screen.getByRole('button', { name: 'Menos Rondas' }))
     await user.click(screen.getByRole('switch', { name: 'Vibración' }))
@@ -85,22 +92,25 @@ describe('cronometro', () => {
     expect(JSON.parse(localStorage.getItem('gacelas:ajustes')!).intervalos.trabajoSeg).toBe(50)
     for (let i = 0; i < 4; i++)
       await user.click(screen.getByRole('button', { name: 'Menos Trabajo' }))
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 2; i++)
       await user.click(screen.getByRole('button', { name: 'Menos Descanso' }))
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 2; i++)
       await user.click(screen.getByRole('button', { name: 'Menos Rondas' }))
-    // Trabajo 10 s, descanso 0 s, 2 rondas
+    // Trabajo 10 s, descanso 10 s, 3 rondas
     await user.click(screen.getByRole('button', { name: 'Iniciar intervalos' }))
-    expect(screen.getByText('Trabajo')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Trabajo' })).toBeInTheDocument()
+    expect(screen.getByText('Luego: descanso 0:10 trotando')).toBeInTheDocument()
     const antes = osciladores.length
     await act(async () => {
       vi.advanceTimersByTime(11_000)
     })
-    expect(screen.getByText('Ronda 2 de 2')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Descanso' })).toBeInTheDocument()
     expect(osciladores.length).toBeGreaterThan(antes)
-    await act(async () => {
-      vi.advanceTimersByTime(11_000)
-    })
+    await user.click(screen.getByRole('button', { name: 'Saltar tramo' }))
+    expect(screen.getByText(/Ronda 2 de 3/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pausar intervalos' }))
+    expect(screen.getByText('En pausa')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Terminar intervalos' }))
     expect(screen.getByRole('button', { name: 'Iniciar intervalos' })).toBeInTheDocument()
   })
 
@@ -108,18 +118,20 @@ describe('cronometro', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderRuta('/correr/cronometro')
-    await user.click(await screen.findByRole('tab', { name: /metrónomo/i }))
+    await user.click(await screen.findByRole('tab', { name: 'Ritmo' }))
     expect(screen.getByTestId('bpm')).toHaveTextContent('168')
     await user.click(screen.getByRole('button', { name: '180' }))
     expect(screen.getByTestId('bpm')).toHaveTextContent('180')
     expect(useIdentidad.getState().ajustes.metronomoBpm).toBe(180)
-    await user.click(screen.getByRole('button', { name: 'Iniciar metrónomo' }))
+    await user.click(screen.getByRole('button', { name: 'Más pasos' }))
+    expect(screen.getByTestId('bpm')).toHaveTextContent('182')
+    await user.click(screen.getByRole('switch', { name: 'Metrónomo' }))
     await act(async () => {
       vi.advanceTimersByTime(1000)
     })
     expect(osciladores.length).toBeGreaterThanOrEqual(3)
     expect(osciladores[0].frecuencia).toBe(1320)
-    await user.click(screen.getByRole('button', { name: 'Detener metrónomo' }))
+    await user.click(screen.getByRole('switch', { name: 'Metrónomo' }))
     const n = osciladores.length
     await act(async () => {
       vi.advanceTimersByTime(1000)
@@ -127,7 +139,7 @@ describe('cronometro', () => {
     expect(osciladores.length).toBe(n)
   })
 
-  it('splits muestra los parciales reales', async () => {
+  it('las vueltas muestran los parciales reales', async () => {
     tracker.iniciar()
     tracker.vuelta()
     renderRuta('/correr/cronometro')

@@ -18,7 +18,7 @@ import com.gacelas.ui.contenedor
 
 /** Carrera V1 en Android: tracker, mapa MapLibre y avisos; el diseño es ContenidoCarreraC4 (compartido). */
 @Composable
-fun CarreraEnCursoC4(onCerrar: () -> Unit, onFinalizar: () -> Unit) {
+fun CarreraEnCursoC4(onCerrar: () -> Unit, onFinalizar: () -> Unit, onCronometro: () -> Unit = {}) {
     val context = LocalContext.current
     val c = contenedor()
     val tracker = c.tracker
@@ -52,6 +52,7 @@ fun CarreraEnCursoC4(onCerrar: () -> Unit, onFinalizar: () -> Unit) {
         onVoz = { guardarVoz { it.copy(anunciosVoz = !it.anunciosVoz) } },
         autopausa = ajustes.autopausa,
         onDescartar = { confirmar = true },
+        onCronometroCompleto = onCronometro,
         mapa = { vista3d, controles, panelAbierto ->
             if (Mapas.configurado()) MapaGacelas(
                 estado.puntos.aLatLng(), Modifier.fillMaxSize(), seguir = true, zoom = 17f, modo3d = vista3d,
