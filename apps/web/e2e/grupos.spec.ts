@@ -12,6 +12,8 @@ test.describe('Grupos y comunidades', () => {
     await expect(page.getByTestId('datos-grupo')).toContainText('Mar y Sáb · 06:00')
     await page.getByTestId('accion-club').click()
     await expect(page.getByTestId('miembros-club')).toContainText('2 miembros')
+    // Ya es miembro: salir del grupo está en la pestaña Miembros.
+    await page.getByRole('tab', { name: 'Miembros' }).click()
     await expect(page.getByTestId('accion-club')).toHaveText('Salir del grupo')
 
     // Registrar un grupo propio.
@@ -29,9 +31,10 @@ test.describe('Grupos y comunidades', () => {
     await page.getByTestId('guardar-club').click()
 
     await expect(page.getByRole('heading', { name: 'Trail Villonaco' })).toBeVisible()
-    await expect(page.getByTestId('lista-miembros')).toContainText('Fundador')
     await expect(page.getByTestId('datos-grupo')).toContainText('6:00 min/km')
     await expect(page.getByTestId('miembros-club')).toContainText('1/15')
+    await page.getByRole('tab', { name: 'Miembros' }).click()
+    await expect(page.getByTestId('lista-miembros')).toContainText('Fundador')
     const creado = supabase.tablas.clubs.find((c) => c.name === 'Trail Villonaco')
     expect(creado).toMatchObject({
       kind: 'grupo',
