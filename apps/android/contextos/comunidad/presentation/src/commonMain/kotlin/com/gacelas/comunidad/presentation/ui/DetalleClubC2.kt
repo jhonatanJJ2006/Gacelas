@@ -81,6 +81,8 @@ import com.gacelas.ui.components.BotonGrandeC2
 import com.gacelas.ui.components.PortadaC2
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
+import com.gacelas.ui.movimiento.entradaLista
+import com.gacelas.ui.movimiento.entradaAlCambiar
 
 private enum class PestanaClub(val nombre: String) { Muro("Muro"), Ranking("Ranking"), Eventos("Eventos"), Grupos("Grupos"), Miembros("Miembros") }
 
@@ -228,7 +230,7 @@ private fun ListaGrupos(datos: DetalleClub, onClub: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Grupos (${datos.grupos.size})", style = GType.titleMd.copy(fontWeight = FontWeight.Bold), color = GColors.TextPrimary)
         if (datos.grupos.isEmpty()) Text("Esta comunidad aún no tiene grupos.", style = GType.bodySm, color = GColors.C2Muted)
-        datos.grupos.forEach { g -> TarjetaClub(g) { onClub(g.id) } }
+        datos.grupos.forEachIndexed { i, g -> Box(Modifier.entradaLista(i)) { TarjetaClub(g) { onClub(g.id) } } }
     }
 }
 
@@ -404,7 +406,9 @@ private fun MiembroClubC2(
             }
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+            // El contenido de cada pestana entra con un fundido corto al cambiar de pestana.
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp)
+                .entradaAlCambiar(pestana),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (pestana) {
@@ -502,7 +506,7 @@ private fun RankingClub(ranking: List<FilaRanking>) {
             val maxKm = ranking.maxOf { it.km }.coerceAtLeast(1.0)
             ranking.drop(3).forEachIndexed { i, f ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (f.propio) Color(0xFFA855F7).copy(alpha = 0.15f) else GColors.C2Card)
+                    Modifier.entradaLista(i).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (f.propio) Color(0xFFA855F7).copy(alpha = 0.15f) else GColors.C2Card)
                         .border(1.dp, if (f.propio) GColors.C2Violeta.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.1f), RoundedCornerShape(16.dp)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -543,9 +547,9 @@ private fun EventosClub(id: String, datos: DetalleClub, onEvento: (String) -> Un
         )
     }
     if (datos.eventos.isEmpty()) Text("Sin eventos programados.", style = GType.bodyMd, color = GColors.C2Muted)
-    datos.eventos.forEach { e ->
+    datos.eventos.forEachIndexed { i, e ->
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(GColors.C2Card).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
+            Modifier.entradaLista(i).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(GColors.C2Card).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
                 .clickable(role = Role.Button) { onEvento(e.id) }.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

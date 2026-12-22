@@ -96,6 +96,11 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.gacelas.ui.movimiento.entradaEscalonada
+import com.gacelas.ui.movimiento.entradaLista
+import com.gacelas.ui.movimiento.progresoEntrada
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.runtime.key
 
 /*
  * Comparar carreras: primero eliges con cual medirte (tarjetas con su recorrido, las de la misma
@@ -177,7 +182,8 @@ fun CompararCarrerasScreen(onAtras: () -> Unit) {
             carreras.size < 2 || a == null -> SinCarreras(onAtras)
             viendo && b != null -> {
                 BackHandler { viendo = false }
-                FrenteAFrente(a, b, m, onVolver = { viendo = false }, onCambiar = { ida = b.id; idb = a.id })
+                // Al cambiar los lados se repite la entrada para que se note el cambio.
+                key(a.id, b.id) { FrenteAFrente(a, b, m, onVolver = { viendo = false }, onCambiar = { ida = b.id; idb = a.id }) }
             }
             else -> Elegir(
                 todas = carreras, a = a, bId = bId, m = m, onAtras = onAtras,
@@ -417,8 +423,10 @@ private fun Elegir(
                             modifier = Modifier.padding(top = 10.dp).clip(CircleShape).background(GColors.C2S2).clickable { filtro = FiltroComparar.Todas }.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
                 } else {
-                    lista.forEach { c ->
-                        TarjetaCarrera(c, a, c.id == bId, if (c.id == mejor) "Tu mejor" else null, m) { onElegirB(c.id) }
+                    lista.forEachIndexed { i, c ->
+                        Box(Modifier.entradaLista(i)) {
+                            TarjetaCarrera(c, a, c.id == bId, if (c.id == mejor) "Tu mejor" else null, m) { onElegirB(c.id) }
+                        }
                     }
                 }
             }
@@ -437,7 +445,7 @@ private fun Elegir(
 @Composable
 private fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable ColumnScope.() -> Unit) {
     val forma = RoundedCornerShape(22.dp)
-    Column(modifier.fillMaxWidth().clip(forma).background(GColors.C2Card).border(1.dp, GColors.C2Linea, forma).padding(14.dp), content = contenido)
+    Column(modifier.entradaEscalonada().fillMaxWidth().clip(forma).background(GColors.C2Card).border(1.dp, GColors.C2Linea, forma).padding(14.dp), content = contenido)
 }
 
 @Composable
@@ -468,6 +476,8 @@ private fun FilaDuelo(tag: String, etiqueta: String, va: String, vb: String, del
 private fun GraficoVentaja(serie: List<PuntoVentaja>) {
     val menta = GColors.C2Menta
     val cielo = GColors.C2Cielo
+    // La linea de ventaja se dibuja de izquierda a derecha al aparecer.
+    val dibujo = progresoEntrada()
     Canvas(Modifier.fillMaxWidth().height(96.dp).semantics { contentDescription = "Ventaja acumulada en el camino" }) {
         val fin = serie.last().km.coerceAtLeast(0.001)
         val maxV = max(10, serie.maxOf { it.segundos }).toFloat()
@@ -477,12 +487,14 @@ private fun GraficoVentaja(serie: List<PuntoVentaja>) {
         for (k in 1..fin.toInt()) drawLine(Color.White.copy(alpha = 0.08f), Offset(x(k.toDouble()), 0f), Offset(x(k.toDouble()), size.height), 1f)
         val linea = Path().apply { serie.forEachIndexed { i, p -> if (i == 0) moveTo(x(p.km), y(p.segundos)) else lineTo(x(p.km), y(p.segundos)) } }
         val area = Path().apply { addPath(linea); lineTo(size.width, y(0)); lineTo(0f, y(0)); close() }
+        clipRect(right = size.width * dibujo.value) {
         drawPath(area, menta.copy(alpha = 0.18f))
         drawLine(cielo, Offset(0f, y(0)), Offset(size.width, y(0)), 2.dp.toPx())
         drawPath(linea, menta, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         val u = serie.last()
         drawCircle(menta, 5.5.dp.toPx(), Offset(x(u.km), y(u.segundos)))
         drawCircle(Color.White, 3.dp.toPx(), Offset(x(u.km), y(u.segundos)))
+        }
     }
 }
 

@@ -67,6 +67,11 @@ import com.gacelas.shared.Fechas
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
 import kotlin.math.roundToInt
+import com.gacelas.ui.movimiento.entradaEscalonada
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import com.gacelas.ui.movimiento.progresoEntrada
 
 /** Reporte personal C2 calculado en memoria (vistas previas y pruebas); la app usa la version con [EstadoReportes]. */
 @Composable
@@ -127,12 +132,12 @@ fun MisReportesContenido(
                     Icon(Icons.Filled.ChevronRight, "Periodo siguiente", tint = GColors.C2Muted)
                 }
             }
-            Distancia(r)
-            Grafico(r)
-            Cifras(r)
-            MejoresMarcas(r)
-            Racha(r)
-            Rutas(r)
+            Box(Modifier.entradaEscalonada(0)) { Distancia(r) }
+            key(estado.periodo, estado.atras) { Box(Modifier.entradaEscalonada(1)) { Grafico(r) } }
+            Box(Modifier.entradaEscalonada(2)) { Cifras(r) }
+            Box(Modifier.entradaEscalonada(3)) { MejoresMarcas(r) }
+            Box(Modifier.entradaEscalonada(4)) { Racha(r) }
+            Box(Modifier.entradaEscalonada(5)) { Rutas(r) }
             Text("Solo tú ves tus reportes.", style = GType.bodySm, color = GColors.C2Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         Row(
@@ -233,8 +238,11 @@ private fun Grafico(r: ReportePersonal) {
 @Composable
 private fun Barra(fraccion: Float, color: Brush, fina: Boolean) {
     if (fraccion <= 0f) { Spacer(Modifier.width(if (fina) 3.dp else 8.dp)); return }
+    // Las barras crecen desde la base al aparecer (y al cambiar de periodo).
+    val crece = progresoEntrada()
     Box(
         Modifier.width(if (fina) 3.dp else 8.dp).fillMaxHeight(fraccion.coerceIn(0.03f, 1f))
+            .graphicsLayer { scaleY = crece.value; transformOrigin = TransformOrigin(0.5f, 1f) }
             .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(color),
     )
 }

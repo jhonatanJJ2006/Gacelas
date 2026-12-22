@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.gacelas.ui.movimiento.entradaEscalonada
 
 /**
  * Detalle de una carrera guardada con el diseño del Resumen de llegada (igual que la web):
@@ -131,7 +132,7 @@ fun DetalleCarreraScreen(id: String, onAtras: () -> Unit, onComparar: () -> Unit
                     }
                     if (kms.size >= 2) com.gacelas.correr.LeyendaRitmoC2()
                 }
-                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp).entradaEscalonada(0), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     record?.let {
                         Text(
                             "★ Récord en ${it.etiqueta}", style = GType.labelMd, color = Color(0xFF3C2400),
@@ -165,10 +166,10 @@ fun DetalleCarreraScreen(id: String, onAtras: () -> Unit, onComparar: () -> Unit
                 }
             }
             Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FrentePromedio(c, todas, m)
+                Box(Modifier.entradaEscalonada(1)) { FrentePromedio(c, todas, m) }
                 if (kmVisto != null) com.gacelas.correr.DetalleKmC2(kmVisto, c.ritmoSegKm, m)
-                if (kms.isNotEmpty()) com.gacelas.correr.TablaParcialesC2(kms, kmElegido, m, { kmElegido = it })
-                if (elev != null) com.gacelas.correr.PerfilAlturaC2(c.puntos, kms, elev, kmElegido, { kmElegido = it })
+                if (kms.isNotEmpty()) Box(Modifier.entradaEscalonada(2)) { com.gacelas.correr.TablaParcialesC2(kms, kmElegido, m, { kmElegido = it }) }
+                if (elev != null) Box(Modifier.entradaEscalonada(3)) { com.gacelas.correr.PerfilAlturaC2(c.puntos, kms, elev, kmElegido, { kmElegido = it }) }
                 if (kms.isEmpty() && c.parciales.isNotEmpty()) Tarjeta {
                     Text("Vueltas", style = GType.titleMd, color = GColors.TextPrimary)
                     c.parciales.forEach { p ->

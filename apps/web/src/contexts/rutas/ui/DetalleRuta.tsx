@@ -1,3 +1,4 @@
+import { estiloEscalon } from '../../../shared/lib/movimiento'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { enlaceRuta, type DatosCompartir } from '../../../shared/lib/compartir'
@@ -249,7 +250,11 @@ export function DetalleRuta() {
           </div>
           {ruta.descripcion && <p className="text-text-secondary">{ruta.descripcion}</p>}
           {(ruta.perfilElevacion?.length ?? 0) > 1 && (
-            <section aria-label="Subidas y bajadas" className="space-y-2">
+            <section
+              style={estiloEscalon(0)}
+              aria-label="Subidas y bajadas"
+              className="mov-escalon space-y-2"
+            >
               <h2 className={titulo}>Subidas y bajadas</h2>
               <PerfilElevacion alturas={ruta.perfilElevacion!} distanciaKm={ruta.distanciaKm} />
             </section>
@@ -276,7 +281,11 @@ export function DetalleRuta() {
 
         {sociales && (
           <div className="space-y-6">
-            <section aria-labelledby="titulo-corredores" className="space-y-3">
+            <section
+              style={estiloEscalon(1)}
+              aria-labelledby="titulo-corredores"
+              className="mov-escalon space-y-3"
+            >
               <h2 id="titulo-corredores" className={titulo}>
                 La han corrido
               </h2>
@@ -317,7 +326,11 @@ export function DetalleRuta() {
                 ))}
               </ul>
             </section>
-            <section aria-labelledby="titulo-fotos" className="space-y-3">
+            <section
+              style={estiloEscalon(2)}
+              aria-labelledby="titulo-fotos"
+              className="mov-escalon space-y-3"
+            >
               <div className="flex items-center justify-between">
                 <h2 id="titulo-fotos" className={titulo}>
                   Fotos de corredores
@@ -354,7 +367,11 @@ export function DetalleRuta() {
                 </ul>
               )}
             </section>
-            <section aria-labelledby="titulo-resenas" className="space-y-3">
+            <section
+              style={estiloEscalon(3)}
+              aria-labelledby="titulo-resenas"
+              className="mov-escalon space-y-3"
+            >
               <h2 id="titulo-resenas" className={titulo}>
                 Reseñas
               </h2>

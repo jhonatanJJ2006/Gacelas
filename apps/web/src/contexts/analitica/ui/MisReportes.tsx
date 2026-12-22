@@ -1,3 +1,4 @@
+import { estiloEscalon } from '../../../shared/lib/movimiento'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { TrazadoRuta } from '../../../shared/ui/TrazadoRuta'
@@ -195,7 +196,7 @@ export function MisReportes() {
           </button>
         </div>
 
-        <section aria-label="Distancia" className="space-y-2">
+        <section style={estiloEscalon(0)} aria-label="Distancia" className="mov-escalon space-y-2">
           <h2 className={titulo}>Distancia</h2>
           <p className="flex items-baseline gap-2">
             <span
@@ -215,7 +216,9 @@ export function MisReportes() {
         </section>
 
         <section
-          className="rounded-[22px] bg-c2-card border border-white/[.08] p-4"
+          key={`${periodo}-${atras}`}
+          style={estiloEscalon(1)}
+          className="mov-escalon rounded-[22px] bg-c2-card border border-white/[.08] p-4"
           data-testid="grafico-reporte"
           aria-label={periodo === 'anio' ? 'Km por mes' : 'Km por día'}
         >
@@ -243,12 +246,15 @@ export function MisReportes() {
                 </span>
                 <div className="w-full flex items-end justify-center gap-[2px] h-28">
                   <span
-                    className="w-[38%] max-w-[10px] rounded-t bg-white/15"
-                    style={{ height: `${(rep.seriePrevia[i]! / maximo) * 100}%` }}
+                    className="mov-barra-v w-[38%] max-w-[10px] rounded-t bg-white/15"
+                    style={{
+                      height: `${(rep.seriePrevia[i]! / maximo) * 100}%`,
+                      ...estiloEscalon(i),
+                    }}
                   />
                   <span
-                    className="w-[38%] max-w-[10px] rounded-t bg-gradient-to-t from-c2-morado to-fuchsia-400"
-                    style={{ height: `${(x.km / maximo) * 100}%` }}
+                    className="mov-barra-v w-[38%] max-w-[10px] rounded-t bg-gradient-to-t from-c2-morado to-fuchsia-400"
+                    style={{ height: `${(x.km / maximo) * 100}%`, ...estiloEscalon(i) }}
                   />
                 </div>
                 <span className="text-[10px] text-c2-muted truncate w-full text-center">
@@ -290,7 +296,11 @@ export function MisReportes() {
           Cada cambio es frente a {anterior} anterior.
         </p>
 
-        <section aria-label="Mejores marcas" className="space-y-2">
+        <section
+          style={estiloEscalon(2)}
+          aria-label="Mejores marcas"
+          className="mov-escalon space-y-2"
+        >
           <h2 className={titulo}>Mejores marcas del periodo</h2>
           <ul className="flex gap-2 overflow-x-auto no-scrollbar -mx-margin px-margin lg:mx-0 lg:px-0">
             {(
@@ -332,7 +342,10 @@ export function MisReportes() {
           </ul>
         </section>
 
-        <section className="rounded-[20px] p-4 bg-amber-950/40 border border-amber-400/40 flex items-center gap-3">
+        <section
+          style={estiloEscalon(3)}
+          className="mov-escalon rounded-[20px] p-4 bg-amber-950/40 border border-amber-400/40 flex items-center gap-3"
+        >
           <span
             className="material-symbols-outlined text-amber-300"
             style={{ fontVariationSettings: "'FILL' 1" }}
@@ -349,7 +362,11 @@ export function MisReportes() {
           </span>
         </section>
 
-        <section aria-label="Rutas que más corriste" className="space-y-2">
+        <section
+          style={estiloEscalon(4)}
+          aria-label="Rutas que más corriste"
+          className="mov-escalon space-y-2"
+        >
           <h2 className={titulo}>Rutas que más corriste</h2>
           {rep.rutasFavoritas.length ? (
             <ul

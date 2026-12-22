@@ -54,6 +54,8 @@ import com.gacelas.comunidad.presentation.CorredoresViewModel
 import com.gacelas.ui.contenedor
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.gacelas.ui.movimiento.entradaLista
 
 /** Buscar corredores (nueva en Android, igual que /comunidad/corredores de la web). */
 @Composable
@@ -119,8 +121,10 @@ fun CorredoresContenido(vm: CorredoresViewModel, onAtras: () -> Unit, onReportar
                     item {
                         com.gacelas.perfil.TituloC2(if (sinBuscar) "Sugeridos para ti" else "Resultados · ${l.size}")
                     }
-                    items(l, key = { it.id }) { corredor ->
-                        FilaCorredor(corredor, corredor.id in siguiendo, { vm.alternarSeguir(corredor.id) }, { onReportar(corredor.id) })
+                    itemsIndexed(l, key = { _, it -> it.id }) { i, corredor ->
+                        Box(Modifier.entradaLista(i)) {
+                            FilaCorredor(corredor, corredor.id in siguiendo, { vm.alternarSeguir(corredor.id) }, { onReportar(corredor.id) })
+                        }
                     }
                 }
             }
