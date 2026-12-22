@@ -64,7 +64,14 @@ open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminR
         EventoAdmin("e1", "10K Ciudad de Loja", "Carrera urbana por el centro histórico.", "2026-11-15T07:00:00-05:00", "Parque Central", 10.0, true),
         EventoAdmin("e2", "Trail Podocarpus", "Salida grupal de montaña.", "2026-11-29T06:30:00-05:00", "Cajanuma", 18.0, false),
     )
-    val rutas = mutableListOf(RutaAdmin("r1", "Parque Jipiro", 3.2, "Fácil"), RutaAdmin("r2", "Mirador Las Pavas", 7.8, "Difícil"))
+    val rutas = mutableListOf(
+        RutaAdmin(
+            "r1", "Parque Jipiro", 3.2, "Fácil", oficial = true,
+            trazado = listOf(-3.9725 to -79.2005, -3.9700 to -79.1990, -3.9705 to -79.1960, -3.9735 to -79.1950, -3.9755 to -79.1975, -3.9740 to -79.2000)
+                .map { (a, b) -> com.gacelas.administracion.domain.PuntoGeo(a, b) },
+        ),
+        RutaAdmin("r2", "Mirador Las Pavas", 7.8, "Difícil"),
+    )
     val clubes = mutableListOf(ClubAdmin("c1", "Club Gacelas Loja", "Club principal."), ClubAdmin("c2", "Runners UNL", "Universitarios."))
     val ajustes = mutableListOf(
         AjusteApp("mantenimiento", JsonPrimitive(false)),
