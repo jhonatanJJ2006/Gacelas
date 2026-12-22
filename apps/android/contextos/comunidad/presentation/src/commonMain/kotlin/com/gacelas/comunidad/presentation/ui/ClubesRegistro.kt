@@ -13,6 +13,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -124,36 +131,106 @@ fun ClubesContenido(
         return
     }
     val esGrupo = tipo == TipoClub.grupo
-    Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
-        // El + vive dentro de la barra (respeta la barra de estado) en lugar de flotar sobre ella.
-        EncabezadoAtras("Grupos y comunidades", onAtras, accion = if (!conServidor) null else {
-            {
-                IconButton(
-                    onClick = { creando = tipo },
-                    modifier = Modifier.padding(end = 8.dp).size(40.dp).clip(FormaBotonC2).background(GColors.C2Morado).testTag("crear-club"),
-                ) { Icon(Icons.Filled.Add, if (esGrupo) "Registrar grupo" else "Registrar comunidad", tint = GColors.SobreColor) }
+    val km by vm.km.collectAsState()
+    val ahora = remember { com.gacelas.shared.ahoraMs() }
+    Column(Modifier.fillMaxSize().background(GColors.C2Bg)) {
+        // Cabecera C2: atras de cristal, CLUBES en Anton y "+ Crear" blanco (igual que la web).
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(GColors.TextPrimary.copy(alpha = 0.06f))
+                    .border(1.dp, GColors.TextPrimary.copy(alpha = 0.1f), CircleShape).clickable(onClick = onAtras)
+                    .semantics { contentDescription = "Volver" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = GColors.TextPrimary) }
+            Text(
+                "CLUBES", style = GType.headlineXl.copy(fontSize = 30.sp, lineHeight = 32.sp, fontStyle = FontStyle.Normal),
+                color = GColors.TextPrimary, modifier = Modifier.weight(1f).padding(start = 12.dp),
+            )
+            if (conServidor) Row(
+                Modifier.clip(CircleShape).background(Color.White).clickable { creando = tipo }
+                    .semantics { contentDescription = if (esGrupo) "Registrar grupo" else "Registrar comunidad" }
+                    .padding(horizontal = 14.dp, vertical = 9.dp).testTag("crear-club"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Add, null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                Text("Crear", style = GType.labelLg, color = Color.Black)
             }
-        })
+        }
         if (!conServidor) return SinServidorClubes()
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val todos = datos?.first.orEmpty()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clip(CircleShape).background(GColors.C2Card).border(1.dp, GColors.TextPrimary.copy(alpha = 0.1f), CircleShape).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 val nG = todos.count { it.tipo == TipoClub.grupo }
                 val nC = todos.count { it.tipo == TipoClub.comunidad }
-                Chip(if (datos != null && nG > 0) "Grupos · $nG" else "Grupos", esGrupo, Modifier.weight(1f).testTag("pestana-grupos")) { tipo = TipoClub.grupo }
-                Chip(if (datos != null && nC > 0) "Comunidades · $nC" else "Comunidades", !esGrupo, Modifier.weight(1f).testTag("pestana-comunidades")) { tipo = TipoClub.comunidad }
+                Segmento(if (datos != null && nG > 0) "Grupos · $nG" else "Grupos", esGrupo, Modifier.weight(1f).testTag("pestana-grupos")) { tipo = TipoClub.grupo }
+                Segmento(if (datos != null && nC > 0) "Comunidades · $nC" else "Comunidades", !esGrupo, Modifier.weight(1f).testTag("pestana-comunidades")) { tipo = TipoClub.comunidad }
             }
             CampoTexto(
                 "Buscar", q, { q = it.take(60) }, mostrarEtiqueta = false,
-                placeholder = "",
-                inicio = { Icon(Icons.Filled.Search, null, tint = GColors.TextSecondary) },
+                placeholder = if (esGrupo) "Nombre, lugar o ciudad" else "Buscar comunidades",
+                inicio = { Icon(Icons.Filled.Search, null, tint = GColors.C2Muted) },
                 trailing = if (q.isEmpty()) null else {
                     { IconButton(onClick = { q = "" }, modifier = Modifier.testTag("limpiar-busqueda")) { Icon(Icons.Filled.Close, "Limpiar búsqueda", tint = GColors.TextSecondary) } }
                 },
             )
-            if (esGrupo) Row(Modifier.horizontalScrollCompat().testTag("filtros-nivel"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("Todos", nivel == null) { nivel = null }
-                NivelGrupo.entries.drop(1).forEach { n -> Chip(n.etiqueta, nivel == n) { nivel = if (nivel == n) null else n } }
+            val mios0 = datos?.second.orEmpty()
+            val agenda = remember(todos, mios0) { com.gacelas.comunidad.domain.reglas.agendaGrupos(todos, mios0, ahora) }
+            if (esGrupo && agenda.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EtiquetaC2("Tu agenda", Modifier.weight(1f))
+                    Text("Próximas salidas", style = GType.bodySm, color = GColors.C2Muted)
+                }
+                Row(Modifier.horizontalScrollCompat().testTag("agenda-movil"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    agenda.take(5).forEachIndexed { i, (c, ms) ->
+                        val forma = RoundedCornerShape(18.dp)
+                        Column(
+                            Modifier.width(170.dp).clip(forma).background(if (i == 0) GColors.C2Morado.copy(alpha = 0.25f) else GColors.C2Card)
+                                .border(1.dp, if (i == 0) GColors.C2Violeta.copy(alpha = 0.5f) else GColors.TextPrimary.copy(alpha = 0.08f), forma)
+                                .clickable { onClub(c.id) }.padding(12.dp),
+                        ) {
+                            Text(com.gacelas.comunidad.domain.reglas.textoSalida(ms, ahora).uppercase(), style = GType.labelMd, color = GColors.C2Violeta)
+                            Text(c.nombre, style = GType.labelLg, color = GColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            val ranking = remember(todos, km) { com.gacelas.comunidad.domain.reglas.rankingGrupos(todos, km) }
+            if (!esGrupo && ranking.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EtiquetaC2("Ranking de grupos", Modifier.weight(1f))
+                    Text("Últimas 4 semanas", style = GType.bodySm, color = GColors.C2Muted)
+                }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(GColors.C2Card)
+                        .border(1.dp, GColors.TextPrimary.copy(alpha = 0.08f), RoundedCornerShape(20.dp)).padding(16.dp).testTag("ranking-movil"),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val max = ranking.first().second
+                    ranking.forEachIndexed { i, (c, k) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${i + 1}", style = GType.headlineXl.copy(fontSize = 24.sp, lineHeight = 26.sp, fontStyle = FontStyle.Normal), color = GColors.C2Violeta, modifier = Modifier.width(24.dp))
+                            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                                Row {
+                                    Text(c.nombre, style = GType.labelLg, color = GColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text("${com.gacelas.shared.decimalEs(k, 0)} km", style = GType.labelLg, color = GColors.TextPrimary)
+                                }
+                                Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(GColors.C2S2)) {
+                                    Box(Modifier.fillMaxWidth((k / max).toFloat()).fillMaxHeight().clip(CircleShape).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(GColors.C2Morado, Color(0xFFD946EF)))))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (esGrupo) Row(Modifier.horizontalScrollCompat().testTag("filtros-nivel"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipRedondo("Todos", nivel == null) { nivel = null }
+                NivelGrupo.entries.drop(1).forEach { n -> ChipRedondo(n.etiqueta, nivel == n) { nivel = if (nivel == n) null else n } }
             }
             error?.let { e -> return@Column ErrorClubes(e, vm::recargar) }
             val (_, mios) = datos ?: return@Column EsqueletoClubes()
@@ -187,7 +264,7 @@ fun ClubesContenido(
                     if (esGrupo) "Crear grupo" else "Crear comunidad",
                 ) { creando = tipo }
                 otros.isNotEmpty() -> {
-                    TituloSeccion("Descubrir")
+                    TituloSeccion(if (esGrupo) "Descubrir" else "Comunidades de Loja")
                     otros.forEachIndexed { i, c -> Box(Modifier.entradaLista(i)) { tarjeta(c, false) } }
                 }
                 else -> Text(
@@ -195,9 +272,43 @@ fun ClubesContenido(
                     style = GType.bodySm, color = GColors.TextSecondary,
                 )
             }
+            if (todos.any { it.tipo == tipo }) Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(GColors.C2Morado.copy(alpha = 0.15f))
+                    .border(1.dp, GColors.C2Violeta.copy(alpha = 0.4f), RoundedCornerShape(20.dp)).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (esGrupo) "¿Tu grupo no está?" else "¿Tu comunidad no está?", style = GType.labelLg, color = GColors.TextPrimary)
+                    Text(
+                        if (esGrupo) "Regístralo: punto de encuentro, días y nivel" else "Regístrala para reunir a los grupos de tu ciudad",
+                        style = GType.bodySm, color = GColors.C2Muted,
+                    )
+                }
+                Text(
+                    if (esGrupo) "Registrar grupo" else "Registrar comunidad", style = GType.labelLg, color = Color.Black,
+                    modifier = Modifier.padding(start = 8.dp).clip(CircleShape).background(Color.White).clickable { creando = tipo }.padding(horizontal = 14.dp, vertical = 9.dp),
+                )
+            }
         }
     }
 }
+
+/** Pestaña del segmentado Grupos / Comunidades (blanca la activa). */
+@Composable
+private fun Segmento(texto: String, activo: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.clip(CircleShape).background(if (activo) Color.White else Color.Transparent).clickable(onClick = onClick)
+        .semantics { selected = activo }.padding(vertical = 10.dp),
+    contentAlignment = Alignment.Center,
+) { Text(texto, style = GType.labelLg, color = if (activo) Color.Black else GColors.C2Muted, maxLines = 1) }
+
+/** Chip redondo de filtro (igual que la web). */
+@Composable
+private fun ChipRedondo(texto: String, activo: Boolean, onClick: () -> Unit) = Text(
+    texto, style = GType.labelLg, color = if (activo) GColors.TextPrimary else GColors.C2Muted, maxLines = 1,
+    modifier = Modifier.clip(CircleShape).background(if (activo) GColors.C2Morado.copy(alpha = 0.25f) else GColors.C2Card)
+        .border(1.dp, if (activo) GColors.C2Violeta else GColors.TextPrimary.copy(alpha = 0.1f), CircleShape)
+        .clickable(onClick = onClick).semantics { selected = activo }.padding(horizontal = 14.dp, vertical = 8.dp),
+)
 
 @Composable
 private fun Modifier.horizontalScrollCompat() = this.then(Modifier.horizontalScroll(rememberScrollState()))
@@ -248,43 +359,89 @@ internal fun TarjetaClub(
     solicitado: Boolean = false,
     onUnirme: (() -> Unit)? = null,
     onClick: () -> Unit,
-) = Tarjeta(Modifier.testTag("tarjeta-club"), onClick = onClick) {
+) {
     val esGrupo = c.tipo == TipoClub.grupo
-    // Franja de marca arriba (rediseno movil): violeta para grupos, menta para comunidades.
-    // Portada del club (cover_path) con esqueleto al cargar y respaldo neon sin foto.
-    com.gacelas.ui.components.PortadaC2(c.portada, c.nombre, alto = 120.dp, forma = RoundedCornerShape(14.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        LogoClub(c, 48)
-        Column(Modifier.weight(1f)) {
-            EtiquetaC2(
-                listOfNotNull(
-                    if (esGrupo) c.nivel.etiqueta else "Comunidad",
-                    comunidad,
-                ).joinToString(" · "),
-                color = if (esGrupo) GColors.C2Violeta else GColors.Secondary500,
-            )
-            Text(c.nombre, style = GType.titleMd, color = GColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (c.frase.isNotBlank()) Text("“" + c.frase + "”", style = GType.bodySm, color = GColors.C2Violeta, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("frase-club"))
-        }
-        if (mio) EtiquetaC2("Miembro", color = GColors.Secondary500)
-    }
-    val miembros = if (c.cupo != null) "${c.miembros}/${c.cupo} miembros" else "${c.miembros} ${if (c.miembros == 1) "miembro" else "miembros"}"
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        DatoTarjeta(Icons.Filled.Groups, miembros)
-        if (esGrupo) textoRitmo(c.ritmoSegKm)?.let { DatoTarjeta(Icons.Filled.Speed, it) }
-        else grupos?.let { DatoTarjeta(Icons.AutoMirrored.Filled.DirectionsRun, "$it ${if (it == 1) "grupo" else "grupos"}") }
-    }
-    c.cupo?.takeIf { it > 0 }?.let { cupo -> com.gacelas.ui.components.BarraProgresoC2(c.miembros.toFloat() / cupo, alto = 4.dp) }
-    if (esGrupo && (c.dias.isNotEmpty() || c.hora != null)) DatoTarjeta(Icons.Filled.Schedule, textoHorario(c.dias, c.hora))
-    val lugar = if (esGrupo) c.lugarEncuentro.ifBlank { c.ciudad } else c.ciudad
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { if (lugar.isNotBlank()) DatoTarjeta(Icons.Filled.Place, lugar) }
-        if (!mio && onUnirme != null) {
-            val lleno = estaLleno(c)
+    val accion: (@Composable () -> Unit)? = if (!mio && onUnirme != null) {
+        {
             when {
-                solicitado -> BotonChipC2("Solicitud enviada", {}, activo = true)
-                lleno -> BotonChipC2("Grupo lleno", {}, activo = true)
-                else -> BotonChipC2(if (c.conAprobacion) "Solicitar" else "Unirme", onUnirme, Modifier.testTag("unirme-club"))
+                solicitado -> Text("Solicitud enviada", style = GType.bodySm, color = GColors.C2Muted)
+                estaLleno(c) -> Text("Grupo lleno", style = GType.bodySm, color = GColors.C2Muted)
+                else -> Text(
+                    if (c.conAprobacion) "Solicitar" else "Unirme", style = GType.labelLg,
+                    color = if (c.conAprobacion) GColors.TextPrimary else Color.White,
+                    modifier = Modifier.clip(CircleShape)
+                        .then(
+                            if (c.conAprobacion) Modifier.border(1.dp, GColors.TextPrimary.copy(alpha = 0.25f), CircleShape)
+                            else Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(GColors.C2Morado, Color(0xFFD946EF)))),
+                        )
+                        .clickable(onClick = onUnirme).padding(horizontal = 18.dp, vertical = 9.dp).testTag("unirme-club"),
+                )
+            }
+        }
+    } else null
+    val forma = RoundedCornerShape(22.dp)
+    if (!esGrupo) {
+        // Comunidad: fila compacta con foto, grupos y ciudad.
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(GColors.C2Card)
+                .border(1.dp, GColors.TextPrimary.copy(alpha = 0.08f), RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(12.dp).testTag("tarjeta-club"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (c.portada != null) com.gacelas.ui.components.PortadaC2(c.portada, c.nombre, Modifier.size(64.dp), alto = 64.dp, forma = RoundedCornerShape(16.dp), velo = false)
+            else LogoClub(c, 64)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(c.nombre, style = GType.labelLg, color = GColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${grupos ?: 0} ${if (grupos == 1) "grupo" else "grupos"} · ${c.ciudad.ifBlank { "Loja" }}", style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
+            }
+            if (mio) EtiquetaC2("Miembro", color = GColors.C2Menta)
+            else accion?.invoke() ?: Text(
+                "Ver", style = GType.labelLg, color = GColors.TextPrimary,
+                modifier = Modifier.clip(CircleShape).border(1.dp, GColors.TextPrimary.copy(alpha = 0.25f), CircleShape).padding(horizontal = 18.dp, vertical = 9.dp),
+            )
+        }
+        return
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(forma).background(GColors.C2Card).border(1.dp, GColors.TextPrimary.copy(alpha = 0.08f), forma)
+            .clickable(onClick = onClick).testTag("tarjeta-club"),
+    ) {
+        Box {
+            com.gacelas.ui.components.PortadaC2(c.portada, c.nombre, alto = 128.dp, forma = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+            val (fondo, texto) = when (c.nivel) {
+                NivelGrupo.principiante -> GColors.C2Menta to Color.Black
+                NivelGrupo.intermedio -> GColors.Alerta to Color.Black
+                NivelGrupo.avanzado -> GColors.C2Violeta to Color.Black
+                else -> Color.White to Color.Black
+            }
+            Text(
+                c.nivel.etiqueta.uppercase(), style = GType.labelMd, color = texto,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).clip(CircleShape).background(fondo).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp).offset(y = (-24).dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.clip(RoundedCornerShape(14.dp)).border(4.dp, GColors.C2Card, RoundedCornerShape(14.dp))) { LogoClub(c, 48) }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(c.nombre, style = GType.titleMd, color = GColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    comunidad?.let { Text(it, style = GType.bodySm, color = GColors.C2Muted, maxLines = 1) }
+                }
+                if (mio) EtiquetaC2("Miembro", color = GColors.C2Menta)
+                else if (c.conAprobacion) Icon(Icons.Filled.Lock, "Privado", tint = GColors.C2Muted)
+            }
+            if (c.frase.isNotBlank()) Text("“" + c.frase + "”", style = GType.bodySm, color = GColors.C2Violeta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("frase-club"))
+            Text(
+                listOfNotNull(
+                    textoHorario(c.dias, c.hora).ifBlank { "Sin horario" },
+                    c.lugarEncuentro.ifBlank { c.ciudad }.ifBlank { null },
+                    textoRitmo(c.ritmoSegKm),
+                    if (c.conAprobacion) "privado" else null,
+                ).joinToString(" · "),
+                style = GType.bodySm, color = GColors.C2Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val miembros = if (c.cupo != null) "${c.miembros} de ${c.cupo} miembros" else "${c.miembros} ${if (c.miembros == 1) "miembro" else "miembros"}"
+                Text(miembros, style = GType.bodySm, color = GColors.C2Muted, modifier = Modifier.weight(1f))
+                accion?.invoke()
             }
         }
     }
