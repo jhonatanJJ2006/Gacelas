@@ -293,7 +293,7 @@ class AdminMovilTest {
         compose.onNodeWithTag("error-nombre", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("error-distancia", useUnmergedTree = true).assertExists()
     }
-    @Test fun usuariosTocaFiltros() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Usuarios); compose.onNodeWithText("Suspendidos").performClick(); compose.waitForIdle(); compose.onNodeWithTag("admin-usuario-u3").assertIsDisplayed(); compose.onNodeWithTag("admin-usuario-u0").assertDoesNotExist() }
+    @Test fun usuariosTocaFiltros() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Usuarios); compose.waitUntil(5_000) { compose.onAllNodesWithTag("admin-usuario-u0").fetchSemanticsNodes().isNotEmpty() }; compose.onNodeWithText("Suspendidos 1").performClick(); compose.waitForIdle(); compose.onNodeWithTag("admin-usuario-u3").assertIsDisplayed(); compose.onNodeWithTag("admin-usuario-u0").assertDoesNotExist() }
     @Test fun ajustesAdmin() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Ajustes); captura("versiones-ajustes") }
 
     @Test fun usuariosTieneRachasYPublicaciones() {
