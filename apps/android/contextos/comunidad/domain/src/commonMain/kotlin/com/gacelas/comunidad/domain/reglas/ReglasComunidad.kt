@@ -164,11 +164,7 @@ fun notificacionesVisibles(a: Ajustes, base: List<Notificacion>): List<Notificac
     .map { if (it.id in a.notificacionesLeidas) it.copy(leida = true) else it }
 
 /** Filtra notificaciones segun la pestana activa. */
-fun filtrarNotificaciones(lista: List<Notificacion>, filtro: String): List<Notificacion> = when (filtro) {
-    "Sin leer" -> lista.filter { !it.leida }
-    "En vivo" -> lista.filter { it.tipo == TipoNotificacion.EnVivo }
-    else -> lista
-}
+fun filtrarNotificaciones(lista: List<Notificacion>, filtro: String): List<Notificacion> = BandejaAvisos.filtrar(lista, filtro)
 
 fun filtrarFeed(lista: List<Publicacion>, filtro: FiltroFeed, ocultas: Set<String>, siguiendo: Set<String> = emptySet()): List<Publicacion> = lista
     .filter { it.id !in ocultas }

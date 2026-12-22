@@ -42,7 +42,7 @@ test.describe('Ajustes, perfil y notificaciones', () => {
     await expect(page.getByTestId('notificacion')).toHaveCount(4)
     await page.getByRole('button', { name: /marcar todas/i }).click()
     await page.getByRole('tab', { name: 'Sin leer' }).click()
-    await expect(page.getByText('No hay notificaciones.')).toBeVisible()
+    await expect(page.getByText('Estás al día')).toBeVisible()
   })
 
   test('editar perfil', async ({ page }) => {
