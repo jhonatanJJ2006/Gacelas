@@ -37,7 +37,7 @@ fun cosasParaHoy(sosActivos: Int, casos: Int, pagos: Int): Int =
     listOf(sosActivos, casos, pagos).count { it > 0 }
 
 /** "Jhonatan Jara" -> "Jhonatan"; sin nombre, null. */
-fun primerNombre(nombre: String?): String? = nombre?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.takeIf { it.isNotBlank() }
+fun nombreSaludo(nombre: String?): String? = nombre?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.takeIf { it.isNotBlank() }
 
 /** Proximos eventos publicados, el mas cercano primero ([inicioMs] traduce la fecha; null = sin fecha). */
 fun proximosEventos(eventos: List<EventoAdmin>, ahoraMs: Long, inicioMs: (EventoAdmin) -> Long?, n: Int = 2): List<EventoAdmin> =

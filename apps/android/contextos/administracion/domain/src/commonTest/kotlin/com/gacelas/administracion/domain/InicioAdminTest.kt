@@ -28,8 +28,8 @@ class InicioAdminTest {
     @Test fun cosasYNombre() {
         assertEquals(2, cosasParaHoy(sosActivos = 0, casos = 7, pagos = 3))
         assertEquals(0, cosasParaHoy(0, 0, 0))
-        assertEquals("Jhonatan", primerNombre("  Jhonatan Jara "))
-        assertNull(primerNombre(" "))
+        assertEquals("Jhonatan", nombreSaludo("  Jhonatan Jara "))
+        assertNull(nombreSaludo(" "))
     }
 
     @Test fun proximosPublicadosYPagos() {

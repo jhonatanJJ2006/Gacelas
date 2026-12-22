@@ -57,7 +57,7 @@ import com.gacelas.administracion.domain.ReporteAdmin
 import com.gacelas.administracion.domain.cosasParaHoy
 import com.gacelas.administracion.domain.etiquetaTipo
 import com.gacelas.administracion.domain.pagosPorEvento
-import com.gacelas.administracion.domain.primerNombre
+import com.gacelas.administracion.domain.nombreSaludo
 import com.gacelas.administracion.domain.proximosEventos
 import com.gacelas.administracion.domain.semanaAdmin
 import com.gacelas.administracion.domain.siguienteCaso
@@ -99,7 +99,7 @@ fun ResumenAdmin(repo: AdminRepositorio, onSalir: () -> Unit, onAtender: (String
         }
     }
     val ahora = LocalAhoraAdmin.current()
-    val nombre = primerNombre(ex?.nombre)
+    val nombre = nombreSaludo(ex?.nombre)
     Marco(if (nombre != null) "Hola, $nombre" else "Inicio", vm, onSalir, eyebrow = hoyTexto(ahora)) {
         SegunCarga(carga, { vm.recargar(); cola.recargar(); esc.recargar(); extras.recargar() }) { m ->
             val escenario = (vivo as? Carga.Listo)?.datos
