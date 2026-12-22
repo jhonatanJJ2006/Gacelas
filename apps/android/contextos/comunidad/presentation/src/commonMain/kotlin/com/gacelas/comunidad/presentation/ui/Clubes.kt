@@ -59,14 +59,10 @@ fun colorCorredor(i: Int) = Color(colorCorredorArgb(i))
 @Composable
 private fun SinServidor() = Text("Los clubes necesitan conexión con el servidor.", style = GType.bodyMd, color = GColors.TextSecondary, modifier = Modifier.padding(16.dp))
 
-@Composable
-private fun DatoGrupo(etiqueta: String, valor: String, modifier: Modifier = Modifier) = Column(
-    modifier.clip(RoundedCornerShape(12.dp)).background(GColors.SurfaceHigh).padding(10.dp),
-) {
-    Text(etiqueta, style = GType.labelMd, color = GColors.TextSecondary)
-    Text(valor, style = GType.bodyMd, color = GColors.TextPrimary, maxLines = 2)
-}
-
+/**
+ * Detalle de un grupo o comunidad. La pantalla esta en DetalleClubC2 (visitante y miembro con pestañas);
+ * aqui quedan la edicion, la carga y el aviso sin servidor.
+ */
 @Composable
 fun DetalleClubContenido(
     id: String,
@@ -94,132 +90,31 @@ fun DetalleClubContenido(
         )
         return
     }
-    val texto by vm.texto.collectAsState()
-    val club = datos.club
-    val miembros = datos.miembros
-    val posts = datos.posts
-    val eventos = datos.eventos
-    val aviso = onAviso
-    Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
-        EncabezadoAtras(club?.nombre ?: "Grupo", onAtras)
-        if (!conServidor) return SinServidor()
-        val c = club ?: return if (datos.cargando) EsqueletoDetalleClub()
-        else Text("No encontramos este grupo. Puede que lo hayan eliminado.", color = GColors.TextSecondary, modifier = Modifier.padding(16.dp).testTag("club-no-encontrado"))
-        val yo = datos.yo
-        val gestiono = datos.gestiono
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GaleriaClub(c, datos.imagenes)
-            Tarjeta {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LogoClub(c, 56)
-                    Column(Modifier.weight(1f)) {
-                        Text(c.tipo.etiqueta.uppercase(), style = GType.labelMd, color = GColors.Primary400)
-                        datos.comunidad?.let { co -> Text("Parte de ${co.nombre}", style = GType.bodyMd, color = GColors.TextPrimary, modifier = Modifier.clickable { onClub(co.id) }) }
-                    }
-                    if (gestiono) TextButton(onClick = { editando = true }) { Text("Editar", color = GColors.Primary400) }
-                }
-                if (c.frase.isNotBlank()) Text("“" + c.frase + "”", style = GType.titleMd.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = GColors.C2Violeta, modifier = Modifier.testTag("frase-club"))
-                Text(c.descripcion.ifBlank { "Sin descripción." }, style = GType.bodyMd, color = GColors.TextSecondary)
-                c.enlace?.let { url ->
-                    val abrir = androidx.compose.ui.platform.LocalUriHandler.current
-                    com.gacelas.ui.components.BotonSecundario(
-                        if (url.contains("instagram.com")) "Ver en Instagram" else "Visitar sitio del club",
-                        { runCatching { abrir.openUri(url) } }, Modifier.fillMaxWidth().testTag("enlace-club"),
-                    )
-                }
-                val miembrosTxt = if (c.cupo != null) "${c.miembros}/${c.cupo} miembros" else "${c.miembros} ${if (c.miembros == 1) "miembro" else "miembros"}"
-                Text("$miembrosTxt · ${c.ciudad} · ${if (c.conAprobacion) "Con solicitud" else "Público"}", style = GType.bodySm, color = GColors.TextSecondary)
-                if (c.tipo == TipoClub.grupo) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DatoGrupo("Encuentro", c.lugarEncuentro.ifBlank { "Por definir" }, Modifier.weight(1f))
-                        DatoGrupo("Horario", textoHorario(c.dias, c.hora), Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DatoGrupo("Nivel", c.nivel.etiqueta, Modifier.weight(1f))
-                        DatoGrupo("Ritmo", textoRitmo(c.ritmoSegKm) ?: "Libre", Modifier.weight(1f))
-                    }
-                }
-                if (c.contacto.isNotBlank()) Text("Contacto: ${c.contacto}", style = GType.bodySm, color = GColors.TextSecondary)
-                accionClub(yo, c.conAprobacion, c.tipo, estaLleno(c))?.let { a ->
-                    BotonPrimario(a, { vm.accionPrincipal(aviso) }, Modifier.testTag("accion-club"), enabled = yo?.activo != false && !(yo == null && estaLleno(c)), icono = null, color = if (yo == null) GColors.Primary else GColors.SurfaceHigh)
-                }
+    val c = datos.club
+    if (!conServidor || c == null) {
+        Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
+            EncabezadoAtras("Grupo", onAtras)
+            when {
+                !conServidor -> SinServidor()
+                datos.cargando -> EsqueletoDetalleClub()
+                else -> Text("No encontramos este grupo. Puede que lo hayan eliminado.", color = GColors.TextSecondary, modifier = Modifier.padding(16.dp).testTag("club-no-encontrado"))
             }
-            if (c.tipo == TipoClub.comunidad) {
-                Text("Grupos (${datos.grupos.size})", style = GType.titleMd, color = GColors.TextPrimary)
-                if (datos.grupos.isEmpty()) Text("Esta comunidad aún no tiene grupos.", style = GType.bodySm, color = GColors.TextSecondary)
-                datos.grupos.forEachIndexed { i, g -> Box(Modifier.entradaLista(i)) { TarjetaClub(g) { onClub(g.id) } } }
-            }
-            if (ranking.isNotEmpty()) {
-                Text("Ranking del club", style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.testTag("ranking-club"))
-                Text("Kilómetros de esta semana", style = GType.bodySm, color = GColors.TextSecondary)
-                ranking.forEachIndexed { i, f ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${i + 1}. ${f.nombre}${if (f.propio) " (tú)" else ""}", style = GType.bodyMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-                        Text("${decimalEs(f.km)} km", style = GType.labelLg, color = GColors.TextPrimary)
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Eventos", style = GType.titleMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-                if (gestiono) TextButton(onClick = { onCrearEvento(id) }) { Text("+ Crear", color = GColors.Primary400) }
-            }
-            if (eventos.isEmpty()) Text("Sin eventos programados.", style = GType.bodySm, color = GColors.TextSecondary)
-            eventos.forEach { e -> Tarjeta(padding = 12.dp, onClick = { onEvento(e.id) }) { Text(e.titulo, style = GType.labelLg, color = GColors.TextPrimary); Text("${e.fecha} · ${e.hora}", style = GType.bodySm, color = GColors.TextSecondary) } }
-            val pendientes = miembros.filter { !it.activo }
-            if (gestiono && pendientes.isNotEmpty()) {
-                Text("Solicitudes (${pendientes.size})", style = GType.titleMd, color = GColors.TextPrimary)
-                pendientes.forEach { m ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(m.nombre, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { vm.aprobar(m.usuarioId, aviso) }) { Text("Aprobar", color = GColors.Secondary500) }
-                        TextButton(onClick = { vm.rechazar(m.usuarioId, aviso) }) { Text("Rechazar", color = GColors.TextSecondary) }
-                    }
-                }
-            }
-            Text("Publicaciones", style = GType.titleMd, color = GColors.TextPrimary)
-            if (yo?.activo == true) {
-                CampoTexto("Escribe a los miembros", texto, vm::escribir, "Escribe algo a los miembros...", lineas = 2)
-                BotonPrimario("Publicar", { vm.publicar(aviso) }, icono = null)
-            }
-            if (posts.isEmpty()) when {
-                yo?.activo == true -> com.gacelas.ui.components.EstadoVacioC2(
-                    Icons.Filled.EditNote, "Sé el primero en publicar",
-                    "Todavía nadie escribió en este grupo. Propón una salida, comparte una ruta o saluda a los miembros.",
-                    compacto = true, tag = "vacio-posts-club",
-                )
-                c.conAprobacion -> com.gacelas.ui.components.EstadoVacioC2(
-                    Icons.Filled.Lock, "Publicaciones del grupo",
-                    "Únete para ver lo que comparten los miembros.", compacto = true, tag = "vacio-posts-club",
-                )
-                else -> com.gacelas.ui.components.EstadoVacioC2(
-                    Icons.Filled.EditNote, "Aún no hay publicaciones",
-                    "Únete y sé el primero en escribir al grupo.", compacto = true, tag = "vacio-posts-club",
-                )
-            }
-            posts.forEach { p -> Tarjeta(padding = 12.dp) { Text(p.nombre, style = GType.labelLg, color = GColors.TextPrimary); Text(p.texto, style = GType.bodyMd, color = GColors.TextSecondary) } }
-            Text("Miembros", style = GType.titleMd, color = GColors.TextPrimary)
-            miembros.filter { it.activo }.forEach { m ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(m.nombre, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-                    Text(m.rol.etiqueta, style = GType.labelMd, color = GColors.TextSecondary)
-                    if (yo?.rol == RolClub.owner && m.rol != RolClub.owner) TextButton(onClick = { vm.alternarAdmin(m, aviso) }) { Text(if (m.rol == RolClub.admin) "Quitar admin" else "Hacer admin", color = GColors.Primary400) }
-                }
-            }
-            Row {
-                if (onReportar != null && yo?.rol != RolClub.owner) TextButton(onClick = { onReportar(c) }) { Text(if (c.tipo == TipoClub.comunidad) "Reportar comunidad" else "Reportar grupo", color = GColors.TextSecondary) }
-                Spacer(Modifier.weight(1f))
-                if (yo?.rol == RolClub.owner) TextButton(onClick = { borrando = true }) { Text("Eliminar", color = GColors.Danger) }
-            }
-            if (borrando) com.gacelas.ui.components.DialogoC2(
-                onDismissRequest = { borrando = false },
-                containerColor = GColors.BgSecondary,
-                title = { Text(if (c.tipo == TipoClub.comunidad) "Eliminar comunidad" else "Eliminar grupo") },
-                text = { Text("Se borran los miembros y las publicaciones. No se puede deshacer.", color = GColors.TextSecondary) },
-                confirmButton = { com.gacelas.ui.components.BotonModalC2("Eliminar", { borrando = false; vm.eliminar(aviso) }, peligro = true) },
-                dismissButton = { com.gacelas.ui.components.BotonModalC2("Cancelar", { borrando = false }, secundario = true) },
-            )
         }
+        return
     }
+    DetalleClubC2(
+        id, c, datos, vm, ranking, onAtras, onEvento, onCrearEvento, onAviso, onClub, onReportar,
+        onEditar = { editando = true }, onEliminar = { borrando = true },
+        galeria = { if (datos.imagenes.isNotEmpty()) GaleriaClub(c, datos.imagenes) },
+    )
+    if (borrando) com.gacelas.ui.components.DialogoC2(
+        onDismissRequest = { borrando = false },
+        containerColor = GColors.BgSecondary,
+        title = { Text(if (c.tipo == TipoClub.comunidad) "Eliminar comunidad" else "Eliminar grupo") },
+        text = { Text("Se borran los miembros, las publicaciones y los eventos. No se puede deshacer.", color = GColors.TextSecondary) },
+        confirmButton = { com.gacelas.ui.components.BotonModalC2("Eliminar", { borrando = false; vm.eliminar(onAviso) }, peligro = true) },
+        dismissButton = { com.gacelas.ui.components.BotonModalC2("Cancelar", { borrando = false }, secundario = true) },
+    )
 }
 
 /**
