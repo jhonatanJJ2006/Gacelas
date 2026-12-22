@@ -43,7 +43,7 @@ export function PantallaAjustes({
           </h1>
         </div>
       </header>
-      <main className="flex-1 px-4 py-3 space-y-5 pb-24 lg:max-w-3xl lg:mx-auto lg:w-full lg:py-8">
+      <main className="mov-hijos flex-1 px-4 py-3 space-y-5 pb-24 lg:max-w-3xl lg:mx-auto lg:w-full lg:py-8">
         {subtitulo && <p className="text-body-sm text-text-secondary">{subtitulo}</p>}
         {children}
       </main>

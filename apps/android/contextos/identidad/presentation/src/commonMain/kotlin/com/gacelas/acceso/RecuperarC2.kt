@@ -57,6 +57,8 @@ import com.gacelas.identidad.domain.reglas.ReglasContrasena
 import com.gacelas.ui.components.CampoTexto
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
+import com.gacelas.ui.movimiento.entradaEscalonada
+import com.gacelas.ui.movimiento.entradaAlCambiar
 
 /** Fondo con brillo morado y boton atras, comun a las pantallas de contrasena. */
 @Composable
@@ -80,7 +82,7 @@ private fun PantallaClave(onAtras: (() -> Unit)?, content: @Composable ColumnSco
                 }
             }
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp).entradaEscalonada(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 content = content,
             )
@@ -91,7 +93,8 @@ private fun PantallaClave(onAtras: (() -> Unit)?, content: @Composable ColumnSco
 /** Icono grande con anillos encima del titulo. */
 @Composable
 private fun Emblema(icono: ImageVector, color: Color) {
-    Box(Modifier.padding(top = 16.dp, bottom = 20.dp).size(128.dp), contentAlignment = Alignment.Center) {
+    // El emblema vuelve a entrar cuando cambia (por ejemplo, al pasar a "Revisa tu correo").
+    Box(Modifier.padding(top = 16.dp, bottom = 20.dp).size(128.dp).entradaAlCambiar(icono), contentAlignment = Alignment.Center) {
         listOf(0.dp to 0.2f, 12.dp to 0.4f, 24.dp to 0.7f).forEach { (margen, alfa) ->
             Box(Modifier.padding(margen).fillMaxSize().border(1.dp, color.copy(alpha = alfa), CircleShape))
         }

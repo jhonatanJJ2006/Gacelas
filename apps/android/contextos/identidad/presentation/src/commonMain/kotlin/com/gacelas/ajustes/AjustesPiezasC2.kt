@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
+import com.gacelas.ui.movimiento.entradaEscalonada
 
 /** Colores de los iconos de cada opcion (los mismos que en la web y en los avisos). */
 object TonoAjuste {
@@ -73,7 +74,8 @@ fun CabeceraC2(titulo: String, onAtras: () -> Unit, accion: (@Composable () -> U
 /** Seccion de ajustes: etiqueta violeta en mayusculas y tarjeta redondeada con filas separadas. */
 @Composable
 fun SeccionC2(titulo: String, detalle: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth()) {
+    // Cada seccion de ajustes entra con un fundido y una subida corta.
+    Column(modifier.entradaEscalonada().fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(titulo.uppercase(), style = GType.labelMd.copy(fontSize = 11.sp, letterSpacing = 1.5.sp), color = GColors.C2Violeta, modifier = Modifier.weight(1f))
             if (detalle != null) Text(detalle, style = GType.bodySm, color = GColors.C2Muted)

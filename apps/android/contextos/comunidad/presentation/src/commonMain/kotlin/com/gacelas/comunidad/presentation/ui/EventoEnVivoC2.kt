@@ -56,6 +56,7 @@ import com.gacelas.mapa.TrazoComun
 import com.gacelas.tracking.formatearHms
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
+import com.gacelas.ui.movimiento.entradaLista
 
 private val VELOCIDADES = listOf(1, 4, 10)
 
@@ -152,12 +153,12 @@ fun EventoEnVivoContenido(
                 if (tabla.isEmpty()) Text("Cuando los inscritos empiecen a correr con \"Compartir en vivo\", aparecerán aquí.", style = GType.bodySm, color = GColors.C2Muted)
                 val lider = tabla.firstOrNull()
                 Column(Modifier.testTag("clasificacion"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    filas.forEach { f ->
+                    filas.forEachIndexed { i, f ->
                         val k = f.c
                         val mio = k.usuarioId == miId
                         val detras = (lider?.distanciaM ?: 0.0) - k.distanciaM
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (mio) Color(0xFFA855F7).copy(alpha = 0.15f) else GColors.C2Card)
+                            Modifier.entradaLista(i).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (mio) Color(0xFFA855F7).copy(alpha = 0.15f) else GColors.C2Card)
                                 .border(1.dp, if (mio) GColors.C2Violeta.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.1f), RoundedCornerShape(16.dp))
                                 .padding(horizontal = 12.dp, vertical = 10.dp).testTag("fila-clasificacion-${f.puesto}"),
                             verticalAlignment = Alignment.CenterVertically,

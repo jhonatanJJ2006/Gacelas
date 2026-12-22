@@ -29,7 +29,7 @@ export function PantallaClave({
         )}
       </header>
       <main className="relative z-10 flex-1 px-5 pb-10">
-        <div className="mx-auto flex w-full max-w-md flex-col items-center text-center">
+        <div className="mov-hijos mx-auto flex w-full max-w-md flex-col items-center text-center">
           {children}
         </div>
       </main>
@@ -49,7 +49,7 @@ export function Emblema({
     tono === 'menta' ? 'text-c2-menta border-c2-menta' : 'text-c2-violeta border-c2-violeta'
   return (
     <div className={`mt-6 mb-6 relative h-32 w-32 ${color}`} aria-hidden="true">
-      <span className="absolute inset-0 rounded-full border opacity-20" />
+      <span className="mov-latido absolute inset-0 rounded-full border opacity-20" />
       <span className="absolute inset-3 rounded-full border opacity-40" />
       <span className="absolute inset-6 rounded-full border opacity-70 bg-black/20" />
       <span className="material-symbols-outlined absolute inset-0 flex items-center justify-center text-[44px] text-white">

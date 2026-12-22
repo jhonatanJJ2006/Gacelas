@@ -69,6 +69,9 @@ import com.gacelas.ui.components.CampoTexto
 import com.gacelas.ui.components.Interruptor
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
+import com.gacelas.ui.movimiento.entradaAlCambiar
+import com.gacelas.ui.movimiento.Mov
+import androidx.compose.animation.animateColorAsState
 
 private val NIVEL_CORTO = mapOf(
     NivelGrupo.todos to "Todos", NivelGrupo.principiante to "Principiante", NivelGrupo.intermedio to "Intermedio", NivelGrupo.avanzado to "Avanzado",
@@ -138,12 +141,15 @@ fun FormularioClubContenido(
                     Box(
                         Modifier.weight(1f).height(16.dp).clickable(role = Role.Button) { irA(p) }.semantics { contentDescription = p.titulo },
                         contentAlignment = Alignment.Center,
-                    ) { Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(if (i <= indice) GColors.C2Violeta else Color.White.copy(alpha = 0.15f))) }
+                    ) {
+                        val tramo by animateColorAsState(if (i <= indice) GColors.C2Violeta else Color.White.copy(alpha = 0.15f), Mov.medio(), label = "tramo-paso")
+                        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(tramo))
+                    }
                 }
             }
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).entradaAlCambiar(paso),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             when (paso) {

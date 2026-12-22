@@ -1,3 +1,4 @@
+import { estiloEscalon } from '../../../shared/lib/movimiento'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { eventoPorId } from '../../../mocks/data'
@@ -150,7 +151,10 @@ export function EventoEnVivo() {
         </div>
       </header>
 
-      <section className="absolute z-10 bottom-0 inset-x-0 max-h-[62vh] overflow-y-auto rounded-t-[28px] bg-c2-bg/[0.98] border-t border-white/10 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] space-y-3 lg:max-w-md lg:left-6 lg:bottom-6 lg:rounded-[28px] lg:border">
+      <section
+        style={estiloEscalon(0)}
+        className="mov-escalon absolute z-10 bottom-0 inset-x-0 max-h-[62vh] overflow-y-auto rounded-t-[28px] bg-c2-bg/[0.98] border-t border-white/10 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] space-y-3 lg:max-w-md lg:left-6 lg:bottom-6 lg:rounded-[28px] lg:border"
+      >
         <span className="mx-auto block w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
 
         {estado ? (

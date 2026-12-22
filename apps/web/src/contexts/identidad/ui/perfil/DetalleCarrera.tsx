@@ -1,3 +1,4 @@
+import { estiloEscalon } from '../../../../shared/lib/movimiento'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { nuevoRecord } from '../../../../shared/kernel/estadisticas'
@@ -92,7 +93,10 @@ export function DetalleCarrera() {
   return (
     <div className="w-full min-h-screen bg-c2-bg" data-testid="detalle-carrera">
       <main className="w-full max-w-2xl mx-auto pb-36">
-        <section className="relative h-[58vh] min-h-[400px] max-h-[620px] overflow-hidden">
+        <section
+          style={estiloEscalon(0)}
+          className="mov-escalon relative h-[58vh] min-h-[400px] max-h-[620px] overflow-hidden"
+        >
           <div className="absolute inset-0" data-testid="detalle-carrera-mapa">
             <MapaResumen puntos={c.puntos} kms={kms} kmElegido={kmElegido} modo3d={vista3d} />
           </div>
@@ -208,7 +212,10 @@ export function DetalleCarrera() {
             />
           )}
           {kms.length === 0 && c.parciales.length > 0 && (
-            <section className="rounded-3xl bg-c2-card border border-c2-linea p-4">
+            <section
+              style={estiloEscalon(1)}
+              className="mov-escalon rounded-3xl bg-c2-card border border-c2-linea p-4"
+            >
               <h2 className="font-title-md text-title-md text-text-primary mb-2">Vueltas</h2>
               <ul>
                 {c.parciales.map((p) => (

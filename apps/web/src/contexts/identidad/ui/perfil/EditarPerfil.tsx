@@ -1,3 +1,4 @@
+import { estiloEscalon } from '../../../../shared/lib/movimiento'
 import { useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { leerFoto } from '../../../../shared/lib/fotos'
@@ -164,9 +165,10 @@ export function EditarPerfil() {
       <main className="lg:w-full lg:max-w-3xl lg:mx-auto flex-1 px-margin py-4 space-y-6 pb-24">
         {/* Vista previa en vivo: asi te ven los demas mientras escribes. */}
         <section
+          style={estiloEscalon(0)}
           aria-label="Vista previa del perfil"
           data-testid="vista-previa-perfil"
-          className="rounded-[24px] p-5 bg-gradient-to-br from-c2-morado/30 to-c2-card border border-c2-violeta/30"
+          className="mov-escalon rounded-[24px] p-5 bg-gradient-to-br from-c2-morado/30 to-c2-card border border-c2-violeta/30"
         >
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
@@ -223,7 +225,7 @@ export function EditarPerfil() {
           </div>
         </section>
 
-        <section className="space-y-4" aria-label="Tú">
+        <section style={estiloEscalon(1)} className="mov-escalon space-y-4" aria-label="Tú">
           <h2 className={titulo}>Tú</h2>
           <div>
             <label htmlFor="nombre" className={etiqueta}>
@@ -310,7 +312,7 @@ export function EditarPerfil() {
           </div>
         </section>
 
-        <section className="space-y-3" aria-label="Tu nivel">
+        <section style={estiloEscalon(2)} className="mov-escalon space-y-3" aria-label="Tu nivel">
           <h2 className={titulo}>Tu nivel</h2>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Nivel de corredor">
             {NIVELES.map(([id, t, d, n]) => (
@@ -344,7 +346,11 @@ export function EditarPerfil() {
           </div>
         </section>
 
-        <section className="space-y-3" aria-label="Meta semanal">
+        <section
+          style={estiloEscalon(3)}
+          className="mov-escalon space-y-3"
+          aria-label="Meta semanal"
+        >
           <h2 className={titulo}>Meta semanal</h2>
           <div className="flex items-center gap-3 rounded-[20px] bg-c2-card border border-white/10 p-3">
             <BotonPaso
@@ -381,8 +387,9 @@ export function EditarPerfil() {
         </section>
 
         <section
+          style={estiloEscalon(4)}
           aria-label="Solo para ti"
-          className="rounded-[20px] bg-c2-card border border-white/10 p-4 space-y-4"
+          className="mov-escalon rounded-[20px] bg-c2-card border border-white/10 p-4 space-y-4"
         >
           <div className="flex items-start gap-3">
             <span className="w-9 h-9 rounded-[11px] bg-amber-400/15 text-amber-300 flex items-center justify-center shrink-0">

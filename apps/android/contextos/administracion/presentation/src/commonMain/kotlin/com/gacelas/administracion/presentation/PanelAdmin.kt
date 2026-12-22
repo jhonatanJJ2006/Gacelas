@@ -63,6 +63,9 @@ import com.gacelas.ui.navegacion.ItemNavColapsable
 import com.gacelas.ui.theme.GType
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.Crossfade
+import com.gacelas.ui.movimiento.Mov
+import com.gacelas.ui.movimiento.MovimientoC2
 
 /**
  * Entrada del panel en movil (Android e iOS). Vuelve a preguntar el rol al servidor; si la sesion
@@ -100,8 +103,9 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
             val items = acceso.secciones.map { it.itemNav() }
                 .map { if (it.id == "moderacion") it.copy(insignia = pendientes) else it }
             Column(Modifier.fillMaxSize().background(Esc.Fondo).testTag("panel-admin")) {
-                Box(Modifier.weight(1f)) {
-                    when (actual) {
+                // Cambio de seccion con fundido corto (respeta la escala de animaciones del sistema).
+                Crossfade(actual, Modifier.weight(1f), animationSpec = MovimientoC2.spec(MovimientoC2.MEDIO, Mov.escala), label = "seccion-admin") { visible ->
+                    when (visible) {
                         SeccionAdmin.Dashboard -> ResumenAdmin(
                             repo, onAtras,
                             onAtender = { id ->

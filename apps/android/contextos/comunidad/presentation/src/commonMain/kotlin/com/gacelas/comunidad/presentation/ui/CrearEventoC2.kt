@@ -78,6 +78,9 @@ import com.gacelas.ui.components.CapaHojaC2
 import com.gacelas.ui.components.MapaEsquemaC2
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
+import com.gacelas.ui.movimiento.entradaAlCambiar
+import com.gacelas.ui.movimiento.Mov
+import androidx.compose.animation.animateColorAsState
 
 /** Ruta que se puede elegir al crear un evento: nombre, cifras y trazo para la miniatura. */
 data class RutaParaEvento(val id: String, val nombre: String, val distanciaKm: Double, val desnivelM: Int, val trazo: TrazoEvento?)
@@ -250,12 +253,13 @@ fun CrearEventoC2(rutas: List<RutaParaEvento>, deClub: Boolean, onCerrar: () -> 
                 }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..3).forEach { i ->
-                        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (i <= paso) Morado else Color(0x26FFFFFF)))
+                        val tramo by animateColorAsState(if (i <= paso) Morado else Color(0x26FFFFFF), Mov.medio(), label = "tramo-paso")
+                        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(tramo))
                     }
                 }
             }
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).entradaAlCambiar(paso),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 when (paso) {

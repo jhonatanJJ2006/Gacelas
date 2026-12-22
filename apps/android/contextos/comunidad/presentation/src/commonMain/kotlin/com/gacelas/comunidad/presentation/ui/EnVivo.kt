@@ -66,6 +66,7 @@ import com.gacelas.ui.components.MiniTrazoC2
 import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
 import kotlinx.coroutines.delay
+import com.gacelas.ui.movimiento.entradaLista
 
 private val Rojo = Color(0xFFF43F5E)
 
@@ -173,7 +174,7 @@ private fun TarjetaSesion(s: SesionEnVivo, i: Int, metricas: Boolean, ahora: Lon
     val activa = s.activa(ahora)
     val color = colorCorredor(i)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(GColors.C2Card).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp))
+        Modifier.entradaLista(i).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(GColors.C2Card).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp))
             .clickable(role = Role.Button, onClick = onClick).padding(10.dp).testTag("sesion-en-vivo"),
         verticalAlignment = Alignment.CenterVertically,
     ) {

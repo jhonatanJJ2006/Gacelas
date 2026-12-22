@@ -1,3 +1,4 @@
+import { estiloEscalon } from '../../../../shared/lib/movimiento'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -287,7 +288,8 @@ export function Brujula() {
 
             {fijado != null && giro != null ? (
               <section
-                className="mt-6 p-4 rounded-3xl bg-c2-card border border-white/5 flex items-center gap-3"
+                style={estiloEscalon(0)}
+                className="mov-escalon mt-6 p-4 rounded-3xl bg-c2-card border border-white/5 flex items-center gap-3"
                 data-testid="rumbo-fijado"
               >
                 <div className="flex-1 min-w-0">
@@ -308,7 +310,10 @@ export function Brujula() {
               </section>
             ) : (
               <>
-                <section className="mt-6 p-4 rounded-3xl bg-c2-card border border-white/5">
+                <section
+                  style={estiloEscalon(1)}
+                  className="mov-escalon mt-6 p-4 rounded-3xl bg-c2-card border border-white/5"
+                >
                   {posicion ? (
                     <div
                       className={`grid ${precision ? 'grid-cols-3' : 'grid-cols-2'} gap-2 text-center`}
@@ -407,7 +412,10 @@ export function Brujula() {
                 ? 'No diste permiso para usar la brújula. Puedes darlo en los ajustes del navegador.'
                 : 'Este dispositivo no tiene el sensor que hace falta para la brújula.'}
             </p>
-            <section className="mt-8 p-4 rounded-3xl bg-c2-card border border-white/5 text-left">
+            <section
+              style={estiloEscalon(2)}
+              className="mov-escalon mt-8 p-4 rounded-3xl bg-c2-card border border-white/5 text-left"
+            >
               <p className="text-[16px] font-bold text-text-primary">En el mapa de Correr</p>
               <p className="mt-1 text-[14px] text-c2-muted">
                 Tu flecha muestra hacia dónde vas mientras te mueves, sin necesidad de brújula

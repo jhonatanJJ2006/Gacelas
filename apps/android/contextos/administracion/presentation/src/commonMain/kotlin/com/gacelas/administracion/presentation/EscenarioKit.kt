@@ -38,6 +38,7 @@ import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import com.gacelas.ui.movimiento.entradaEscalonada
 
 /*
  * Kit visual de la propuesta 1 "Escenario" del panel (movil). Lo usan solo las pantallas del panel.
@@ -91,9 +92,10 @@ internal fun TituloEsc(eyebrow: String, titulo: String, modifier: Modifier = Mod
 }
 
 @Composable
-internal fun TarjetaEsc(modifier: Modifier = Modifier, fondo: Color = Esc.Card, borde: Color = Esc.Borde, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun TarjetaEsc(modifier: Modifier = Modifier, fondo: Color = Esc.Card, borde: Color = Esc.Borde, onClick: (() -> Unit)? = null, indice: Int = 0, content: @Composable ColumnScope.() -> Unit) {
     val interaccion = remember { MutableInteractionSource() }
-    var m = modifier.fillMaxWidth().clip(FormaTarjeta).background(fondo).border(BorderStroke(1.dp, borde), FormaTarjeta)
+    // Cada tarjeta entra con un fundido y una subida corta la primera vez que aparece.
+    var m = modifier.entradaEscalonada(indice).fillMaxWidth().clip(FormaTarjeta).background(fondo).border(BorderStroke(1.dp, borde), FormaTarjeta)
     if (onClick != null) m = m.pulsacionC2(interaccion).clickable(interaccion, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
     Column(m.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }

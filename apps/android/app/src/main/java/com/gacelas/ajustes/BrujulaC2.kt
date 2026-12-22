@@ -81,6 +81,11 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import com.gacelas.ui.movimiento.Mov
 
 private val Fucsia = Color(0xFFD946EF)
 private val Ambar = Color(0xFFFBBF24)
@@ -285,7 +290,14 @@ private val GRADOS = listOf(30, 60, 120, 150, 210, 240, 300, 330)
 @Composable
 private fun RosaBrujula(rumbo: Float, fijado: Float?, modifier: Modifier = Modifier) {
     val medidor = rememberTextMeasurer()
-    val giro = rumbo
+    // La rosa gira suave hacia el nuevo rumbo y siempre por el camino corto (de 359 a 1 pasa por 0).
+    val continuo = remember { floatArrayOf(rumbo) }
+    val objetivo = remember(rumbo) {
+        val d = ((rumbo - continuo[0]) % 360f + 540f) % 360f - 180f
+        continuo[0] += d
+        continuo[0]
+    }
+    val giro by animateFloatAsState(objetivo, if (Mov.activo) spring(stiffness = Spring.StiffnessLow) else snap(), label = "rosa-brujula")
     Canvas(modifier.fillMaxWidth().widthIn(max = 340.dp).aspectRatio(1f).testTag("rosa-brujula")) {
         val r = size.minDimension / 2f - 18.dp.toPx()
         val c = center
