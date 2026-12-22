@@ -124,6 +124,11 @@ open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminR
 
     override suspend fun rolActual(): RolAdmin? { revisar(); return rol }
 
+    /** Nombre del admin de ejemplo para el saludo del Inicio. */
+    var nombre: String? = "Jhona"
+
+    override suspend fun nombreActual(): String? = nombre
+
     override suspend fun metricas(): MetricasAdmin {
         soloAdmin()
         return MetricasAdmin(2418, 126, 1094, 6120.4, reportes.count { it.estado.abierto }.toLong(), 6, clubes.size.toLong(), rutas.size.toLong())

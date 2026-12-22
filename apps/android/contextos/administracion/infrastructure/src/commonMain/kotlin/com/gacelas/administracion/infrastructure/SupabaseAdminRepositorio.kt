@@ -58,6 +58,12 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
         return null
     }
 
+    override suspend fun nombreActual(): String? {
+        val id = backend.usuarioActual()?.id ?: return null
+        val f = backend.select("profiles", mapOf("id" to id)).firstOrNull() ?: return null
+        return f.texto("full_name")?.takeIf { it.isNotBlank() } ?: f.texto("username")
+    }
+
     override suspend fun metricas(): MetricasAdmin {
         val o = backend.rpc("admin_metricas", vacio) as? JsonObject ?: JsonObject(emptyMap())
         return MetricasAdmin(

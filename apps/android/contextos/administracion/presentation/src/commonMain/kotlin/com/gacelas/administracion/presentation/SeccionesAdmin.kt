@@ -3,6 +3,8 @@ package com.gacelas.administracion.presentation
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,8 +71,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 
-/** Cada cuanto se refresca el mapa del Resumen (0 = sin refresco, para pruebas y capturas). */
-val LocalRefrescoAdminMs = staticCompositionLocalOf { 30_000L }
 
 private fun km(v: Double): String = ((v * 10).toLong() / 10.0).toString()
 private fun fecha(iso: String?): String = fechaLocal(iso)
@@ -104,104 +104,7 @@ internal fun Confirmar(titulo: String, texto: String, confirmar: String, onConfi
     )
 }
 
-// ---------- Resumen ----------
-
-/**
- * Resumen: mapa de Loja con corredores, incidentes y SOS reales (se refresca cada 30 s), accion
- * ambar para atender el siguiente caso, cifras de admin_metricas y alertas SOS de las ultimas 24 h.
- */
-@Composable
-fun ResumenAdmin(repo: AdminRepositorio, onSalir: () -> Unit, onAtender: (String?) -> Unit) {
-    val vm = viewModel { DashboardAdminViewModel(repo) }
-    val cola = viewModel { PendientesAdminViewModel(repo) }
-    val esc = viewModel { EscenarioAdminViewModel(repo) }
-    val carga by vm.estado.collectAsState()
-    val pendientes by cola.estado.collectAsState()
-    val vivo by esc.estado.collectAsState()
-    val refresco = LocalRefrescoAdminMs.current
-    if (refresco > 0) {
-        LaunchedEffect(esc) {
-            while (true) {
-                delay(refresco)
-                esc.refrescar()
-                cola.refrescar()
-            }
-        }
-    }
-    Marco("Inicio", vm, onSalir, eyebrow = hoyTexto(LocalAhoraAdmin.current())) {
-        SegunCarga(carga, { vm.recargar(); cola.recargar(); esc.recargar() }) { m ->
-            val escenario = (vivo as? Carga.Listo)?.datos
-            MapaVivo(escenario, m.reportesPendientes.toString())
-            Leyenda()
-            val siguiente = (pendientes as? Carga.Listo)?.datos?.siguienteCaso()
-            AtenderSiguiente(siguiente) { onAtender(siguiente?.id) }
-            Mosaicos(
-                listOf(
-                    Triple(cifra(m.usuarios), "Usuarios", Esc.Violeta),
-                    Triple(cifra(m.rutas), "Rutas", Esc.Menta),
-                    Triple(cifra(m.eventosProximos), "Eventos", Esc.Ambar),
-                ),
-                porFila = 3,
-            )
-            Mosaicos(
-                listOf(
-                    Triple(cifra(m.carreras7d), "Carreras 7 d", Esc.Texto),
-                    Triple(kmTexto(m.km7d), "Km 7 d", Esc.Texto),
-                    Triple(cifra(m.usuarios7d), "Nuevos 7 d", Esc.Texto),
-                ),
-                porFila = 3,
-            )
-            when (val v = vivo) {
-                is Carga.Listo -> AlertasSos(v.datos.sos)
-                is Carga.Error -> TarjetaEsc(Modifier.testTag("sos-error")) {
-                    Text("No se pudieron leer las alertas SOS", style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto)
-                    Text(v.mensaje, style = GType.bodySm, color = Esc.Texto2)
-                    BotonEsc("Reintentar", esc::recargar, tipo = TipoBoton.Secundario)
-                }
-                Carga.Cargando -> {}
-            }
-            val lista = (pendientes as? Carga.Listo)?.datos.orEmpty().take(3)
-            if (lista.isNotEmpty()) {
-                Text("Cola de moderación", style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto)
-                lista.forEach { r ->
-                    TarjetaEsc(Modifier.testTag("resumen-caso-${r.id}"), onClick = { onAtender(r.id) }) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ChipEsc(etiquetaTipo(r.tipo), Tono.Violeta)
-                            ChipsSla(r)
-                        }
-                        Text(r.resumen.ifBlank { r.objetivoId }, style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto, maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AtenderSiguiente(siguiente: ReporteAdmin?, onClick: () -> Unit) {
-    val forma = RoundedCornerShape(20.dp)
-    val habil = siguiente != null
-    Row(
-        Modifier.fillMaxWidth().clip(forma)
-            .background(if (habil) Brush.linearGradient(listOf(Esc.Ambar1, Esc.Ambar2)) else Brush.linearGradient(listOf(Esc.Card, Esc.Card)))
-            .let { if (habil) it.clickable(onClick = onClick) else it }
-            .padding(18.dp).testTag("atender-siguiente"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Acción rápida", style = GType.labelMd.copy(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp), color = (if (habil) Color.White else Esc.Texto3).copy(alpha = 0.8f))
-            Text(if (habil) "Atender siguiente caso" else "Sin casos pendientes", style = GType.bodyMd.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold), color = if (habil) Color.White else Esc.Texto)
-            if (siguiente != null) {
-                Text("${idCorto(siguiente.id)} · ${etiquetaTipo(siguiente.tipo)} · ${haceCuanto(siguiente.creadoEn, LocalAhoraAdmin.current())}", style = GType.bodySm, color = Color.White.copy(alpha = 0.85f))
-            }
-        }
-        if (habil) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
-            }
-        }
-    }
-}
+// ---------- Resumen: ver InicioAdmin.kt ----------
 
 // ---------- Usuarios ----------
 
@@ -321,12 +224,26 @@ fun ModeracionAdmin(repo: AdminRepositorio, onSalir: () -> Unit, casoFoco: Strin
         FiltrosEsc(tiposFiltro, tipo, { it?.let(::etiquetaTipo) ?: "Todos" }, vm::elegirTipo)
         SegunCarga(carga, vm::recargar, { it.isEmpty() }, "No hay casos ${estado.etiqueta.lowercase()}") { casos ->
             val siguiente = casos.siguienteCaso()
+            val ahoraMs = LocalAhoraAdmin.current().toEpochMilliseconds()
+            val pronto = casos.count {
+                com.gacelas.administracion.domain.estadoSla(msDe(it.creadoEn), msDe(it.venceEn), ahoraMs, it.estado.abierto)
+                    .let { e -> e is com.gacelas.administracion.domain.EstadoSla.Vencido || e is com.gacelas.administracion.domain.EstadoSla.PorVencer }
+            }
+            Text(
+                "${casos.size} ${estado.etiqueta.lowercase()}" + (if (pronto > 0) " · $pronto ${if (pronto == 1) "vence" else "vencen"} pronto" else ""),
+                style = GType.bodyMd, color = Esc.Texto2, modifier = Modifier.testTag("moderacion-resumen"),
+            )
             if (siguiente != null) {
-                TarjetaEsc(Modifier.testTag("asignarme-siguiente-tarjeta"), fondo = Esc.Violeta.copy(alpha = 0.10f), borde = Esc.Violeta.copy(alpha = 0.4f)) {
-                    ChipEsc("Nuevo", Tono.Violeta)
-                    Text("Asignarme el siguiente caso", style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto)
-                    Text("Toma el pendiente más antiguo y queda en tu historial.", style = GType.bodySm, color = Esc.Texto2)
-                    BotonEsc("Tomar ${idCorto(siguiente.id)}", { elegido = siguiente.id; vm.asignarmeSiguiente() }, Modifier.fillMaxWidth().testTag("asignarme-siguiente"), TipoBoton.Secundario, enabled = !ocupado)
+                // Boton grande con degradado, como "Tomar el siguiente" del admin movil de la web.
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
+                        .background(Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFFD946EF))))
+                        .clickable(enabled = !ocupado, role = androidx.compose.ui.semantics.Role.Button) { elegido = siguiente.id; vm.asignarmeSiguiente() }
+                        .padding(vertical = 15.dp).testTag("asignarme-siguiente"),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Tomar el siguiente · ${idCorto(siguiente.id)}", style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color.White, modifier = Modifier.padding(start = 6.dp).size(18.dp))
                 }
             }
             val activo = casos.firstOrNull { it.id == elegido } ?: casos.first()
@@ -354,8 +271,14 @@ private fun CasoModeracion(
     onPrioridad: (com.gacelas.administracion.domain.Prioridad) -> Unit = {},
     onAccion: (AccionModeracion) -> Unit,
 ) {
+    val colorPrioridad = colorTono(tonoPrioridad(r.prioridad))
     TarjetaEsc(
-        Modifier.testTag("admin-caso-${r.id}"),
+        Modifier.testTag("admin-caso-${r.id}").drawWithContent {
+            drawContent()
+            // Franja del color de la prioridad, como la cola de la web (dentro de las esquinas redondas).
+            val m = 16.dp.toPx()
+            drawRect(colorPrioridad, topLeft = Offset(0f, m), size = androidx.compose.ui.geometry.Size(4.dp.toPx(), (size.height - 2 * m).coerceAtLeast(0f)))
+        },
         borde = if (activo) Esc.Violeta.copy(alpha = 0.6f) else Esc.Borde,
         fondo = if (activo) Esc.CardAlta else Esc.Card,
         onClick = if (activo) null else onElegir,

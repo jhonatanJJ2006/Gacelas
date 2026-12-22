@@ -1,6 +1,10 @@
 package com.gacelas.administracion.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +59,7 @@ import com.gacelas.ui.components.DialogoC2
 import com.gacelas.ui.theme.GType
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import kotlinx.datetime.toLocalDateTime
 
 /*
  * Piezas del panel que llegaron con la migracion 050: mapa en vivo con SOS, prioridad y plazo de
@@ -83,55 +89,79 @@ internal fun msDe(iso: String?): Long? = try {
  * dice "Sin fuente" y no dibuja nada.
  */
 @Composable
-internal fun MapaVivo(escenario: EscenarioVivo?, casosAbiertos: String) {
+internal fun MapaVivo(escenario: EscenarioVivo?, casosAbiertos: String, onAbrir: (() -> Unit)? = null) {
     val lineas = Esc.Borde
     val rio = Esc.Cielo
     val menta = Esc.Menta
     val ambar = Esc.Ambar
     val peligro = Esc.Peligro
     val descripcion = if (escenario == null) "Mapa de Loja sin datos en vivo" else
-        "Mapa de Loja: ${escenario.corredores.size} corredores, ${escenario.incidentes.size} incidentes por revisar, ${escenario.sosActivas.size} SOS activos"
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Esc.Card).testTag("resumen-mapa")) {
-        Box(Modifier.fillMaxWidth().height(170.dp).background(Brush.verticalGradient(listOf(Esc.CardAlta, Esc.Card)))) {
-            Canvas(Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = descripcion }) {
-                for (i in 1..5) drawLine(lineas, Offset(size.width * i / 6f, 0f), Offset(size.width * i / 6f, size.height), 2f)
-                for (i in 1..3) drawLine(lineas, Offset(0f, size.height * i / 4f), Offset(size.width, size.height * i / 4f), 2f)
-                val p = Path().apply {
-                    moveTo(0f, size.height * 0.75f)
-                    cubicTo(size.width * 0.3f, size.height * 0.35f, size.width * 0.6f, size.height * 1.0f, size.width, size.height * 0.45f)
-                }
-                drawPath(p, rio.copy(alpha = 0.55f), style = Stroke(10f))
-                if (escenario != null) {
-                    fun punto(lat: Double, lng: Double, color: Color, r: Float) {
-                        val (x, y) = RecuadroLoja.proyectar(com.gacelas.administracion.domain.PuntoGeo(lat, lng)) ?: return
-                        drawCircle(color.copy(alpha = 0.25f), r * 2.2f, Offset(x * size.width, y * size.height))
-                        drawCircle(color, r, Offset(x * size.width, y * size.height))
-                    }
-                    escenario.corredores.forEach { punto(it.lat, it.lng, menta, 6f) }
-                    escenario.incidentes.forEach { punto(it.lat, it.lng, ambar, 6f) }
-                    escenario.sosActivas.forEach { s -> s.posicion?.let { punto(it.lat, it.lng, peligro, 9f) } }
-                }
+        "Mapa de Loja: ${escenario.corredores.size} corredores, ${escenario.incidentes.size} incidentes por revisar, ${escenario.sosActivas.size} SOS activos, $casosAbiertos casos abiertos"
+    val ahora = LocalAhoraAdmin.current().toLocalDateTime(ZONA_LOJA)
+    val forma = RoundedCornerShape(22.dp)
+    // Portada como la de la web: el mapa ocupa la tarjeta y el titulo y las cifras van encima, abajo.
+    Box(Modifier.fillMaxWidth().height(270.dp).clip(forma).background(Brush.verticalGradient(listOf(Esc.CardAlta, Esc.Card))).border(BorderStroke(1.dp, Esc.Borde), forma).testTag("resumen-mapa")) {
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = descripcion }) {
+            for (i in 1..5) drawLine(lineas, Offset(size.width * i / 6f, 0f), Offset(size.width * i / 6f, size.height), 2f)
+            for (i in 1..4) drawLine(lineas, Offset(0f, size.height * i / 5f), Offset(size.width, size.height * i / 5f), 2f)
+            val p = Path().apply {
+                moveTo(0f, size.height * 0.55f)
+                cubicTo(size.width * 0.3f, size.height * 0.2f, size.width * 0.6f, size.height * 0.8f, size.width, size.height * 0.3f)
             }
-            val (texto, tono, tag) = if (escenario != null) Triple("EN VIVO", Tono.Menta, "mapa-en-vivo") else Triple("SIN FUENTE", Tono.Neutro, "mapa-sin-fuente")
-            ChipEsc(texto, tono, Modifier.align(Alignment.TopStart).padding(10.dp).testTag(tag))
+            drawPath(p, rio.copy(alpha = 0.45f), style = Stroke(10f))
+            if (escenario != null) {
+                fun punto(lat: Double, lng: Double, color: Color, r: Float) {
+                    val (x, y) = RecuadroLoja.proyectar(com.gacelas.administracion.domain.PuntoGeo(lat, lng)) ?: return
+                    // Los puntos se quedan en la parte alta para no tapar el titulo de abajo.
+                    val c = Offset(x * size.width, y * size.height * 0.62f)
+                    drawCircle(color.copy(alpha = 0.25f), r * 2.2f, c)
+                    drawCircle(color, r, c)
+                }
+                escenario.corredores.forEach { punto(it.lat, it.lng, menta, 6f) }
+                escenario.incidentes.forEach { punto(it.lat, it.lng, ambar, 6f) }
+                escenario.sosActivas.forEach { s -> s.posicion?.let { punto(it.lat, it.lng, peligro, 9f) } }
+            }
+            drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)))
+        }
+        Row(Modifier.align(Alignment.TopStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val (texto, tono, tag) = if (escenario != null) Triple("En vivo", Tono.Menta, "mapa-en-vivo") else Triple("Sin fuente", Tono.Neutro, "mapa-sin-fuente")
+            ChipEsc(texto, tono, Modifier.testTag(tag))
             if (escenario != null && escenario.sosActivas.isNotEmpty()) {
-                ChipEsc("SOS activos: ${escenario.sosActivas.size}", Tono.Peligro, Modifier.align(Alignment.TopEnd).padding(10.dp).testTag("mapa-sos-activos"))
+                ChipEsc("${escenario.sosActivas.size} SOS", Tono.Peligro, Modifier.testTag("mapa-sos-activos"))
             }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            CifraVivo(escenario?.corredores?.size?.toString() ?: "-", "Corredores", Esc.Menta)
-            CifraVivo(escenario?.incidentes?.size?.toString() ?: "-", "Incidentes", Esc.Ambar)
-            CifraVivo(escenario?.sosActivas?.size?.toString() ?: "-", "SOS activos", Esc.Peligro)
-            CifraVivo(casosAbiertos, "Casos abiertos", Esc.Violeta)
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "AHORA EN LA CIUDAD · ${ahora.hour.toString().padStart(2, '0')}:${ahora.minute.toString().padStart(2, '0')}",
+                style = GType.labelMd.copy(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp), color = Color.White.copy(alpha = 0.8f),
+            )
+            Text("LOJA AHORA", style = GType.headlineXl.copy(fontStyle = null, fontSize = 34.sp, lineHeight = 36.sp, fontWeight = FontWeight.Normal), color = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CifraVivo(escenario?.corredores?.size?.toString() ?: "-", "corriendo", Esc.Menta)
+                CifraVivo(escenario?.incidentes?.size?.toString() ?: "-", "incidentes", Esc.Ambar)
+                CifraVivo(escenario?.sosActivas?.size?.toString() ?: "-", "SOS", Esc.Peligro)
+                Box(Modifier.weight(1f))
+                if (onAbrir != null) {
+                    Text(
+                        "Abrir el mapa", style = GType.labelMd.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold), color = Color.Black,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White).clickable(role = Role.Button, onClick = onAbrir)
+                            .padding(horizontal = 14.dp, vertical = 10.dp).testTag("abrir-mapa"),
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun CifraVivo(valor: String, etiqueta: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(valor, style = GType.bodyMd.copy(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold), color = color)
-        Text(etiqueta, style = GType.bodySm, color = Esc.Texto2)
+    Column(
+        Modifier.clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.35f)).border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(10.dp))
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(valor, style = GType.headlineXl.copy(fontStyle = null, fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal), color = color)
+        Text(etiqueta, style = GType.bodySm.copy(fontSize = 10.sp), color = Color.White.copy(alpha = 0.75f))
     }
 }
 

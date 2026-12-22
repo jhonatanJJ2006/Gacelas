@@ -239,13 +239,14 @@ private fun GrupoEvento(g: GrupoPagos, onElegir: (String) -> Unit) {
     val p0 = g.pagos.first()
     val detalle = listOfNotNull(g.evento?.iniciaEn?.let { fechaLocal(it) }, montoCorto(p0.precio, p0.moneda)).joinToString(" · ")
     TarjetaEsc(Modifier.testTag("pagos-grupo-" + g.eventId)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PortadaC2(g.evento?.portadaUrl, g.titulo, Modifier.width(52.dp), alto = 52.dp, forma = RoundedCornerShape(14.dp), velo = false)
-            Column(Modifier.weight(1f)) {
-                Text(g.titulo, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, maxLines = 1)
-                Text(detalle.ifBlank { "Evento pagado" }, style = GType.bodySm, color = Esc.Texto2)
+        Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp))) {
+            PortadaC2(g.evento?.portadaUrl, g.titulo, Modifier.fillMaxWidth(), alto = 110.dp, forma = RoundedCornerShape(16.dp), velo = false)
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.2f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))))
+            if (g.pendientes > 0) ChipEsc("${g.pendientes} por revisar", Tono.Ambar, Modifier.align(Alignment.TopEnd).padding(10.dp))
+            Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+                Text(g.titulo.uppercase(), style = GType.headlineXl.copy(fontStyle = null, fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal), color = Color.White, maxLines = 1)
+                Text(detalle.ifBlank { "Evento pagado" }, style = GType.bodySm, color = Color.White.copy(alpha = 0.8f))
             }
-            if (g.pendientes > 0) ChipEsc("${g.pendientes} por revisar", Tono.Ambar)
         }
         g.pagos.forEach { c ->
             Row(
@@ -274,19 +275,19 @@ private fun GrupoEvento(g: GrupoPagos, onElegir: (String) -> Unit) {
 
 @Composable
 private fun BarraSuperior(titulo: String, derecha: String, onVolver: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         IconButton(onClick = onVolver, modifier = Modifier.testTag("pagos-volver")) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver a la lista", tint = Esc.Texto)
         }
-        Text(titulo, style = GType.bodyLg.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-        Text(derecha, style = GType.bodySm, color = Esc.Texto2, modifier = Modifier.width(48.dp), textAlign = TextAlign.End)
+        TituloEsc("Pagos de eventos", titulo, Modifier.weight(1f))
+        if (derecha.isNotBlank()) ChipEsc(derecha, Tono.Violeta)
     }
 }
 
 @Composable
 private fun BotonDegradado(texto: String, fondo: Brush, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Box(
-        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp)).background(fondo)
+        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(50)).background(fondo)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) { Text(texto, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold, fontSize = 15.sp), color = Color.White.copy(alpha = if (enabled) 1f else 0.6f)) }

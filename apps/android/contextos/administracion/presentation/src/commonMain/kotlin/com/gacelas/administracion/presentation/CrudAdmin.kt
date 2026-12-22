@@ -261,50 +261,10 @@ private fun InterruptorOficial(titulo: String, ayuda: String, valor: Boolean, ta
 
 // ---------- Eventos ----------
 
-@Composable
-fun EventosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
-    val vm = viewModel { EventosAdminViewModel(repo) }
-    val carga by vm.estado.collectAsState()
-    val mensaje by vm.mensaje.collectAsState()
-    var busqueda by rememberSaveable { mutableStateOf("") }
-    var pagina by rememberSaveable { mutableIntStateOf(0) }
-    var editando by remember { mutableStateOf<EventoAdmin?>(null) }
-    var viendoComprobantes by rememberSaveable { mutableStateOf(false) }
-    if (viendoComprobantes) return ComprobantesAdmin(repo) { viendoComprobantes = false }
-    MarcoAdmin("Eventos", onSalir, mensaje, vm::limpiarMensaje, "Comunidad") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotonEsc("Nuevo evento", { editando = EventoAdmin(null, "") }, Modifier.weight(1f).testTag("admin-nuevo-evento"))
-            BotonEsc("Comprobantes", { viendoComprobantes = true }, Modifier.weight(1f).testTag("admin-comprobantes"), TipoBoton.Secundario)
-        }
-        SegunCarga(carga, vm::recargar) { todos ->
-            val ahora = LocalAhoraAdmin.current()
-            val lista = ordenarEventos(todos, ahora).filter { coincideBusqueda(busqueda, it.titulo, it.lugar) }
-            ListaCrud(lista, busqueda, { busqueda = it }, "Título o lugar", pagina, { pagina = it }, "No hay eventos con ese criterio") { e ->
-                TarjetaEsc(Modifier.testTag("admin-evento-${e.id}")) {
-                    // Flyer: la portada con velo claro y los estados encima.
-                    PortadaC2(e.portadaUrl, e.titulo, alto = 120.dp) {
-                        Row(Modifier.align(Alignment.BottomStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (e.oficial) ChipEsc("Gacelas oficial", Tono.Violeta)
-                            ChipEsc(if (e.publicado) "Publicado" else "Borrador", if (e.publicado) Tono.Menta else Tono.Neutro)
-                            ChipEsc(if (e.esPagado) precioAdmin(e.precio, e.moneda) else "Gratis", if (e.esPagado) Tono.Ambar else Tono.Cielo)
-                            if (eventoPasado(e, ahora)) ChipEsc("Finalizado", Tono.Neutro)
-                        }
-                    }
-                    Text(e.titulo, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto)
-                    Text("${fechaHoraLocal(e.iniciaEn)} · ${e.lugar} · ${kmTexto(e.distanciaKm)} km", style = GType.bodySm, color = Esc.Texto2)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BotonEsc(if (e.publicado) "Despublicar" else "Publicar", { vm.publicar(e) }, Modifier.weight(1f), TipoBoton.Secundario)
-                        BotonEsc("Editar", { editando = e }, Modifier.weight(1f), TipoBoton.Secundario)
-                    }
-                }
-            }
-        }
-    }
-    editando?.let { e -> EditorEvento(e, { vm.guardar(it); editando = null }, { editando = null }) }
-}
+// EventosAdmin: ver EventosAdmin.kt
 
 @Composable
-private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit, onCancelar: () -> Unit) {
+internal fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit, onCancelar: () -> Unit) {
     var titulo by remember { mutableStateOf(inicial.titulo) }
     var descripcion by remember { mutableStateOf(inicial.descripcion) }
     var inicio by remember { mutableStateOf(entradaEvento(inicial.iniciaEn)) }

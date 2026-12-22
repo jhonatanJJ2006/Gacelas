@@ -232,6 +232,29 @@ class AdminMovilTest {
         assertEquals(Triple("r3", AccionModeracion.EnRevision, ""), repo.moderaciones.single())
     }
 
+    @Test fun inicioSaludaYLlevaAPagosYEventos() {
+        panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Dashboard)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("HOLA, JHONA").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("inicio-cosas").assertIsDisplayed()
+        compose.onNodeWithTag("tu-semana").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("evento-resumen-e1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("evento-resumen-e1").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("admin-evento-e1").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun eventosFiltraYAbreLaFicha() {
+        panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Eventos)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("admin-evento-e1").fetchSemanticsNodes().isNotEmpty() }
+        // Proximos es el filtro de entrada: el borrador no sale hasta elegir Borradores.
+        compose.onNodeWithTag("admin-evento-e2").assertDoesNotExist()
+        compose.onNodeWithText("Borradores 1").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("admin-evento-e2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("admin-evento-e2").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("ficha-evento").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("ficha-publicar").performScrollTo().assertIsDisplayed()
+        captura("evento-ficha")
+    }
+
     @Test fun dashboard() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Dashboard); captura("dashboard") }
 
     @Test fun dashboardError() {
