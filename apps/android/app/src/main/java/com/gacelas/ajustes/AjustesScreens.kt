@@ -301,33 +301,3 @@ fun ConfiguracionNotificacionesScreen(onAtras: () -> Unit) {
 
 
 
-/** Reto mensual y preferencias de alertas dentro de la bandeja de notificaciones (Stitch). */
-@Composable
-fun ExtraNotificaciones() {
-    val a by ajustesState()
-    val guardar = guardarAjuste()
-    val carreras by com.gacelas.ui.carrerasState()
-    val reto = remember(carreras) { com.gacelas.actividad.domain.reglas.EstadisticasPerfil.retoMes(carreras, System.currentTimeMillis()) }
-    val pct = (reto.km / reto.metaKm).coerceIn(0.0, 1.0)
-    EtiquetaGrupo("Esta semana")
-    Tarjeta(modifier = Modifier.testTag("reto-notificacion")) {
-        Text("Progreso de reto mensual", style = GType.titleMd, color = GColors.TextPrimary)
-        Text(reto.titulo, style = GType.bodySm, color = GColors.TextSecondary)
-        Row {
-            Text("${decimalEs(reto.km)} de ${reto.metaKm.roundToInt()} km acumulados", style = GType.labelMd, color = GColors.TextPrimary, modifier = Modifier.weight(1f))
-            Text("${(pct * 100).roundToInt()}%", style = GType.labelMd, color = GColors.Primary500)
-        }
-        androidx.compose.material3.LinearProgressIndicator(progress = { pct.toFloat() }, modifier = Modifier.fillMaxWidth(), color = GColors.Primary, trackColor = GColors.SurfaceHigh)
-        Text(
-            if (reto.km >= reto.metaKm) "Reto completado. Buen trabajo." else "Cierra en ${reto.diasRestantes} días",
-            style = GType.bodySm, color = GColors.TextSecondary, modifier = Modifier.testTag("aviso-reto"),
-        )
-    }
-    EtiquetaGrupo("Preferencias de alertas")
-    Tarjeta(padding = 0.dp) {
-        FilaInterruptor(Icons.Filled.Event, "Eventos del club", "Quedadas en Jipiro, Vilcabamba y Zamora", a.notifEventos, { v -> guardar { it.copy(notifEventos = v) } })
-        FilaInterruptor(Icons.Filled.Favorite, "Comentarios y aplausos", "Interacción social de compañeros de ruta", a.notifComentarios && a.notifLikes, { v -> guardar { it.copy(notifComentarios = v, notifLikes = v) } })
-        FilaInterruptor(Icons.Filled.PersonAdd, "Nuevos seguidores", "Corredores que empiezan a seguirte", a.notifSeguidores, { v -> guardar { it.copy(notifSeguidores = v) } })
-        FilaInterruptor(Icons.Filled.Sensors, "Corredores en vivo", "Aviso cuando alguien que sigues sale a correr", a.notifEnVivo, { v -> guardar { it.copy(notifEnVivo = v) } })
-    }
-}

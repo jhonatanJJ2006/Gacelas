@@ -304,7 +304,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
     composable(Destinos.MAPA_VIVO) { com.gacelas.vivo.MapaVivoScreen(onAtras = { nav.atras() }, onPrivacidad = { nav.ir(Destinos.PRIVACIDAD) }) }
     composable(Destinos.CONFIG_NOTIFICACIONES) { ConfiguracionNotificacionesScreen(onAtras = { nav.atras() }) }
     composable(Destinos.NOTIFICACIONES) {
-        NotificacionesScreen(onAtras = { nav.atras() }, onAbrir = { n ->
+        NotificacionesScreen(onAtras = { nav.atras() }, onAjustes = { nav.ir(Destinos.CONFIG_NOTIFICACIONES) }, onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onAbrir = { n ->
             // 058: la notificacion trae su ruta (link, p. ej. /comunidad/eventos/1); si la app no la conoce, se usa el tipo.
             val porEnlace = n.link?.removePrefix("/")?.takeIf { it.isNotBlank() }?.let { ruta -> runCatching { nav.ir(ruta) }.isSuccess } == true
             if (!porEnlace) when (n.tipo) {

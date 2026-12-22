@@ -129,6 +129,10 @@ export interface Notificacion {
   leida: boolean
   /** Ruta de la app a la que lleva (migracion 058). */
   enlace?: string
+  /** Momento del aviso (created_at), para agruparlo por dia. */
+  creadoMs?: number
+  /** Quien lo genero (actor_id), por ejemplo para seguir de vuelta. */
+  actorId?: string
 }
 
 export const usuariosMock: Usuario[] = [
@@ -358,6 +362,7 @@ export const notificacionesMock: Notificacion[] = [
     usuario: 'María López',
     mensaje: 'está corriendo ahora',
     tiempo: 'hace 5 min',
+    creadoMs: Date.now() - 5 * 60_000,
     leida: false,
   },
   {
@@ -366,6 +371,7 @@ export const notificacionesMock: Notificacion[] = [
     usuario: 'Carlos Ruiz',
     mensaje: 'le dio like a tu carrera matutina',
     tiempo: 'hace 1h',
+    creadoMs: Date.now() - 60 * 60_000,
     leida: false,
   },
   {
@@ -374,6 +380,7 @@ export const notificacionesMock: Notificacion[] = [
     usuario: 'Ana Martínez',
     mensaje: 'comentó en tu actividad: "Excelente ritmo"',
     tiempo: 'hace 2h',
+    creadoMs: Date.now() - 2 * 60 * 60_000,
     leida: true,
   },
   {
@@ -382,6 +389,7 @@ export const notificacionesMock: Notificacion[] = [
     usuario: 'Pedro Sánchez',
     mensaje: 'comenzó a seguirte',
     tiempo: 'hace 3h',
+    creadoMs: Date.now() - 3 * 60 * 60_000,
     leida: true,
   },
   {
@@ -390,6 +398,7 @@ export const notificacionesMock: Notificacion[] = [
     usuario: 'Runcity',
     mensaje: 'Nuevo evento: Carrera Parque Jipiro',
     tiempo: 'hace 1d',
+    creadoMs: Date.now() - 26 * 60 * 60_000,
     leida: true,
   },
 ]

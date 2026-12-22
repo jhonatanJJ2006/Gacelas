@@ -65,7 +65,13 @@ data class ImagenClub(val id: String, val url: String, val enlace: String? = nul
 
 enum class TipoNotificacion { Like, Comentario, Seguidor, Evento, EnVivo, Racha, Reporte, Logro, Pago, Club }
 
-data class Notificacion(val id: String, val tipo: TipoNotificacion, val usuario: String, val mensaje: String, val tiempo: String, val leida: Boolean, val link: String? = null)
+data class Notificacion(
+    val id: String, val tipo: TipoNotificacion, val usuario: String, val mensaje: String, val tiempo: String, val leida: Boolean, val link: String? = null,
+    /** Momento del aviso (created_at), para agruparlo por dia. */
+    val creadoMs: Long? = null,
+    /** Quien lo genero (actor_id), por ejemplo para seguir de vuelta. */
+    val actorId: String? = null,
+)
 
 enum class RolClub(val etiqueta: String) { owner("Fundador"), admin("Admin"), member("Miembro") }
 

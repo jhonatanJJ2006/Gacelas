@@ -33,6 +33,10 @@ export function notificacionDesdeFila(f: Fila, ahora = Date.now()): Notificacion
     tiempo: tiempoRelativo(Date.parse(f.created_at as string), ahora),
     leida: Boolean(f.read),
     ...(typeof f.link === 'string' && f.link.startsWith('/') ? { enlace: f.link } : {}),
+    ...(Number.isFinite(Date.parse(f.created_at as string))
+      ? { creadoMs: Date.parse(f.created_at as string) }
+      : {}),
+    ...(typeof f.actor_id === 'string' ? { actorId: f.actor_id } : {}),
   }
 }
 
@@ -46,7 +50,7 @@ export class SupabaseNotificacionesRepository implements NotificacionesRepositor
     if (!user) return []
     const { data } = await this.sb
       .from('notifications')
-      .select('id,type,actor_name,message,read,created_at,link')
+      .select('id,type,actor_name,actor_id,message,read,created_at,link')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(50)
