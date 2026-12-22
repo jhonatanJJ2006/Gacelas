@@ -145,8 +145,10 @@ data class RutaAdmin(
     val desnivelM: Int = 0,
     /** false: archivada (no se ve en la app). */
     val publica: Boolean = true,
-    /** Ruta oficial de Runcity (is_official): sin autor y con origen "oficial". */
+    /** Ruta oficial de Gacelas (is_official): sin autor y con origen "oficial". */
     val oficial: Boolean = false,
+    /** Trazado de la ruta (routes.path) para dibujarla en su tarjeta; vacio si no tiene. */
+    val trazado: List<PuntoGeo> = emptyList(),
 )
 
 data class ClubAdmin(
