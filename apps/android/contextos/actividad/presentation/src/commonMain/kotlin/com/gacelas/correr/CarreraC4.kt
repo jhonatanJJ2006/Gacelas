@@ -155,6 +155,8 @@ fun ContenidoCarreraC4(
     onVista3d: (Boolean) -> Unit = {},
     /** Boton SOS, separado de los controles: va a la izquierda, sobre la hoja de metricas. */
     sos: (@Composable () -> Unit)? = null,
+    /** Abre el cronometro completo (intervalos, ritmo y metronomo); null lo oculta. */
+    onCronometroCompleto: (() -> Unit)? = null,
     mapa: @Composable (vista3d: Boolean, controles: ControlesMapaC4, panelAbierto: Boolean) -> Unit,
 ) {
     var bloqueo by rememberSaveable { mutableStateOf(false) }
@@ -233,7 +235,7 @@ fun ContenidoCarreraC4(
             panel, modifier = Modifier.align(Alignment.CenterEnd),
             enter = slideInHorizontally(tween(320)) { it }, exit = slideOutHorizontally(tween(260)) { it },
         ) {
-            PanelCronometro(e, m, bajo, onVuelta, onCerrar = { panel = false }, Modifier.width(maxWidth * 0.85f))
+            PanelCronometro(e, m, bajo, onVuelta, onCerrar = { panel = false }, Modifier.width(maxWidth * 0.85f), onCronometroCompleto)
         }
     }
     val resumen: @Composable () -> Unit = {
@@ -535,7 +537,7 @@ private fun BotonMapa(descripcion: String, onClick: () -> Unit, tag: String, fon
 
 /** Panel lateral (85% del ancho, radio 28 a la izquierda): cronometro grande, Vuelta y parciales reales. */
 @Composable
-private fun PanelCronometro(e: EstadoCarrera, m: Boolean, bajo: Boolean, onVuelta: () -> Unit, onCerrar: () -> Unit, modifier: Modifier) {
+private fun PanelCronometro(e: EstadoCarrera, m: Boolean, bajo: Boolean, onVuelta: () -> Unit, onCerrar: () -> Unit, modifier: Modifier, onCompleto: (() -> Unit)? = null) {
     val forma = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
     var arrastre by remember { mutableStateOf(0f) }
     Box(
@@ -587,6 +589,17 @@ private fun PanelCronometro(e: EstadoCarrera, m: Boolean, bajo: Boolean, onVuelt
                 Icon(Icons.Filled.Flag, null, tint = GColors.OnPrimary, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Vuelta", style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = GColors.OnPrimary)
+            }
+            if (onCompleto != null) {
+                Row(
+                    Modifier.padding(top = 10.dp).fillMaxWidth().height(42.dp).clip(CircleShape).background(K1.b(0.05f)).border(1.dp, K1.b(0.10f), CircleShape)
+                        .clickable(onClickLabel = "Abrir cronómetro completo", onClick = onCompleto).testTag("abrir-cronometro-completo"),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Timer, null, tint = GColorsC2.Violeta, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Intervalos, ritmo y metrónomo", style = TextStyle(fontFamily = Inter, fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = GColors.TextPrimary)
+                }
             }
             Spacer(Modifier.height(if (bajo) 14.dp else 24.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(bottom = 8.dp)) {
