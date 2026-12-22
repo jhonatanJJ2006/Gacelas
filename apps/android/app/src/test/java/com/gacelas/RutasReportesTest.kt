@@ -79,10 +79,10 @@ class RutasReportesTest {
             Carrera("4", "Previa", inicioMs = ms(10, 14), segundos = 1900, distanciaKm = 6.0),
         )
         compose.setContent { GacelasTheme { com.gacelas.perfil.MisReportesContenido(carreras, ms(10, 21) + 18_000_000, {}, {}, rutas = com.gacelas.perfil.iniciosRutasLoja) } }
-        compose.onNodeWithText("+200.0% vs. anterior").assertExists()
+        compose.onNodeWithText("+200% vs. anterior").assertExists()
         compose.onNodeWithText(r.nombre).assertExists()
         captureScreenRoboImage("$dir/reportes/mis-reportes-semana.png")
-        compose.onNodeWithText("AÑO").performClick()
+        compose.onNodeWithText("Año").performClick()
         captureScreenRoboImage("$dir/reportes/mis-reportes-anio.png")
     }
 
@@ -107,7 +107,7 @@ class RutasReportesTest {
         }
         compose.onNodeWithTag("reporte-resumen").assertExists()
         compose.onNodeWithText(r.nombre).assertExists()
-        compose.onNodeWithText("MES").performClick()
+        compose.onNodeWithText("Mes").performClick()
         compose.waitForIdle()
         assert(vm.estado.value.periodo == com.gacelas.analitica.domain.PeriodoReporte.Mes)
         captureScreenRoboImage("$dir/reportes/mis-reportes-viewmodel-mes.png")

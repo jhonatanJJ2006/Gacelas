@@ -159,7 +159,8 @@ internal fun textoCompartirComparacion(a: Carrera, b: Carrera): String {
 fun CompararCarrerasScreen(onAtras: () -> Unit) {
     val carreras = carrerasState().value.sortedByDescending { it.inicioMs }
     val m = ajustesState().value.unidadesMetricas
-    var ida by rememberSaveable { mutableStateOf<String?>(null) }
+    // Desde el detalle de una carrera llega la carrera A.
+    var ida by rememberSaveable { mutableStateOf(CarreraAComparar.id.also { CarreraAComparar.id = null }) }
     var idb by rememberSaveable { mutableStateOf<String?>(null) }
     var viendo by rememberSaveable { mutableStateOf(false) }
 

@@ -38,6 +38,12 @@ data class ReportePersonal(
     val mejorRacha: Int,
     val serie: List<BarraReporte>,
     val rutasFavoritas: List<Pair<String, Int>>,
+    /** Km del periodo anterior alineados con [serie] (mismo dia de la semana, dia del mes o mes). */
+    val seriePrevia: List<Double> = emptyList(),
+    /** Inicio (ms) de la carrera de cada mejor marca; null si no hay. */
+    val cuandoMasLargaMs: Long? = null,
+    val cuandoMejorRitmoMs: Long? = null,
+    val cuandoMasDesnivelMs: Long? = null,
 )
 
 /**
@@ -46,6 +52,10 @@ data class ReportePersonal(
  */
 object ReportesPersonales {
     private val DIAS = listOf("L", "M", "X", "J", "V", "S", "D")
+
+    /** Referencia para ver el periodo [atras] veces anterior al actual (0 = el actual). */
+    fun referencia(p: PeriodoReporte, ahoraMs: Long, atras: Int): Long =
+        if (atras == 0) ahoraMs else Fechas.inicio(rango(p, ahoraMs, atras).first)
 
     private fun rango(p: PeriodoReporte, refMs: Long, atras: Int = 0): Pair<LocalDate, LocalDate> {
         val hoy = Fechas.fecha(refMs)
@@ -82,16 +92,18 @@ object ReportesPersonales {
         val actuales = en(d, h)
         val actual = totales(actuales)
         val previo = totales(en(pd, ph))
-        val serie = if (periodo == PeriodoReporte.Anio) {
+        fun serieDe(a0: LocalDate, b0: LocalDate): List<BarraReporte> = if (periodo == PeriodoReporte.Anio) {
             (0 until 12).map { m ->
-                val a = d.plus(DatePeriod(months = m))
+                val a = a0.plus(DatePeriod(months = m))
                 BarraReporte(EstadisticasPerfil.MESES_CORTOS[m], totales(en(a, a.plus(DatePeriod(months = 1)))).km)
             }
         } else {
-            generateSequence(d) { it.plus(DatePeriod(days = 1)) }.takeWhile { it < h }.mapIndexed { i, dia ->
+            generateSequence(a0) { it.plus(DatePeriod(days = 1)) }.takeWhile { it < b0 }.mapIndexed { i, dia ->
                 BarraReporte(if (periodo == PeriodoReporte.Semana) DIAS[i] else dia.dayOfMonth.toString(), totales(en(dia, dia.plus(DatePeriod(days = 1)))).km)
             }.toList()
         }
+        val serie = serieDe(d, h)
+        val previa = serieDe(pd, ph).map { it.km }
         val conKm = actuales.filter { it.distanciaKm >= 1 }
         val finMs = Fechas.inicio(h)
         val racha = Rachas.calcular(carreras, minOf(refMs, finMs - 1))
@@ -110,6 +122,10 @@ object ReportesPersonales {
             serie = serie,
             rutasFavoritas = actuales.mapNotNull { rutaDeCarrera(it, rutas)?.nombre }.groupingBy { it }.eachCount()
                 .entries.sortedByDescending { it.value }.take(5).map { it.key to it.value },
+            seriePrevia = serie.indices.map { previa.getOrElse(it) { 0.0 } },
+            cuandoMasLargaMs = actuales.maxByOrNull { it.distanciaKm }?.inicioMs,
+            cuandoMejorRitmoMs = conKm.minByOrNull { it.segundos / it.distanciaKm }?.inicioMs,
+            cuandoMasDesnivelMs = actuales.maxByOrNull { it.desnivelM }?.inicioMs,
         )
     }
 
@@ -124,7 +140,7 @@ object ReportesPersonales {
     fun textoCompartir(r: ReportePersonal): String {
         val v = r.variacionKm?.let { " (${if (it >= 0) "+" else ""}${formato(it)}% vs. periodo anterior)" } ?: ""
         return listOf(
-            "Mi ${r.periodo.etiqueta.lowercase()} en Runcity: ${formato1(r.actual.km)} km$v",
+            "Mi ${r.periodo.etiqueta.lowercase()} en Gacelas: ${formato1(r.actual.km)} km$v",
             "${r.actual.carreras} carreras, ${duracionTexto(r.actual.segundos)}, ritmo ${ritmoTexto(r.actual.ritmoSegKm)} /km",
             "Racha: ${r.rachaActual} ${if (r.rachaActual == 1) "día" else "días"}",
         ).joinToString("\n")
