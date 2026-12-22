@@ -96,12 +96,21 @@ class SupabaseEnVivoRepository(private val backend: Backend, private val uid: su
         backend.select("profiles", mapOf("id" to userId)).firstOrNull()?.let { it.texto("full_name") ?: it.texto("username") }
     }.getOrNull() ?: "Corredor"
 
-    /** Sesiones activas que puedo ver, sin la mia. */
+    /** Nombres de varios corredores en una sola consulta (antes era una por corredor). */
+    private suspend fun nombres(ids: Collection<String>): Map<String, String> = if (ids.isEmpty()) emptyMap() else runCatching {
+        backend.selectEn("profiles", "id", ids).mapNotNull { f ->
+            val id = f.texto("id") ?: return@mapNotNull null
+            (f.texto("full_name") ?: f.texto("username"))?.let { id to it }
+        }.toMap()
+    }.getOrDefault(emptyMap())
+
+    /** Sesiones activas que puedo ver, sin la mia: una consulta de sesiones y una de nombres. */
     override suspend fun listar(): List<SesionEnVivo> = runCatching {
         val yo = uid()
-        backend.select("live_sessions", emptyMap(), "started_at", descendente = true)
+        val filas = backend.select("live_sessions", emptyMap(), "started_at", descendente = true)
             .filter { it.texto("ended_at") == null && it.texto("user_id") != yo }
-            .map { sesionDesdeFila(it, nombre(it.texto("user_id").orEmpty())) }
+        val n = nombres(filas.mapNotNull { it.texto("user_id") }.toSet())
+        filas.map { sesionDesdeFila(it, n[it.texto("user_id")] ?: "Corredor") }
             .filter { it.activa(reloj()) }
     }.getOrDefault(emptyList())
 

@@ -176,7 +176,17 @@ class ComunidadDetalleTest {
         vm.alternarRepeticion()
         assertEquals(0f, vm.repeticion.value)
         advanceTimeBy(81 * 10)
+        // x4: un minuto de repeticion cada 15 s; en 0,8 s avanza algo mas de 5 %.
         assertTrue((vm.repeticion.value ?: 0f) > 0.05f)
+        assertTrue(vm.reproduciendo.value)
+        vm.alternarPausa()
+        val pausado = vm.repeticion.value
+        advanceTimeBy(500)
+        assertEquals(pausado, vm.repeticion.value)
+        vm.elegirVelocidad(10)
+        assertEquals(10, vm.velocidad.value)
+        vm.buscar(0.5f)
+        assertEquals(0.5f, vm.repeticion.value)
         vm.mover(1f); vm.alternarRepeticion()
         assertEquals(0f, vm.repeticion.value)
         vm.mover(null)

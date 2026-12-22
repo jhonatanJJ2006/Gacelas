@@ -118,55 +118,6 @@ fun DetalleClubContenido(
     )
 }
 
-/**
- * Mapa en vivo de todos los corredores del evento, clasificacion y repeticion. [mapa] dibuja el mapa
- * de la plataforma (MapLibre) con los trazos, los circulos y los puntos a encuadrar; null si no hay mapa.
- */
-@Composable
-fun EventoEnVivoContenido(
-    vm: EventoEnVivoViewModel,
-    onAtras: () -> Unit,
-    onCorrer: () -> Unit,
-    mapa: (@Composable (trazos: List<TrazoComun>, circulos: List<CirculoComun>, encuadre: List<Coord>) -> Unit)?,
-) {
-    val tabla by vm.tabla.collectAsState()
-    val repeticion by vm.repeticion.collectAsState()
-    Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
-        EncabezadoAtras("Evento en vivo", onAtras)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(16.dp)).background(GColors.SurfaceContainer)) {
-                if (mapa != null) {
-                    // Encuadrar a todos los corredores (posiciones y trazos) cuando llegan datos.
-                    val puntos = tabla.flatMap { k -> k.puntos + listOfNotNull(k.lat?.let { la -> k.lng?.let { la to it } }) }.map { Coord(it.first, it.second) }
-                    val trazos = mutableListOf<TrazoComun>()
-                    val circulos = mutableListOf<CirculoComun>()
-                    tabla.forEachIndexed { i, k ->
-                        val trazo = k.puntos.let { p -> repeticion?.let { r -> p.take(maxOf(1, (r * p.size).toInt())) } ?: p }.map { Coord(it.first, it.second) }
-                        if (trazo.size >= 2) trazos += TrazoComun(trazo, colorCorredorArgb(i), 4f)
-                        val pos = repeticion?.let { posicionRepeticion(k, it) } ?: k.lat?.let { la -> k.lng?.let { la to it } }
-                        pos?.let { circulos += CirculoComun(Coord(it.first, it.second), 8f, colorCorredorArgb(i), bordeDp = 1.5f) }
-                    }
-                    mapa(trazos, circulos, puntos)
-                } else Text("El mapa no está disponible en este dispositivo.", color = GColors.TextSecondary, modifier = Modifier.align(Alignment.Center))
-            }
-            BotonPrimario("Correr y compartir en el evento", { vm.correrEnEvento(); onCorrer() }, icono = null)
-            if (tabla.any { it.puntos.size > 1 }) {
-                TextButton(onClick = vm::alternarRepeticion) { Text(if (repeticion == null) "Ver repetición" else "Salir de la repetición", color = GColors.Primary400) }
-                repeticion?.let { r -> Slider(r, { vm.mover(it) }) }
-            }
-            Text("Clasificación", style = GType.titleMd, color = GColors.TextPrimary)
-            if (tabla.isEmpty()) Text("Cuando los inscritos compartan en vivo, aparecerán aquí.", style = GType.bodySm, color = GColors.TextSecondary)
-            tabla.forEachIndexed { i, k ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(26.dp).clip(CircleShape).background(colorCorredor(i)), contentAlignment = Alignment.Center) { Text("${i + 1}", style = GType.labelMd, color = GColors.BgPrimary) }
-                    Text(k.nombre + (if (k.oculto) " · oculto" else "") + (if (k.terminado) " · terminó" else ""), color = GColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text("%.2f km".fmt(k.distanciaM / 1000), style = GType.labelLg, color = GColors.TextPrimary)
-                }
-            }
-        }
-    }
-}
-
 /** Detalle de grupo o comunidad mientras llega del servidor: cabecera, datos y publicaciones (C2). */
 @Composable
 private fun EsqueletoDetalleClub() {
