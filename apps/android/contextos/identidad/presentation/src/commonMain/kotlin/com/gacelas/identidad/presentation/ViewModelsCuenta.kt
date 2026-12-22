@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -76,6 +77,9 @@ class RecuperarViewModel(private val auth: AuthRepository, enviadoInicial: Boole
 
     fun email(v: String) = _estado.update { it.copy(email = v, error = null) }
 
+    /** Vuelve al formulario para escribir otro correo. */
+    fun otroCorreo() = _estado.update { it.copy(enviado = false, error = null) }
+
     fun enviar() {
         val email = _estado.value.email
         viewModelScope.launch {
@@ -83,6 +87,56 @@ class RecuperarViewModel(private val auth: AuthRepository, enviadoInicial: Boole
                 is ResultadoAuth.Ok -> _estado.update { it.copy(enviado = true) }
                 is ResultadoAuth.Error -> _estado.update { it.copy(error = r.mensaje) }
             }
+        }
+    }
+}
+
+data class EstadoNuevaContrasena(
+    val email: String = "",
+    val password: String = "",
+    val repetida: String = "",
+    val abriendo: Boolean = false,
+    val guardando: Boolean = false,
+    val enlaceInvalido: Boolean = false,
+    val error: String? = null,
+)
+
+/** Contrasena nueva tras abrir el enlace del correo ([enlace] null = ya hay sesion abierta). */
+class NuevaContrasenaViewModel(private val auth: AuthRepository, enlace: String?) : ViewModel() {
+    private val _estado = MutableStateFlow(EstadoNuevaContrasena(abriendo = enlace != null))
+    val estado: StateFlow<EstadoNuevaContrasena> = _estado.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            if (enlace != null) {
+                when (val r = auth.abrirEnlaceRecuperacion(enlace)) {
+                    is ResultadoAuth.Ok -> _estado.update { it.copy(abriendo = false, email = r.perfil.email) }
+                    is ResultadoAuth.Error -> _estado.update { it.copy(abriendo = false, enlaceInvalido = true, error = r.mensaje) }
+                }
+            } else {
+                val email = auth.sesion.first()?.email.orEmpty()
+                _estado.update { it.copy(email = email) }
+            }
+        }
+    }
+
+    fun password(v: String) = _estado.update { it.copy(password = v, error = null) }
+    fun repetida(v: String) = _estado.update { it.copy(repetida = v, error = null) }
+
+    fun guardar(alGuardar: () -> Unit) {
+        val e = _estado.value
+        if (e.guardando || e.enlaceInvalido) return
+        if (e.repetida.isNotEmpty() && e.repetida != e.password) {
+            _estado.update { it.copy(error = "Las contraseñas no coinciden") }
+            return
+        }
+        _estado.update { it.copy(guardando = true) }
+        viewModelScope.launch {
+            when (val r = auth.cambiarContrasena(e.password)) {
+                is ResultadoAuth.Ok -> alGuardar()
+                is ResultadoAuth.Error -> _estado.update { it.copy(error = r.mensaje) }
+            }
+            _estado.update { it.copy(guardando = false) }
         }
     }
 }

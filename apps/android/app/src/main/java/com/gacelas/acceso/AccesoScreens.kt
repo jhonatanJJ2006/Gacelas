@@ -151,10 +151,39 @@ fun RecuperarContrasenaScreen(onAtras: () -> Unit, enviadoInicial: Boolean = fal
     val auth = c.auth
     val vm = androidx.lifecycle.viewmodel.compose.viewModel { c.recuperarViewModel(enviadoInicial, auth) }
     val e by vm.estado.collectAsState()
+    val contexto = androidx.compose.ui.platform.LocalContext.current
     RecuperarContenido(
         email = e.email, enviado = e.enviado, error = e.error,
         onEmail = vm::email,
         onEnviar = vm::enviar,
         onAtras = onAtras,
+        onAbrirCorreo = {
+            val intent = android.content.Intent.makeMainSelectorActivity(android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_EMAIL)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { contexto.startActivity(intent) }
+        },
+        onOtroCorreo = vm::otroCorreo,
+    )
+}
+
+/** Enlace de recuperacion recibido (abierto desde el correo); lo atiende [NuevaContrasenaScreen]. */
+object RecuperacionPendiente {
+    val enlace = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+}
+
+@Composable
+fun NuevaContrasenaScreen(onListo: () -> Unit, onPedirOtro: () -> Unit) {
+    val c = contenedor()
+    val auth = c.auth
+    val enlace = androidx.compose.runtime.saveable.rememberSaveable { RecuperacionPendiente.enlace.value }
+    val vm = androidx.lifecycle.viewmodel.compose.viewModel { com.gacelas.identidad.presentation.NuevaContrasenaViewModel(auth, enlace) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { RecuperacionPendiente.enlace.value = null }
+    val e by vm.estado.collectAsState()
+    com.gacelas.acceso.NuevaContrasenaContenido(
+        email = e.email, password = e.password, repetida = e.repetida,
+        abriendo = e.abriendo, guardando = e.guardando, enlaceInvalido = e.enlaceInvalido, error = e.error,
+        onPassword = vm::password, onRepetida = vm::repetida,
+        onGuardar = { vm.guardar(onListo) },
+        onPedirOtro = onPedirOtro,
     )
 }
