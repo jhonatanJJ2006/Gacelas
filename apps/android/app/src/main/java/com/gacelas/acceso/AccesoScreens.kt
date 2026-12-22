@@ -175,7 +175,8 @@ object RecuperacionPendiente {
 fun NuevaContrasenaScreen(onListo: () -> Unit, onPedirOtro: () -> Unit) {
     val c = contenedor()
     val auth = c.auth
-    val enlace = androidx.compose.runtime.saveable.rememberSaveable { RecuperacionPendiente.enlace.value }
+    // rememberSaveable no guarda nulos: "" significa que no llego enlace.
+    val enlace = androidx.compose.runtime.saveable.rememberSaveable { RecuperacionPendiente.enlace.value ?: "" }.ifEmpty { null }
     val vm = androidx.lifecycle.viewmodel.compose.viewModel { com.gacelas.identidad.presentation.NuevaContrasenaViewModel(auth, enlace) }
     androidx.compose.runtime.LaunchedEffect(Unit) { RecuperacionPendiente.enlace.value = null }
     val e by vm.estado.collectAsState()
