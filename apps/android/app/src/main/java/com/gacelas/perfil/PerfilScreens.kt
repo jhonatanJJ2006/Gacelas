@@ -411,7 +411,7 @@ fun EditarPerfilScreen(onAtras: () -> Unit, onGuardar: () -> Unit, onAvatar: () 
                     Box(Modifier.weight(1f)) { CampoTexto("Edad", edad, { edad = it.filter(Char::isDigit).take(3) }, "25", tipo = KeyboardType.Number) }
                 }
                 Text("Género", style = GType.labelLg, color = GColors.C2Muted)
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // El valor guardado no cambia (perfiles existentes); solo el texto que se muestra.
                     listOf("Femenino" to "Mujer", "Masculino" to "Hombre", "Otro" to "Otro", "Prefiero no decir" to "Prefiero no decir")
                         .forEach { (v, t) -> ChipC2(t, v == genero, { genero = v }) }
