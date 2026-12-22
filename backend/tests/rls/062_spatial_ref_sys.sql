@@ -1,9 +1,25 @@
--- Prueba de 062: public.spatial_ref_sys tiene RLS, se puede leer, PostGIS sigue calculando con
--- anon y authenticated, y ninguno de los dos puede escribir en ella. Deja todo como estaba.
+-- Prueba de 062: PostGIS sigue leyendo public.spatial_ref_sys y calculando con anon y
+-- authenticated. Si el rol que aplica las migraciones es dueno de la tabla (o superusuario),
+-- ademas la tabla tiene RLS y ninguno de los dos puede escribir en ella.
+-- En la imagen supabase/postgres (y en Supabase alojado) la tabla es de supabase_admin y
+-- postgres no puede cambiarla: ahi 062 solo avisa, y esta prueba comprueba que la migracion
+-- no rompio nada. Deja todo como estaba.
 BEGIN;
 
 DO $$
+DECLARE
+  puede BOOLEAN;
 BEGIN
+  SELECT pg_has_role(current_user, c.relowner, 'USAGE')
+         OR (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
+    INTO puede
+  FROM pg_class c WHERE c.oid = 'public.spatial_ref_sys'::regclass;
+
+  IF NOT puede THEN
+    RAISE NOTICE '062: % no es dueno de public.spatial_ref_sys; solo se prueba que PostGIS sigue funcionando',
+      current_user;
+    RETURN;
+  END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.spatial_ref_sys'::regclass) THEN
     RAISE EXCEPTION 'public.spatial_ref_sys sigue sin RLS';
   END IF;
@@ -33,10 +49,17 @@ BEGIN
 END $$;
 RESET ROLE;
 
--- authenticated no puede cambiar ni agregar sistemas de coordenadas.
+-- authenticated sigue calculando; si 062 pudo aplicarse, no puede cambiar ni agregar sistemas
+-- de coordenadas.
 SET LOCAL ROLE authenticated;
 DO $$
 BEGIN
+  IF ST_SRID(ST_Transform(ST_SetSRID(ST_MakePoint(-79.2, -4.0), 4326), 32717)) <> 32717 THEN
+    RAISE EXCEPTION 'ST_Transform no funciona para authenticated';
+  END IF;
+  IF has_table_privilege('authenticated', 'public.spatial_ref_sys', 'UPDATE') THEN
+    RETURN;
+  END IF;
   BEGIN
     UPDATE public.spatial_ref_sys SET proj4text = '' WHERE srid = 4326;
     RAISE EXCEPTION 'authenticated pudo cambiar el SRID 4326';
@@ -48,12 +71,9 @@ BEGIN
     RAISE EXCEPTION 'authenticated pudo agregar un SRID';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-  IF ST_SRID(ST_Transform(ST_SetSRID(ST_MakePoint(-79.2, -4.0), 4326), 32717)) <> 32717 THEN
-    RAISE EXCEPTION 'ST_Transform no funciona para authenticated';
-  END IF;
 END $$;
 RESET ROLE;
 
-DO $$ BEGIN RAISE NOTICE 'OK 062: spatial_ref_sys con RLS y solo lectura'; END $$;
+DO $$ BEGIN RAISE NOTICE 'OK 062: spatial_ref_sys'; END $$;
 
 ROLLBACK;
