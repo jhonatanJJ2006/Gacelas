@@ -48,3 +48,9 @@ afterEach(() => {
 HTMLCanvasElement.prototype.getContext = vi.fn(
   () => null
 ) as unknown as HTMLCanvasElement['getContext']
+
+// jsdom 31.3 empezó a traer window.matchMedia, que nunca coincide con ninguna
+// consulta, y la interfaz pasaba a creer que la ventana es de teléfono. Las pruebas
+// se escribieron para jsdom sin matchMedia: se quita aquí y las pruebas que
+// necesitan un ancho concreto lo simulan con vi.stubGlobal('matchMedia', ...).
+delete (window as { matchMedia?: unknown }).matchMedia
