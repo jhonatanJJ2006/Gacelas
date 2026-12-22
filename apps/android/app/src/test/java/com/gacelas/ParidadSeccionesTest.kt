@@ -109,7 +109,7 @@ class ParidadSeccionesTest {
     @Test fun ajustes() {
         compose.setContent {
             GacelasTheme {
-                AjustesContenido(Ajustes(), "1.0.0", {}, {}, {}, {}, {}, {}, {}, mapaOffline = {}, cabecera = { Text("Jhona • Gacela Intermedia • Sede Loja • 42 km totales") })
+                AjustesContenido(Ajustes(), "1.0.0", {}, {}, {}, {}, {}, {}, {}, mapaOffline = {}, cabecera = { Text("Jhona · @jhona · 42 km · Editar perfil") })
             }
         }
         compose.onRoot().captureRoboImage("$dir/paridad/ajustes.png")

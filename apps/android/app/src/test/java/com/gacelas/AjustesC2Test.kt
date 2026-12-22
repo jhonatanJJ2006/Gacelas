@@ -29,13 +29,15 @@ class AjustesC2Test {
     @Test fun privacidad() {
         compose.setContent { GacelasTheme { com.gacelas.ajustes.PrivacidadUbicacionScreen(onAtras = {}) } }
         compose.onNodeWithText("ZONA OCULTA").assertExists()
-        compose.onNodeWithText("SEGUIDORES").assertExists()
+        compose.onNodeWithTag("visibilidad-seguidores").assertExists()
+        compose.onNodeWithText("Ocultar ubicación de casa").assertExists()
         captureScreenRoboImage("$dir/ajustes/privacidad-c2.png")
     }
 
     @Test fun notificaciones() {
         compose.setContent { GacelasTheme { com.gacelas.ajustes.ConfiguracionNotificacionesScreen(onAtras = {}) } }
         compose.onNodeWithText("Amigos en vivo").assertExists()
+        compose.onNodeWithTag("ejemplo-aviso").assertExists()
         captureScreenRoboImage("$dir/ajustes/notificaciones-c2.png")
     }
 
