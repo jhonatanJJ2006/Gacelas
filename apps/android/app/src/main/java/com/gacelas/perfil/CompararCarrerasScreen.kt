@@ -36,8 +36,10 @@ import com.gacelas.ui.theme.GType
 fun CompararCarrerasScreen(onAtras: () -> Unit) {
     val carreras = carrerasState().value.sortedByDescending { it.inicioMs }
     val m = ajustesState().value.unidadesMetricas
-    var ida by remember(carreras) { mutableStateOf(carreras.getOrNull(0)?.id.orEmpty()) }
-    var idb by remember(carreras) { mutableStateOf(carreras.getOrNull(1)?.id ?: carreras.getOrNull(0)?.id.orEmpty()) }
+    // Desde el detalle de una carrera llega la carrera A; la B es la mas reciente que no sea ella.
+    val pedida = remember { CarreraAComparar.id.also { CarreraAComparar.id = null } }
+    var ida by remember(carreras) { mutableStateOf(pedida?.takeIf { p -> carreras.any { it.id == p } } ?: carreras.getOrNull(0)?.id.orEmpty()) }
+    var idb by remember(carreras) { mutableStateOf(carreras.firstOrNull { it.id != ida }?.id ?: carreras.getOrNull(0)?.id.orEmpty()) }
     Column(Modifier.fillMaxSize().testTag("comparar-carreras")) {
         EncabezadoAtras("Comparar carreras", onAtras)
         if (carreras.size < 2) {

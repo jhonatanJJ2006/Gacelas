@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { formatearMs, formatearRitmo, Unidades } from '../../../shared/lib/geo'
 import { useActividad } from '../application/estado'
 import { useIdentidad } from '../../identidad/api'
@@ -27,10 +27,12 @@ export function CompararCarreras() {
   const carreras = useActividad((s) => s.carreras)
   const m = useIdentidad((s) => s.ajustes.unidadesMetricas)
   const orden = useMemo(() => [...carreras].sort((a, b) => b.inicioMs - a.inicioMs), [carreras])
-  const [ida, setA] = useState<string | null>(null)
+  // Desde el detalle de una carrera llega ?a=id para compararla con la anterior.
+  const [params] = useSearchParams()
+  const [ida, setA] = useState<string | null>(() => params.get('a'))
   const [idb, setB] = useState<string | null>(null)
   const aId = ida ?? orden[0]?.id ?? ''
-  const bId = idb ?? orden[1]?.id ?? orden[0]?.id ?? ''
+  const bId = idb ?? orden.find((c) => c.id !== aId)?.id ?? orden[0]?.id ?? ''
   const a = orden.find((c) => c.id === aId)
   const b = orden.find((c) => c.id === bId)
   const la = a ? ladoComparacion(a) : null
