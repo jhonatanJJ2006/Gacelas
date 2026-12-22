@@ -48,6 +48,7 @@ Todas las tablas tienen Row Level Security activo.
 - `profiles`: lectura publica (nombre y usuario para el feed); cada uno edita solo el suyo.
 - `routes` publicas y `events`: lectura publica (sin sesion tambien).
 - `post_likes` y `post_comments`: lectura para usuarios con sesion.
+- `spatial_ref_sys` (la crea PostGIS en `public`): desde la migracion 062 tiene RLS con una sola politica de lectura y anon y authenticated no pueden escribir en ella. PostGIS la lee con el rol de quien consulta, por eso la lectura sigue abierta. Si al aplicar 062 aparece un WARNING de que el rol no es dueno de la tabla, el aviso `rls_disabled_in_public` del asesor de seguridad sigue abierto: hay que pedir a soporte de Supabase que activen RLS en esa tabla o que quiten la escritura a anon y authenticated.
 
 ## Esquemas por contexto (F7)
 
@@ -223,4 +224,4 @@ El cliente Android no lleva secreto ni se configura en Supabase: la app pide el 
 
 ## Google Maps
 
-La clave "Gacelas Maps" necesita Maps JavaScript API, Maps SDK for Android y Geocoding API. Conviene restringirla: por referente HTTP para la web y por paquete `com.gacelas` mas SHA-1 para Android (o usar dos claves). El estilo oscuro sigue `docs/DESIGN.md` (carreteras #374151, parques #064E3B, agua #1E3A8A y trazado naranja #F59E0B).
+La clave "Gacelas Maps" solo la usa la web (`VITE_GOOGLE_MAPS_API_KEY`), y va dentro del JavaScript que descarga el navegador: cualquiera puede verla, asi que lo que la protege son sus restricciones. Android usa MapLibre y no necesita clave; la direccion aproximada sale de Nominatim en la web y del Geocoder del telefono en Android. En Google Cloud la clave debe quedar con restriccion de aplicacion "Sitios web" (los dominios publicados de la web y `http://localhost:5173/*` para desarrollo) y restriccion de API solo a Maps JavaScript API. El estilo oscuro sigue `docs/DESIGN.md` (carreteras #374151, parques #064E3B, agua #1E3A8A y trazado naranja #F59E0B).
