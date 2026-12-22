@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.combine
 @Composable
 fun FeedScreen(
     onEventos: () -> Unit, onEnVivo: () -> Unit = {}, onClubes: (() -> Unit)? = null, onEvento: (String) -> Unit = { onEventos() },
-    onClub: (String) -> Unit = {}, onNotificaciones: (() -> Unit)? = null,
+    onClub: (String) -> Unit = {}, onNotificaciones: (() -> Unit)? = null, onCorredores: (() -> Unit)? = null,
 ) {
     val alcance = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
@@ -103,6 +103,7 @@ fun FeedScreen(
         onEvento = onEvento,
         onClub = onClub,
         onNotificaciones = onNotificaciones,
+        onCorredores = onCorredores,
     )
 }
 

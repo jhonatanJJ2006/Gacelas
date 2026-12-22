@@ -38,6 +38,7 @@ object Destinos {
 
     const val CREAR_RUTA = "rutas/crear"
     const val CLUBES = "comunidad/clubes"
+    const val CORREDORES = "comunidad/corredores"
     const val DETALLE_CLUB = "comunidad/clubes/{id}"
     fun detalleClub(id: String) = "comunidad/clubes/$id"
     const val EVENTO_EN_VIVO = "comunidad/eventos/{id}/en-vivo"
@@ -78,7 +79,7 @@ object Destinos {
 
     val todas = acceso + conBarraInferior + listOf(
         CORRER, CARRERA_EN_CURSO, CRONOMETRO, RESUMEN,
-        BUSCADOR_RUTAS, NAVEGACION, DETALLE_EVENTO, EN_VIVO, DETALLE_EN_VIVO, DETALLE_RUTA, CREAR_RUTA, CLUBES, DETALLE_CLUB, EVENTO_EN_VIVO,
+        BUSCADOR_RUTAS, NAVEGACION, DETALLE_EVENTO, EN_VIVO, DETALLE_EN_VIVO, DETALLE_RUTA, CREAR_RUTA, CLUBES, CORREDORES, DETALLE_CLUB, EVENTO_EN_VIVO,
         EDITAR_PERFIL, AVATAR, LOGROS,
         SEMANA, PASOS, CLIMA, MAPA_SEGURIDAD,
         AJUSTES, PRIVACIDAD, CONFIG_NOTIFICACIONES, NOTIFICACIONES, BRUJULA, MAPAS_OFFLINE,
