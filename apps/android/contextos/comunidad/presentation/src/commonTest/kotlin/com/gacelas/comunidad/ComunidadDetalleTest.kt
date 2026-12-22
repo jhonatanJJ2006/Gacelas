@@ -131,6 +131,7 @@ class ComunidadDetalleTest {
             override suspend fun aprobar(id: String, usuario: String) { hechos += "aprobar:$usuario"; miembros[1] = miembros[1].copy(activo = true) }
             override suspend fun cambiarRol(id: String, usuario: String, rol: RolClub) { hechos += "rol:$usuario:$rol" }
             override suspend fun publicar(id: String, texto: String) { hechos += "post:$texto" }
+            override suspend fun borrarPost(postId: String) { hechos += "borrar:$postId" }
             override suspend fun salir(id: String, usuario: String?) { error("sin red") }
         }
         val vm = DetalleClubViewModel("c", fuente)
@@ -143,8 +144,10 @@ class ComunidadDetalleTest {
         vm.escribir("Hola"); vm.publicar { avisos += it }
         assertEquals("", vm.texto.value)
         vm.accionPrincipal { avisos += it }
-        assertEquals(listOf("aprobar:u2", "rol:u2:admin", "post:Hola"), hechos)
-        assertEquals(listOf("Solicitud aprobada", "Rol actualizado", "Publicado", "sin red"), avisos)
+        vm.borrarPost("p1") { avisos += it }
+        vm.expulsar("u2") { avisos += it }
+        assertEquals(listOf("aprobar:u2", "rol:u2:admin", "post:Hola", "borrar:p1"), hechos)
+        assertEquals(listOf("Solicitud aprobada", "Rol actualizado", "Publicado", "sin red", "Publicación borrada", "sin red"), avisos)
         assertNull(DetalleClubViewModel("c", null).estado.value.club)
     }
 

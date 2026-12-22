@@ -53,6 +53,8 @@ interface ClubesRepository {
     suspend fun cambiarRol(id: String, usuario: String, rol: RolClub) {}
     suspend fun posts(id: String): List<PostClub> = emptyList()
     suspend fun publicar(id: String, texto: String) {}
+    /** Borra una publicacion del muro (la autora o un admin; la RLS lo comprueba). */
+    suspend fun borrarPost(postId: String) {}
     suspend fun eventos(id: String): List<Evento> = emptyList()
     suspend fun evento(id: String): Evento? = null
     suspend fun estadoEvento(id: String): EstadoEvento? = null

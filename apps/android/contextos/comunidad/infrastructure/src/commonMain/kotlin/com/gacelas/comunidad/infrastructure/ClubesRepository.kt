@@ -131,8 +131,10 @@ class SupabaseClubesRepository(private val backend: Backend, val uid: suspend ()
     override suspend fun posts(id: String): List<PostClub> = runCatching {
         val filas = backend.select("club_posts", mapOf("club_id" to id), "created_at", descendente = true)
         val nombres = filas.mapNotNull { it.texto("user_id") }.distinct().associateWith { nombre(it) }
-        filas.map { PostClub(it.texto("id").orEmpty(), it.texto("user_id").orEmpty(), nombres[it.texto("user_id")] ?: "Corredor", it.texto("body").orEmpty()) }
+        filas.map { PostClub(it.texto("id").orEmpty(), it.texto("user_id").orEmpty(), nombres[it.texto("user_id")] ?: "Corredor", it.texto("body").orEmpty(), it.texto("created_at")?.let(com.gacelas.data.remoto.FechaIso::leer)) }
     }.getOrDefault(emptyList())
+
+    override suspend fun borrarPost(postId: String) { backend.delete("club_posts", mapOf("id" to postId)) }
 
     override suspend fun publicar(id: String, texto: String) {
         val yo = uid() ?: return

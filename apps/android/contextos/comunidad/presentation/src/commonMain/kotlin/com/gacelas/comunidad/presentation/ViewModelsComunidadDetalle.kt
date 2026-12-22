@@ -359,6 +359,8 @@ class DetalleClubViewModel(private val id: String, private val fuente: ClubesRep
     }
     fun aprobar(usuario: String, onAviso: (String) -> Unit) = intentar("Solicitud aprobada", onAviso) { it.aprobar(id, usuario) }
     fun rechazar(usuario: String, onAviso: (String) -> Unit) = intentar("Solicitud rechazada", onAviso) { it.salir(id, usuario) }
+    fun expulsar(usuario: String, onAviso: (String) -> Unit) = intentar("Miembro expulsado", onAviso) { it.salir(id, usuario) }
+    fun borrarPost(postId: String, onAviso: (String) -> Unit) = intentar("Publicación borrada", onAviso) { it.borrarPost(postId) }
     fun alternarAdmin(m: MiembroClub, onAviso: (String) -> Unit) =
         intentar("Rol actualizado", onAviso) { it.cambiarRol(id, m.usuarioId, if (m.rol == RolClub.admin) RolClub.member else RolClub.admin) }
     fun publicar(onAviso: (String) -> Unit) {

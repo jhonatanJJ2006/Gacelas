@@ -123,7 +123,7 @@ data class BorradorClub(
 
 data class MiembroClub(val usuarioId: String, val nombre: String, val rol: RolClub, val activo: Boolean)
 
-data class PostClub(val id: String, val usuarioId: String, val nombre: String, val texto: String)
+data class PostClub(val id: String, val usuarioId: String, val nombre: String, val texto: String, val creadoMs: Long? = null)
 
 data class EstadoEvento(val inscritos: Int, val enEspera: Int, val cupo: Int?, val miEstado: String?, val miPosicion: Int?)
 
