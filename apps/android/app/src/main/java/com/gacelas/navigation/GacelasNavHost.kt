@@ -102,6 +102,12 @@ fun GacelasNavHost(
     if (rutaInicial != null && rutaInicial != inicio) {
         LaunchedEffect(rutaInicial) { nav.navigate(rutaInicial) }
     }
+    // Enlace del correo para crear una contrasena nueva: abre esa pantalla con o sin sesion.
+    val recuperacion by com.gacelas.acceso.RecuperacionPendiente.enlace.collectAsState()
+    LaunchedEffect(recuperacion) {
+        if (recuperacion != null && nav.currentDestination?.route != Destinos.NUEVA_CONTRASENA)
+            runCatching { nav.navigate(Destinos.NUEVA_CONTRASENA) { launchSingleTop = true } }
+    }
     // Destino pedido desde la notificacion de la carrera (abrir carrera en curso o resumen).
     if (sesionActiva != false) {
         val pendiente by com.gacelas.tracking.DestinoPendiente.valor.collectAsState()
@@ -154,6 +160,12 @@ private fun NavGraphBuilder.accesoGraph(nav: NavHostController) {
         )
     }
     composable(Destinos.RECUPERAR_CONTRASENA) { RecuperarContrasenaScreen(onAtras = { nav.atras() }) }
+    composable(Destinos.NUEVA_CONTRASENA) {
+        com.gacelas.acceso.NuevaContrasenaScreen(
+            onListo = nav::entrarApp,
+            onPedirOtro = { nav.navigate(Destinos.RECUPERAR_CONTRASENA) { popUpTo(Destinos.NUEVA_CONTRASENA) { inclusive = true } } },
+        )
+    }
     composable(Destinos.PERMISOS_UBICACION) { PermisosUbicacionScreen(onPermitir = nav::entrarApp, onMasTarde = nav::entrarApp) }
 }
 

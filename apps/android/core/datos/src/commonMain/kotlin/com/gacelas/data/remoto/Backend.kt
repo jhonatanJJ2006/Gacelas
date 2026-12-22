@@ -6,6 +6,7 @@ import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.parseSessionFromFragment
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
@@ -35,6 +36,13 @@ interface Backend {
     /** Devuelve el usuario si quedo con sesion, o null si debe confirmar el correo. */
     suspend fun registrar(email: String, password: String, datos: JsonObject): UsuarioRemoto?
     suspend fun recuperarContrasena(email: String)
+    /**
+     * Abre la sesion que trae el enlace del correo de recuperacion (fragmento con type=recovery).
+     * Devuelve el usuario, o null si el enlace no es de recuperacion o ya no sirve.
+     */
+    suspend fun abrirEnlaceRecuperacion(url: String): UsuarioRemoto? = null
+    /** Cambia la contrasena de la sesion abierta (la que abrio el enlace de recuperacion). */
+    suspend fun cambiarContrasena(password: String): Unit = throw ErrorRemoto("No se pudo cambiar la contraseña")
     suspend fun entrarConIdTokenGoogle(idToken: String, nonce: String?): UsuarioRemoto
     /** Sign in with Apple (iOS): ID token de AuthenticationServices con el nonce original. */
     suspend fun entrarConIdTokenApple(idToken: String, nonce: String?): UsuarioRemoto =
@@ -144,7 +152,24 @@ class SupabaseBackend(url: String, clave: String) : Backend {
         cliente.auth.currentSessionOrNull()?.user?.let(::aUsuario)
     }
 
-    override suspend fun recuperarContrasena(email: String) = remoto { cliente.auth.resetPasswordForEmail(email) }
+    override suspend fun recuperarContrasena(email: String) = remoto {
+        cliente.auth.resetPasswordForEmail(email, redirectUrl = EnlaceRecuperacion.URL)
+    }
+
+    override suspend fun abrirEnlaceRecuperacion(url: String): UsuarioRemoto? {
+        val fragmento = EnlaceRecuperacion.fragmento(url) ?: return null
+        return remoto {
+            val sesion = cliente.auth.parseSessionFromFragment(fragmento)
+            val usuario = cliente.auth.retrieveUser(sesion.accessToken)
+            cliente.auth.importSession(sesion.copy(user = usuario))
+            aUsuario(usuario)
+        }
+    }
+
+    override suspend fun cambiarContrasena(password: String) = remoto {
+        cliente.auth.updateUser { this.password = password }
+        Unit
+    }
 
     override suspend fun entrarConIdTokenGoogle(idToken: String, nonce: String?) = remoto {
         cliente.auth.signInWith(IDToken) {
