@@ -25,7 +25,7 @@ data class BorradorEvento(
 val HORAS_RAPIDAS = listOf("05:30", "06:00", "06:30", "07:00")
 val DISTANCIAS_RAPIDAS = listOf(5, 10, 21, 42)
 
-private val DIAS_CORTOS = listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM")
+private val DIAS_EVENTO = listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM")
 
 data class DiaElegible(val fecha: String, val dia: String, val numero: Int)
 
@@ -34,7 +34,7 @@ fun diasProximos(ahoraMs: Long, n: Int = 7, zona: TimeZone = Fechas.zona()): Lis
     val hoy: LocalDate = Fechas.fecha(ahoraMs, zona)
     return (0 until n).map { i ->
         val d = hoy.plus(DatePeriod(days = i))
-        DiaElegible(d.toString(), DIAS_CORTOS[d.dayOfWeek.ordinal], d.dayOfMonth)
+        DiaElegible(d.toString(), DIAS_EVENTO[d.dayOfWeek.ordinal], d.dayOfMonth)
     }
 }
 
