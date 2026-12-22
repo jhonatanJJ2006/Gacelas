@@ -117,6 +117,16 @@ describe('ajustes', () => {
     expect(useIdentidad.getState().ajustes.notifEventos).toBe(false)
   })
 
+  it('mapas offline en la web explica que la descarga es en Android y enlaza la app', async () => {
+    renderRuta('/ajustes/mapas-offline')
+    expect(await screen.findByText('Sin señal, en Android')).toBeInTheDocument()
+    expect(screen.getByTestId('pasos-offline').querySelectorAll('li')).toHaveLength(3)
+    expect(screen.getByTestId('descargar-app-android')).toHaveAttribute(
+      'href',
+      'https://github.com/jhonatanJJ2006/Gacelas/releases/latest'
+    )
+  })
+
   it('privacidad: radios sugeridos y actividades', async () => {
     renderRuta('/ajustes/privacidad')
     await userEvent.click(await screen.findByRole('button', { name: '1 km' }))

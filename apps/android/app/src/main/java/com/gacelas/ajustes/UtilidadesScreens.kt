@@ -42,17 +42,3 @@ import com.gacelas.ui.theme.GColors
 import com.gacelas.ui.theme.GType
 import kotlin.math.roundToInt
 
-/** Mapas offline C2: almacenamiento usado y la tarjeta de descarga del mapa de Loja. */
-@Composable
-fun MapasOfflineScreen(onAtras: () -> Unit) {
-    PantallaConEncabezado("Mapas offline", onAtras) {
-        Column(Modifier.fillMaxWidth().clip(FormaC2).background(GColors.C2Card).border(1.dp, GColors.C2Linea, FormaC2).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            EtiquetaC2("Almacenamiento")
-            Text("Los mapas descargados se guardan en el teléfono y sirven para correr sin señal.", style = GType.bodySm, color = GColors.C2Muted)
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(GColors.C2S2))
-        }
-        EtiquetaC2("Descargados", Modifier.padding(top = 8.dp))
-        MapaOfflineAjuste()
-        Text("Consejo: descarga la zona antes de salir a rutas de montaña como Podocarpus o Villonaco.", style = GType.bodySm, color = GColors.C2Muted)
-    }
-}
