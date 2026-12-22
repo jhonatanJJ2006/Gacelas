@@ -65,7 +65,13 @@ data class ImagenClub(val id: String, val url: String, val enlace: String? = nul
 
 enum class TipoNotificacion { Like, Comentario, Seguidor, Evento, EnVivo, Racha, Reporte, Logro, Pago, Club }
 
-data class Notificacion(val id: String, val tipo: TipoNotificacion, val usuario: String, val mensaje: String, val tiempo: String, val leida: Boolean, val link: String? = null)
+data class Notificacion(
+    val id: String, val tipo: TipoNotificacion, val usuario: String, val mensaje: String, val tiempo: String, val leida: Boolean, val link: String? = null,
+    /** Momento del aviso (created_at), para agruparlo por dia. */
+    val creadoMs: Long? = null,
+    /** Quien lo genero (actor_id), por ejemplo para seguir de vuelta. */
+    val actorId: String? = null,
+)
 
 enum class RolClub(val etiqueta: String) { owner("Fundador"), admin("Admin"), member("Miembro") }
 
@@ -123,7 +129,7 @@ data class BorradorClub(
 
 data class MiembroClub(val usuarioId: String, val nombre: String, val rol: RolClub, val activo: Boolean)
 
-data class PostClub(val id: String, val usuarioId: String, val nombre: String, val texto: String)
+data class PostClub(val id: String, val usuarioId: String, val nombre: String, val texto: String, val creadoMs: Long? = null)
 
 data class EstadoEvento(val inscritos: Int, val enEspera: Int, val cupo: Int?, val miEstado: String?, val miPosicion: Int?)
 
@@ -206,3 +212,13 @@ fun nivelCorredor(km: Double): String = when {
 data class ComentarioFeed(val id: String, val autorId: String, val autor: String, val texto: String)
 
 enum class FiltroFeed(val etiqueta: String) { Todos("Para ti"), Siguiendo("Siguiendo"), Comunidad("Comunidad"), Mias("Mis carreras") }
+
+/** Corredor que aparece en Buscar corredores (columnas publicas de profiles, igual que la web). */
+data class CorredorPublico(
+    val id: String,
+    val nombre: String,
+    val username: String,
+    val foto: String? = null,
+    val ubicacion: String = "",
+    val frase: String = "",
+)

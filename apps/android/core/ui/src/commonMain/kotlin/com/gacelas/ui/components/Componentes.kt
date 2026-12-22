@@ -282,8 +282,9 @@ fun FilaAjuste(
 ) {
     val m = Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }
     Row(m.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(4.dp)).background(GColors.C2S2), contentAlignment = Alignment.Center) {
-            Icon(icono, contentDescription = null, tint = colorIcono, modifier = Modifier.size(18.dp))
+        // Icono en su cuadro del mismo color, como en los Ajustes C2 (rediseño de diciembre).
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(colorIcono.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Icon(icono, contentDescription = null, tint = colorIcono, modifier = Modifier.size(19.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

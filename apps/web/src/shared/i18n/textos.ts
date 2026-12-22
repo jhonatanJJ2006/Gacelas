@@ -52,6 +52,16 @@ const EN: Record<string, string> = {
   'Cuenta regresiva de inicio': 'Start countdown',
   'Sin cuenta': 'No countdown',
   'Cambiar tema': 'Change theme',
+  'Tu cuenta': 'Your account',
+  'Al correr': 'While running',
+  'Unidades de distancia': 'Distance units',
+  'Ritmo objetivo': 'Target pace',
+  'Cuenta regresiva': 'Countdown',
+  App: 'App',
+  'Mapas sin conexión': 'Offline maps',
+  'Carreras por semana': 'Runs per week',
+  'Para mantener tu racha': 'To keep your streak',
+  Ayuda: 'Help',
 }
 
 /** Devuelve el texto en el idioma pedido. Si no hay traduccion, se queda el espanol. */

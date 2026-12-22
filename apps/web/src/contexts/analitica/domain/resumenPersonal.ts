@@ -31,6 +31,10 @@ export interface ReportePersonal {
   mejores: { masLargaKm: number; mejorRitmoSegKm: number | null; masDesnivelM: number }
   racha: { actual: number; mejor: number }
   serie: { etiqueta: string; km: number }[]
+  /** Km del periodo anterior en las mismas posiciones que [serie] (lunes con lunes, mes con mes). */
+  seriePrevia: number[]
+  /** Cuando se hizo cada mejor marca (inicio de la carrera, ms); null si no hay. */
+  cuandoMejores: { masLarga: number | null; mejorRitmo: number | null; masDesnivel: number | null }
   rutasFavoritas: { id: string; nombre: string; veces: number }[]
 }
 
@@ -107,25 +111,31 @@ export function reportePersonal(
   const actual = totales(actuales)
   const previo = totales(en(pDesde, pHasta))
 
-  const serie: ReportePersonal['serie'] = []
-  if (periodo === 'anio') {
-    const y = new Date(desde).getFullYear()
-    for (let m = 0; m < 12; m++) {
-      const a = new Date(y, m, 1).getTime()
-      const b = new Date(y, m + 1, 1).getTime()
-      serie.push({ etiqueta: MESES[m], km: totales(en(a, b)).km })
+  const serieDe = (ini: number, fin: number): ReportePersonal['serie'] => {
+    const lista: ReportePersonal['serie'] = []
+    if (periodo === 'anio') {
+      const y = new Date(ini).getFullYear()
+      for (let m = 0; m < 12; m++) {
+        const a = new Date(y, m, 1).getTime()
+        const b = new Date(y, m + 1, 1).getTime()
+        lista.push({ etiqueta: MESES[m], km: totales(en(a, b)).km })
+      }
+      return lista
     }
-  } else {
-    for (let t = desde, i = 0; t < hasta; i++) {
+    for (let t = ini, i = 0; t < fin; i++) {
       const sig = new Date(t)
       sig.setDate(sig.getDate() + 1)
-      serie.push({
+      lista.push({
         etiqueta: periodo === 'semana' ? DIAS[i] : String(new Date(t).getDate()),
         km: totales(en(t, sig.getTime())).km,
       })
       t = inicioDia(sig.getTime())
     }
+    return lista
   }
+  const serie = serieDe(desde, hasta)
+  const previa = serieDe(pDesde, pHasta).map((x) => x.km)
+  const seriePrevia = serie.map((_, i) => previa[i] ?? 0)
 
   const veces = new Map<string, { id: string; nombre: string; veces: number }>()
   for (const c of actuales) {
@@ -137,6 +147,8 @@ export function reportePersonal(
   }
 
   const conKm = actuales.filter((c) => c.distanciaKm >= 1)
+  const mayor = (lista: CarreraGuardada[], valor: (c: CarreraGuardada) => number) =>
+    lista.length ? lista.reduce((a, b) => (valor(b) > valor(a) ? b : a)).inicioMs : null
   const r = calcularRacha(carreras, Math.min(refMs, hasta - 1))
   return {
     periodo,
@@ -155,6 +167,12 @@ export function reportePersonal(
     },
     racha: { actual: r.diaria, mejor: r.mejorDiaria },
     serie,
+    seriePrevia,
+    cuandoMejores: {
+      masLarga: mayor(actuales, (c) => c.distanciaKm),
+      mejorRitmo: mayor(conKm, (c) => -c.segundos / c.distanciaKm),
+      masDesnivel: mayor(actuales, (c) => c.desnivelM),
+    },
     rutasFavoritas: [...veces.values()].sort((a, b) => b.veces - a.veces).slice(0, 5),
   }
 }
@@ -187,7 +205,7 @@ export function textoCompartir(rep: ReportePersonal): string {
       ? ''
       : ` (${rep.variacionKm >= 0 ? '+' : ''}${rep.variacionKm}% vs. periodo anterior)`
   return [
-    `Mi ${NOMBRE_PERIODO[rep.periodo].toLowerCase()} en Runcity: ${decimal(rep.actual.km)} km${v}`,
+    `Mi ${NOMBRE_PERIODO[rep.periodo].toLowerCase()} en Gacelas: ${decimal(rep.actual.km)} km${v}`,
     `${rep.actual.carreras} carreras, ${duracionTexto(rep.actual.segundos)}, ritmo ${ritmoTexto(rep.actual.ritmoSegKm)} /km`,
     `Racha: ${rep.racha.actual} días`,
   ].join('\n')

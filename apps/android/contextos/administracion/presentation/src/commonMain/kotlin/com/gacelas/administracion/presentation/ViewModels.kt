@@ -73,6 +73,9 @@ abstract class SeccionViewModel<T> : ViewModel() {
 
     fun limpiarMensaje() { _mensaje.value = null }
 
+    /** Muestra un aviso de una accion que no pasa por esta seccion (por ejemplo, borrar una publicacion). */
+    fun avisar(texto: String) { _mensaje.value = texto }
+
     /** Recarga sin pasar por "cargando" (refresco periodico); si falla se queda lo anterior. */
     fun refrescar() {
         if (_estado.value !is Carga.Listo) return
@@ -289,4 +292,39 @@ class EstadisticasAdminViewModel(
     }
 
     fun elegir(r: RangoEstadisticas) { _rango.value = r; recargar() }
+}
+
+/** Lo que el Inicio lee ademas de las metricas: saludo, 14 dias de cifras, eventos y pagos por revisar. */
+data class ExtrasInicio(
+    val nombre: String?,
+    val serie: List<com.gacelas.administracion.domain.DiaEstadistica>?,
+    val eventos: List<EventoAdmin>,
+    val pagos: List<com.gacelas.administracion.domain.ComprobanteAdmin>,
+)
+
+/** Cada parte se pide por separado: si una falla, el Inicio sigue y esa parte lo dice (sin inventar datos). */
+class InicioAdminViewModel(
+    private val repo: AdminRepositorio,
+    private val hoy: () -> LocalDate = { Clock.System.todayIn(TimeZone.of("America/Guayaquil")) },
+) : SeccionViewModel<ExtrasInicio>() {
+    init { recargar() }
+
+    private suspend fun <R> oNulo(bloque: suspend () -> R): R? = try {
+        bloque()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    override suspend fun cargar(): ExtrasInicio {
+        val hasta = hoy()
+        val desde = hasta.minus(DatePeriod(days = 13))
+        return ExtrasInicio(
+            nombre = oNulo { repo.nombreActual() },
+            serie = oNulo { repo.estadisticas(desde.toString(), hasta.toString()).serie },
+            eventos = oNulo { repo.eventos() }.orEmpty(),
+            pagos = oNulo { repo.comprobantes("pendiente") }.orEmpty(),
+        )
+    }
 }

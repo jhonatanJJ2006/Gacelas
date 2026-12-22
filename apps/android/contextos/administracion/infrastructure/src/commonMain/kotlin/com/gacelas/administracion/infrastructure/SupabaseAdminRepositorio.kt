@@ -25,6 +25,9 @@ import com.gacelas.administracion.domain.RutaAdmin
 import com.gacelas.administracion.domain.UsuarioAdmin
 import com.gacelas.data.remoto.Backend
 import com.gacelas.administracion.domain.PerfilEditable
+import com.gacelas.administracion.domain.PublicacionAdmin
+import com.gacelas.administracion.domain.RachaAdmin
+import com.gacelas.administracion.domain.RachasAdmin
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -53,6 +56,12 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
         if (backend.rpc("is_admin", vacio).esVerdadero()) return RolAdmin.Admin
         if (backend.rpc("es_moderador", vacio).esVerdadero()) return RolAdmin.Moderador
         return null
+    }
+
+    override suspend fun nombreActual(): String? {
+        val id = backend.usuarioActual()?.id ?: return null
+        val f = backend.select("profiles", mapOf("id" to id)).firstOrNull() ?: return null
+        return f.texto("full_name")?.takeIf { it.isNotBlank() } ?: f.texto("username")
     }
 
     override suspend fun metricas(): MetricasAdmin {
@@ -116,6 +125,8 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 pagoNumeroCuenta = it.texto("pago_numero_cuenta").orEmpty(),
                 pagoTitular = it.texto("pago_titular").orEmpty(),
                 pagoIdentificacion = it.texto("pago_identificacion").orEmpty(),
+                oficial = (it["is_official"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                fuenteUrl = it.texto("source_url").orEmpty(),
             )
         }
 
@@ -139,6 +150,9 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 "pago_numero_cuenta" to datoPago(e, e.pagoNumeroCuenta),
                 "pago_titular" to datoPago(e, e.pagoTitular),
                 "pago_identificacion" to datoPago(e, e.pagoIdentificacion),
+                // Evento oficial (061): el enlace de origen solo se guarda si es oficial.
+                "is_official" to JsonPrimitive(e.oficial),
+                "source_url" to (if (e.oficial) e.fuenteUrl.trim().ifBlank { null }?.let(::JsonPrimitive) ?: JsonNull else JsonNull),
             ),
         )
         if (e.id != null) backend.update("events", fila, mapOf("id" to e.id!!)) else backend.insert("events", listOf(fila))
@@ -149,6 +163,13 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
             it.texto("id").orEmpty(), it.texto("name").orEmpty(), it.decimal("distance_km"), it.texto("difficulty").orEmpty(),
             descripcion = it.texto("description").orEmpty(), desnivelM = it.decimal("elevation_m").toInt(),
             publica = (it["is_public"] as? JsonPrimitive)?.booleanOrNull ?: true,
+            oficial = (it["is_official"] as? JsonPrimitive)?.booleanOrNull ?: false,
+            trazado = (it["path"] as? JsonArray).orEmpty().mapNotNull { p ->
+                val o = p as? JsonObject ?: return@mapNotNull null
+                val lat = (o["lat"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                val lng = (o["lng"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                com.gacelas.administracion.domain.PuntoGeo(lat, lng)
+            },
         )
     }
 
@@ -161,10 +182,14 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
                 "elevation_m" to JsonPrimitive(r.desnivelM),
                 "description" to JsonPrimitive(r.descripcion.trim()),
                 "is_public" to JsonPrimitive(r.publica),
-            ),
+                "is_official" to JsonPrimitive(r.oficial),
+            ) + (
+                // Solo las rutas sin autor pueden ser oficiales (routes_official_check, 022), como en la web.
+                if (r.oficial) mapOf("author_id" to JsonNull, "origin" to JsonPrimitive("oficial")) else emptyMap()
+                ),
         )
         if (r.id.isNotBlank()) backend.update("routes", fila, mapOf("id" to r.id))
-        else backend.insert("routes", listOf(JsonObject(fila + mapOf("origin" to JsonPrimitive("dibujada"), "path" to JsonArray(emptyList())))))
+        else backend.insert("routes", listOf(JsonObject(mapOf("origin" to JsonPrimitive("dibujada"), "path" to JsonArray(emptyList())) + fila)))
     }
 
     override suspend fun archivarRuta(id: String, archivar: Boolean) =
@@ -327,6 +352,32 @@ class SupabaseAdminRepositorio(private val backend: Backend) : AdminRepositorio 
         creadoEn = o.texto("created_at").orEmpty(), suspendidoEn = o.texto("suspended_at"), rol = RolAdmin.desde(o.texto("role")),
         carreras = o.entero("carreras"), km = o.decimal("km"),
     )
+
+    override suspend fun feed(): List<PublicacionAdmin> =
+        backend.rpc("feed_comunidad", JsonObject(mapOf("p_limite" to JsonPrimitive(20)))).filas().map { p ->
+            val km = p.decimal("distance_meters") / 1000
+            val seg = p.decimal("duration_seconds")
+            val foto = (p["images"] as? JsonArray)?.firstOrNull()?.let { (it as? JsonPrimitive)?.contentOrNull }
+            PublicacionAdmin(
+                id = p.texto("id").orEmpty(), usuarioId = p.texto("user_id").orEmpty(), autor = p.texto("autor").orEmpty(),
+                titulo = p.texto("title").orEmpty(), inicio = p.texto("start_time").orEmpty(), km = km,
+                ritmoSeg = if (km > 0 && seg > 0) (seg / km).toInt() else null, likes = p.entero("likes_count").toInt(),
+                imagen = foto?.let { if (it.startsWith("http")) it else backend.urlPublica("post-images", it) },
+            )
+        }
+
+    override suspend fun rachas(): RachasAdmin {
+        val o = backend.rpc("admin_rachas", vacio) as? JsonObject ?: return RachasAdmin(emptyList(), emptyList())
+        fun lista(k: String) = (o[k] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.map {
+            RachaAdmin(
+                id = it.texto("id").orEmpty(), nombre = it.texto("nombre").orEmpty(), usuario = it.texto("usuario").orEmpty(),
+                avatarUrl = it.texto("avatar_url"), actual = it.entero("actual").toInt(), mejor = it.entero("mejor").toInt(), ultima = it.texto("ultima"),
+            )
+        }
+        return RachasAdmin(lista("vigentes"), lista("en_riesgo"))
+    }
+
+    override suspend fun borrarPublicacion(id: String) = backend.delete("activities", mapOf("id" to id))
 
     private fun reporte(o: JsonObject) = ReporteAdmin(
         id = o.texto("id").orEmpty(), tipo = o.texto("target_type").orEmpty(), objetivoId = o.texto("target_id").orEmpty(),

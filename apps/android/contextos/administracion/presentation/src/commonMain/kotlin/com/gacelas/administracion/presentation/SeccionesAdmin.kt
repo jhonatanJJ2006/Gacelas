@@ -2,7 +2,10 @@ package com.gacelas.administracion.presentation
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,8 +72,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 
-/** Cada cuanto se refresca el mapa del Resumen (0 = sin refresco, para pruebas y capturas). */
-val LocalRefrescoAdminMs = staticCompositionLocalOf { 30_000L }
 
 private fun km(v: Double): String = ((v * 10).toLong() / 10.0).toString()
 private fun fecha(iso: String?): String = fechaLocal(iso)
@@ -104,108 +105,20 @@ internal fun Confirmar(titulo: String, texto: String, confirmar: String, onConfi
     )
 }
 
-// ---------- Resumen ----------
-
-/**
- * Resumen: mapa de Loja con corredores, incidentes y SOS reales (se refresca cada 30 s), accion
- * ambar para atender el siguiente caso, cifras de admin_metricas y alertas SOS de las ultimas 24 h.
- */
-@Composable
-fun ResumenAdmin(repo: AdminRepositorio, onSalir: () -> Unit, onAtender: (String?) -> Unit) {
-    val vm = viewModel { DashboardAdminViewModel(repo) }
-    val cola = viewModel { PendientesAdminViewModel(repo) }
-    val esc = viewModel { EscenarioAdminViewModel(repo) }
-    val carga by vm.estado.collectAsState()
-    val pendientes by cola.estado.collectAsState()
-    val vivo by esc.estado.collectAsState()
-    val refresco = LocalRefrescoAdminMs.current
-    if (refresco > 0) {
-        LaunchedEffect(esc) {
-            while (true) {
-                delay(refresco)
-                esc.refrescar()
-                cola.refrescar()
-            }
-        }
-    }
-    Marco("Resumen", vm, onSalir, eyebrow = "Loja, Ecuador") {
-        SegunCarga(carga, { vm.recargar(); cola.recargar(); esc.recargar() }) { m ->
-            val escenario = (vivo as? Carga.Listo)?.datos
-            MapaVivo(escenario, m.reportesPendientes.toString())
-            Leyenda()
-            val siguiente = (pendientes as? Carga.Listo)?.datos?.siguienteCaso()
-            AtenderSiguiente(siguiente) { onAtender(siguiente?.id) }
-            Mosaicos(
-                listOf(
-                    Triple(cifra(m.usuarios), "Usuarios", Esc.Violeta),
-                    Triple(cifra(m.rutas), "Rutas", Esc.Menta),
-                    Triple(cifra(m.eventosProximos), "Eventos", Esc.Ambar),
-                ),
-                porFila = 3,
-            )
-            Mosaicos(
-                listOf(
-                    Triple(cifra(m.carreras7d), "Carreras 7 d", Esc.Texto),
-                    Triple(kmTexto(m.km7d), "Km 7 d", Esc.Texto),
-                    Triple(cifra(m.usuarios7d), "Nuevos 7 d", Esc.Texto),
-                ),
-                porFila = 3,
-            )
-            when (val v = vivo) {
-                is Carga.Listo -> AlertasSos(v.datos.sos)
-                is Carga.Error -> TarjetaEsc(Modifier.testTag("sos-error")) {
-                    Text("No se pudieron leer las alertas SOS", style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto)
-                    Text(v.mensaje, style = GType.bodySm, color = Esc.Texto2)
-                    BotonEsc("Reintentar", esc::recargar, tipo = TipoBoton.Secundario)
-                }
-                Carga.Cargando -> {}
-            }
-            val lista = (pendientes as? Carga.Listo)?.datos.orEmpty().take(3)
-            if (lista.isNotEmpty()) {
-                Text("Cola de moderación", style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto)
-                lista.forEach { r ->
-                    TarjetaEsc(Modifier.testTag("resumen-caso-${r.id}"), onClick = { onAtender(r.id) }) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ChipEsc(etiquetaTipo(r.tipo), Tono.Violeta)
-                            ChipsSla(r)
-                        }
-                        Text(r.resumen.ifBlank { r.objetivoId }, style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto, maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AtenderSiguiente(siguiente: ReporteAdmin?, onClick: () -> Unit) {
-    val forma = RoundedCornerShape(20.dp)
-    val habil = siguiente != null
-    Row(
-        Modifier.fillMaxWidth().clip(forma)
-            .background(if (habil) Brush.linearGradient(listOf(Esc.Ambar1, Esc.Ambar2)) else Brush.linearGradient(listOf(Esc.Card, Esc.Card)))
-            .let { if (habil) it.clickable(onClick = onClick) else it }
-            .padding(18.dp).testTag("atender-siguiente"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Acción rápida", style = GType.labelMd.copy(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp), color = (if (habil) Color.White else Esc.Texto3).copy(alpha = 0.8f))
-            Text(if (habil) "Atender siguiente caso" else "Sin casos pendientes", style = GType.bodyMd.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold), color = if (habil) Color.White else Esc.Texto)
-            if (siguiente != null) {
-                Text("${idCorto(siguiente.id)} · ${etiquetaTipo(siguiente.tipo)} · ${haceCuanto(siguiente.creadoEn, LocalAhoraAdmin.current())}", style = GType.bodySm, color = Color.White.copy(alpha = 0.85f))
-            }
-        }
-        if (habil) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
-            }
-        }
-    }
-}
+// ---------- Resumen: ver InicioAdmin.kt ----------
 
 // ---------- Usuarios ----------
 
-private enum class FiltroUsuarios(val etiqueta: String) { Todos("Todos"), Suspendidos("Suspendidos") }
+private enum class FiltroUsuarios(val etiqueta: String) { Todos("Todos"), Activos("Activos"), Suspendidos("Suspendidos"), Equipo("Equipo") }
+
+private fun FiltroUsuarios.incluye(u: UsuarioAdmin) = when (this) {
+    FiltroUsuarios.Todos -> true
+    FiltroUsuarios.Activos -> !u.suspendido
+    FiltroUsuarios.Suspendidos -> u.suspendido
+    FiltroUsuarios.Equipo -> u.rol != null
+}
+
+private enum class VistaUsuarios(val etiqueta: String) { Cuentas("Cuentas"), Rachas("Rachas"), Publicaciones("Publicaciones") }
 
 @Composable
 fun UsuariosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
@@ -215,28 +128,47 @@ fun UsuariosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
     var detalle by remember { mutableStateOf<String?>(null) }
     var filtro by rememberSaveable { mutableStateOf(FiltroUsuarios.Todos) }
     val ahora = LocalAhoraAdmin.current()
-    Marco("Usuarios", vm, onSalir, eyebrow = "Comunidad Runcity") {
-        CampoTexto("Buscar", busqueda, vm::buscar, placeholder = "Nombre o usuario")
-        PestanasEsc(FiltroUsuarios.entries, filtro, { it.etiqueta }, { filtro = it })
-        SegunCarga(carga, vm::recargar, { visibles(vm, it, filtro).isEmpty() }, "No hay usuarios con ese criterio") { todos ->
-            visibles(vm, todos, filtro).forEach { u ->
-                TarjetaEsc(Modifier.testTag("admin-usuario-${u.id}"), onClick = { detalle = u.id }) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AvatarEsc(u.nombreVisible)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(u.nombreVisible, style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto, maxLines = 1)
-                            Text("@${u.username} · ${u.carreras} carreras · ${kmTexto(u.km)} km", style = GType.bodySm, color = Esc.Texto2, maxLines = 1)
-                            Text(textoAcceso(u, ahora), style = GType.bodySm, color = Esc.Texto3, maxLines = 1, modifier = Modifier.testTag("acceso-${u.id}"))
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            u.rol?.let { ChipEsc(it.etiqueta, Tono.Violeta) }
-                            if (u.suspendido) ChipEsc("Suspendido", Tono.Peligro) else ChipEsc("Activo", Tono.Menta)
+    var vista by rememberSaveable { mutableStateOf(VistaUsuarios.Cuentas) }
+    val sel = (carga as? Carga.Listo)?.datos?.firstOrNull { it.id == detalle }
+    if (sel != null) return PerfilUsuario(sel, vm, onCerrar = { detalle = null })
+    Marco("Usuarios", vm, onSalir, eyebrow = "Comunidad") {
+        val lista0 = (carga as? Carga.Listo)?.datos.orEmpty()
+        val nuevos = lista0.count { u -> msDe(u.creadoEn)?.let { ahora.toEpochMilliseconds() - it <= 7 * 86_400_000L } == true }
+        Text("${lista0.size} corredores · $nuevos ${if (nuevos == 1) "nuevo" else "nuevos"} en 7 días", style = GType.bodyMd, color = Esc.Texto2)
+        // Cuentas, Rachas y Publicaciones, como el submenu de Usuarios en la web.
+        PestanasEsc(VistaUsuarios.entries, vista, { it.etiqueta }, { vista = it }, Modifier.testTag("usuarios-subnav"))
+        when (vista) {
+            VistaUsuarios.Rachas -> RachasVista(repo)
+            VistaUsuarios.Publicaciones -> PublicacionesVista(repo, vm::avisar)
+            VistaUsuarios.Cuentas -> {
+                CampoTexto("Buscar", busqueda, vm::buscar, placeholder = "Nombre o usuario")
+                FiltrosEsc(FiltroUsuarios.entries, filtro, { f -> "${f.etiqueta} ${lista0.count { f.incluye(it) }}" }, { filtro = it })
+                SegunCarga(carga, vm::recargar, { visibles(vm, it, filtro).isEmpty() }, "No hay usuarios con ese criterio") { todos ->
+                    visibles(vm, todos, filtro).forEach { u ->
+                        TarjetaEsc(Modifier.testTag("admin-usuario-${u.id}"), onClick = { detalle = u.id }) {
+                            // Cada cuenta como un perfil de la app: foto, nombre, rol, km y su estado.
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AvatarEsc(u.nombreVisible, tam = 44)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(u.nombreVisible, style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                                        u.rol?.let { ChipEsc(it.etiqueta, Tono.Violeta) }
+                                    }
+                                    Text("@${u.username}", style = GType.bodySm, color = Esc.Texto2, maxLines = 1)
+                                    Text(textoAcceso(u, ahora), style = GType.bodySm, color = Esc.Texto3, maxLines = 1, modifier = Modifier.testTag("acceso-${u.id}"))
+                                }
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.Bottom) {
+                                        Text(kmTexto(u.km).substringBefore(','), style = GType.headlineXl.copy(fontStyle = null, fontSize = 22.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal), color = Esc.Texto)
+                                        Text(" km", style = GType.bodySm, color = Esc.Texto3)
+                                    }
+                                    if (u.suspendido) ChipEsc("Suspendido", Tono.Peligro) else ChipEsc("Activo", Tono.Menta)
+                                }
+                            }
                         }
                     }
                 }
             }
-            val sel = todos.firstOrNull { it.id == detalle }
-            if (sel != null) DetalleUsuario(sel, vm, onCerrar = { detalle = null })
         }
     }
 }
@@ -250,35 +182,49 @@ internal fun textoAcceso(u: UsuarioAdmin, ahora: kotlinx.datetime.Instant): Stri
 }
 
 private fun visibles(vm: UsuariosAdminViewModel, todos: List<UsuarioAdmin>, f: FiltroUsuarios) =
-    vm.filtrar(todos).filter { f == FiltroUsuarios.Todos || it.suspendido }
+    vm.filtrar(todos).filter { f.incluye(it) }
 
+/** Perfil de la cuenta a pantalla completa, como en la app: cabecera con la foto, cifras, datos, rol y acciones abajo. */
 @Composable
-private fun DetalleUsuario(u: UsuarioAdmin, vm: UsuariosAdminViewModel, onCerrar: () -> Unit) {
+private fun PerfilUsuario(u: UsuarioAdmin, vm: UsuariosAdminViewModel, onCerrar: () -> Unit) {
     var confirmar by remember { mutableStateOf(false) }
     var editar by remember { mutableStateOf(false) }
-    DialogoC2(
-        onDismissRequest = onCerrar,
-        confirmButton = {
-            BotonModalC2(if (u.suspendido) "Reactivar cuenta" else "Suspender cuenta", { confirmar = true }, peligro = !u.suspendido)
-        },
-        dismissButton = { BotonModalC2("Cerrar", onCerrar, secundario = true) },
-        title = { Text(u.nombreVisible) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("@${u.username} · alta ${fecha(u.creadoEn)}")
-                Text("${u.carreras} carreras · ${kmTexto(u.km)} km")
-                Text(textoAcceso(u, LocalAhoraAdmin.current()))
-                if (u.suspendido) Text("Suspendido desde ${fecha(u.suspendidoEn)}", color = Esc.Peligro)
-                BotonEsc("Editar perfil", { editar = true }, Modifier.fillMaxWidth().testTag("admin-editar-perfil"), TipoBoton.Secundario)
-                Text("Rol")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf<RolAdmin?>(null, RolAdmin.Moderador, RolAdmin.Admin).forEach { r ->
-                        com.gacelas.ui.components.BotonChipC2(r?.etiqueta ?: "Corredor", { if (r != u.rol) vm.cambiarRol(u, r) }, activo = r == u.rol)
-                    }
-                }
+    val mensaje by vm.mensaje.collectAsState()
+    val ahora = LocalAhoraAdmin.current()
+    MarcoAdmin(u.nombreVisible, onCerrar, mensaje, vm::limpiarMensaje, "Perfil") {
+        Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF7B1FA2), Color(0xFFD946EF)))).testTag("perfil-usuario")) {
+            Box(Modifier.align(Alignment.Center)) { AvatarEsc(u.nombreVisible, tam = 84) }
+            Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) {
+                if (u.suspendido) ChipEsc("Suspendida", Tono.Peligro) else ChipEsc("Activa", Tono.Menta)
             }
-        },
-    )
+        }
+        Text("@${u.username} · ${u.rol?.etiqueta ?: "Corredor"} · alta ${fecha(u.creadoEn)}", style = GType.bodyMd, color = Esc.Texto2)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KpiEsc(cifra(u.carreras), "Carreras", Esc.Texto, Modifier.weight(1f))
+            KpiEsc(kmTexto(u.km), "Km", Esc.Texto, Modifier.weight(1f))
+        }
+        TarjetaEsc {
+            FilaDatoPerfil("Km por carrera", if (u.carreras > 0) kmTexto(u.km / u.carreras) else "-")
+            FilaDatoPerfil("Plataforma", listOfNotNull(u.plataforma?.replaceFirstChar { it.uppercase() }, u.versionApp).joinToString(" ").ifBlank { "-" })
+            Text(textoAcceso(u, ahora), style = GType.bodySm, color = Esc.Texto3)
+            if (u.suspendido) Text("Suspendida desde ${fecha(u.suspendidoEn)}", style = GType.bodySm, color = Esc.Peligro)
+        }
+        Text("ROL", style = GType.labelMd.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp), color = Esc.Texto3)
+        FiltrosEsc(listOf<RolAdmin?>(null, RolAdmin.Moderador, RolAdmin.Admin), u.rol, { it?.etiqueta ?: "Corredor" }, { r -> if (r != u.rol) vm.cambiarRol(u, r) })
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "Editar perfil", style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Color.Black, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Color.White).clickable(role = androidx.compose.ui.semantics.Role.Button) { editar = true }
+                    .padding(vertical = 14.dp).testTag("admin-editar-perfil"),
+            )
+            Text(
+                if (u.suspendido) "Reactivar" else "Suspender", style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold),
+                color = if (u.suspendido) Esc.Menta else Esc.Peligro, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).border(androidx.compose.foundation.BorderStroke(1.dp, if (u.suspendido) Esc.Menta else Esc.Peligro), RoundedCornerShape(50))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { confirmar = true }.padding(vertical = 14.dp).testTag("admin-suspender"),
+            )
+        }
+    }
     if (editar) EditorPerfil(u, vm) { editar = false }
     if (confirmar) {
         Confirmar(
@@ -287,6 +233,14 @@ private fun DetalleUsuario(u: UsuarioAdmin, vm: UsuariosAdminViewModel, onCerrar
             if (u.suspendido) "Reactivar" else "Suspender",
             { vm.suspender(u) }, { confirmar = false },
         )
+    }
+}
+
+@Composable
+private fun FilaDatoPerfil(titulo: String, valor: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(titulo, style = GType.bodyMd, color = Esc.Texto2, modifier = Modifier.weight(1f))
+        Text(valor, style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto)
     }
 }
 
@@ -310,12 +264,26 @@ fun ModeracionAdmin(repo: AdminRepositorio, onSalir: () -> Unit, casoFoco: Strin
         FiltrosEsc(tiposFiltro, tipo, { it?.let(::etiquetaTipo) ?: "Todos" }, vm::elegirTipo)
         SegunCarga(carga, vm::recargar, { it.isEmpty() }, "No hay casos ${estado.etiqueta.lowercase()}") { casos ->
             val siguiente = casos.siguienteCaso()
+            val ahoraMs = LocalAhoraAdmin.current().toEpochMilliseconds()
+            val pronto = casos.count {
+                com.gacelas.administracion.domain.estadoSla(msDe(it.creadoEn), msDe(it.venceEn), ahoraMs, it.estado.abierto)
+                    .let { e -> e is com.gacelas.administracion.domain.EstadoSla.Vencido || e is com.gacelas.administracion.domain.EstadoSla.PorVencer }
+            }
+            Text(
+                "${casos.size} ${estado.etiqueta.lowercase()}" + (if (pronto > 0) " · $pronto ${if (pronto == 1) "vence" else "vencen"} pronto" else ""),
+                style = GType.bodyMd, color = Esc.Texto2, modifier = Modifier.testTag("moderacion-resumen"),
+            )
             if (siguiente != null) {
-                TarjetaEsc(Modifier.testTag("asignarme-siguiente-tarjeta"), fondo = Esc.Violeta.copy(alpha = 0.10f), borde = Esc.Violeta.copy(alpha = 0.4f)) {
-                    ChipEsc("Nuevo", Tono.Violeta)
-                    Text("Asignarme el siguiente caso", style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto)
-                    Text("Toma el pendiente más antiguo y queda en tu historial.", style = GType.bodySm, color = Esc.Texto2)
-                    BotonEsc("Tomar ${idCorto(siguiente.id)}", { elegido = siguiente.id; vm.asignarmeSiguiente() }, Modifier.fillMaxWidth().testTag("asignarme-siguiente"), TipoBoton.Secundario, enabled = !ocupado)
+                // Boton grande con degradado, como "Tomar el siguiente" del admin movil de la web.
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
+                        .background(Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFFD946EF))))
+                        .clickable(enabled = !ocupado, role = androidx.compose.ui.semantics.Role.Button) { elegido = siguiente.id; vm.asignarmeSiguiente() }
+                        .padding(vertical = 15.dp).testTag("asignarme-siguiente"),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Tomar el siguiente · ${idCorto(siguiente.id)}", style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color.White, modifier = Modifier.padding(start = 6.dp).size(18.dp))
                 }
             }
             val activo = casos.firstOrNull { it.id == elegido } ?: casos.first()
@@ -343,8 +311,14 @@ private fun CasoModeracion(
     onPrioridad: (com.gacelas.administracion.domain.Prioridad) -> Unit = {},
     onAccion: (AccionModeracion) -> Unit,
 ) {
+    val colorPrioridad = colorTono(tonoPrioridad(r.prioridad))
     TarjetaEsc(
-        Modifier.testTag("admin-caso-${r.id}"),
+        Modifier.testTag("admin-caso-${r.id}").drawWithContent {
+            drawContent()
+            // Franja del color de la prioridad, como la cola de la web (dentro de las esquinas redondas).
+            val m = 16.dp.toPx()
+            drawRect(colorPrioridad, topLeft = Offset(0f, m), size = androidx.compose.ui.geometry.Size(4.dp.toPx(), (size.height - 2 * m).coerceAtLeast(0f)))
+        },
         borde = if (activo) Esc.Violeta.copy(alpha = 0.6f) else Esc.Borde,
         fondo = if (activo) Esc.CardAlta else Esc.Card,
         onClick = if (activo) null else onElegir,

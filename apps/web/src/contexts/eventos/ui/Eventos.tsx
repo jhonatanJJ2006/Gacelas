@@ -5,7 +5,7 @@ import { useAviso } from '../../../hooks'
 import { eventosMock, type Evento } from '../../../mocks/data'
 import { Panel } from '../../../shared/ui/Visual'
 import { useEsEscritorio } from '../../../shared/lib/useEsEscritorio'
-import { Aviso, BotonTexto, Dialogo, MensajeError } from '../../../shared/ui/ui'
+import { Aviso } from '../../../shared/ui/ui'
 import { crearId } from '../../actividad/api'
 import { useComunidad } from '../../comunidad/api'
 import { useRutas } from '../../rutas/api'
@@ -22,7 +22,8 @@ import {
 import { useEventos } from '../application/estado'
 import { filtrarEventos, PESTANAS_EVENTOS, type PestanaEventos } from '../domain/filtros'
 import { EQUIPO_GACELAS, esOficial, separarOficiales } from '../domain/oficiales'
-import { validarEvento } from '../domain/validacion'
+import { inicioBorrador, type BorradorEvento } from '../domain/crearEvento'
+import { CrearEvento } from './CrearEvento'
 import { CalendarioEventos } from './CalendarioEventos'
 import { HojaInscripcion } from './Inscripcion'
 import {
@@ -40,9 +41,6 @@ import {
   tipoDe,
 } from './piezasEvento'
 
-const campo =
-  'w-full h-11 px-3 bg-surface-container border border-border-subtle rounded-lg text-text-primary placeholder-text-secondary'
-
 export function Eventos() {
   const creados = useEventos((s) => s.eventosCreados)
   const inscritos = useEventos((s) => s.inscritos)
@@ -54,16 +52,6 @@ export function Eventos() {
   const [creando, setCreando] = useState(() => !!clubId)
   const [vista, setVista] = useState<'lista' | 'calendario'>('lista')
   const rutas = useRutas((s) => s.rutas)
-  const [extra, setExtra] = useState({ tipo: 'grupal' as TipoEvento, cupo: '', rutaId: '' })
-  const [form, setForm] = useState({
-    titulo: '',
-    descripcion: '',
-    fecha: '',
-    hora: '',
-    ubicacion: '',
-    distanciaKm: '5',
-  })
-  const [error, setError] = useState<string | null>(null)
   const [aviso, mostrarAviso] = useAviso()
   const [uniendo, setUniendo] = useState<Evento | null>(null)
   const [pagando, setPagando] = useState<Evento | null>(null)
@@ -81,36 +69,30 @@ export function Eventos() {
       ? separarOficiales(eventos)
       : { oficiales: [] as Evento[], comunidad: eventos }
 
-  const guardar = async () => {
-    const err = validarEvento(form)
-    if (err) return setError(err)
-    const fecha = new Date(`${form.fecha}T${form.hora}`)
+  const guardar = async (b: BorradorEvento) => {
+    const inicio = inicioBorrador(b)
+    if (inicio == null) throw new Error('Elige el día y la hora')
+    const fecha = new Date(inicio)
     const evento: Evento = {
       id: `u-${crearId()}`,
-      titulo: form.titulo.trim(),
-      descripcion: form.descripcion.trim() || 'Evento creado por la comunidad.',
+      titulo: b.titulo.trim(),
+      descripcion: b.descripcion.trim() || 'Evento creado por la comunidad.',
       fecha: fecha.toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' }),
-      hora: form.hora,
-      ubicacion: form.ubicacion.trim(),
+      hora: b.hora,
+      ubicacion: b.ubicacion.trim(),
       participantes: 0,
-      distanciaKm: Math.round(Number(form.distanciaKm)),
+      distanciaKm: Math.round(b.distanciaKm),
       pasado: false,
       creadoPorUsuario: true,
-      inicioMs: fecha.getTime(),
-      tipo: extra.tipo,
-      cupo: extra.cupo ? Math.max(1, Math.round(Number(extra.cupo))) : null,
-      rutaId: extra.rutaId || null,
+      inicioMs: inicio,
+      tipo: b.tipo,
+      cupo: b.conCupo ? b.cupo : null,
+      rutaId: b.rutaId,
       clubId,
     }
-    try {
-      await crearEvento(evento)
-    } catch (e) {
-      return setError(e instanceof Error ? e.message : 'No se pudo crear el evento')
-    }
+    await crearEvento(evento)
     if (clubId) setParams({}, { replace: true })
-    setExtra({ tipo: 'grupal', cupo: '', rutaId: '' })
     setCreando(false)
-    setForm({ titulo: '', descripcion: '', fecha: '', hora: '', ubicacion: '', distanciaKm: '5' })
     setPestana('Mis eventos')
     mostrarAviso('Evento creado')
   }
@@ -249,10 +231,7 @@ export function Eventos() {
           </span>
         </button>
         <button
-          onClick={() => {
-            setError(null)
-            setCreando(true)
-          }}
+          onClick={() => setCreando(true)}
           aria-label="Crear evento"
           className="h-11 w-11 sm:w-auto sm:px-4 rounded-full bg-[linear-gradient(135deg,#A855F7,#7B1FA2)] text-on-primary text-[13px] font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_10px_24px_-10px_rgb(168_85_247/0.9)]"
         >
@@ -468,104 +447,13 @@ export function Eventos() {
         </aside>
       </div>
 
-      <Dialogo
-        titulo="Crear evento"
+      <CrearEvento
         abierto={creando}
+        rutas={rutas}
+        deClub={!!clubId}
         onCerrar={() => setCreando(false)}
-        acciones={
-          <>
-            <BotonTexto onClick={() => setCreando(false)}>Cancelar</BotonTexto>
-            <BotonTexto onClick={() => void guardar()}>Crear</BotonTexto>
-          </>
-        }
-      >
-        <input
-          aria-label="Título del evento"
-          placeholder="Título"
-          className={campo}
-          value={form.titulo}
-          onChange={(e) => setForm({ ...form, titulo: e.target.value })}
-        />
-        <textarea
-          aria-label="Descripción del evento"
-          placeholder="Descripción (opcional)"
-          rows={2}
-          className={`${campo} h-auto py-2`}
-          value={form.descripcion}
-          onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            aria-label="Fecha"
-            type="date"
-            className={campo}
-            value={form.fecha}
-            onChange={(e) => setForm({ ...form, fecha: e.target.value })}
-          />
-          <input
-            aria-label="Hora"
-            type="time"
-            className={campo}
-            value={form.hora}
-            onChange={(e) => setForm({ ...form, hora: e.target.value })}
-          />
-        </div>
-        <input
-          aria-label="Punto de encuentro"
-          placeholder="Punto de encuentro"
-          className={campo}
-          value={form.ubicacion}
-          onChange={(e) => setForm({ ...form, ubicacion: e.target.value })}
-        />
-        <input
-          aria-label="Distancia en km"
-          type="number"
-          min={1}
-          max={100}
-          className={campo}
-          value={form.distanciaKm}
-          onChange={(e) => setForm({ ...form, distanciaKm: e.target.value })}
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <select
-            aria-label="Tipo de evento"
-            className={campo}
-            value={extra.tipo}
-            onChange={(e) => setExtra({ ...extra, tipo: e.target.value as TipoEvento })}
-          >
-            {Object.entries(TIPOS_EVENTO).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-          <input
-            aria-label="Cupo máximo (opcional)"
-            type="number"
-            min={1}
-            max={5000}
-            placeholder="Cupo (opcional)"
-            className={campo}
-            value={extra.cupo}
-            onChange={(e) => setExtra({ ...extra, cupo: e.target.value })}
-          />
-        </div>
-        <select
-          aria-label="Ruta planificada (opcional)"
-          className={campo}
-          value={extra.rutaId}
-          onChange={(e) => setExtra({ ...extra, rutaId: e.target.value })}
-        >
-          <option value="">Sin ruta planificada</option>
-          {rutas.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.nombre}
-            </option>
-          ))}
-        </select>
-        {clubId && <p className="text-primary-400">Se publicará como evento del club.</p>}
-        <MensajeError mensaje={error} />
-      </Dialogo>
+        onCrear={guardar}
+      />
       <HojaInscripcion
         evento={uniendo}
         onCerrar={() => setUniendo(null)}

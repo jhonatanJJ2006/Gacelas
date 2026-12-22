@@ -42,13 +42,13 @@ test.describe('Ajustes, perfil y notificaciones', () => {
     await expect(page.getByTestId('notificacion')).toHaveCount(4)
     await page.getByRole('button', { name: /marcar todas/i }).click()
     await page.getByRole('tab', { name: 'Sin leer' }).click()
-    await expect(page.getByText('No hay notificaciones.')).toBeVisible()
+    await expect(page.getByText('Estás al día')).toBeVisible()
   })
 
   test('editar perfil', async ({ page }) => {
     await page.goto('/perfil/editar')
     await page.getByLabel('Nombre completo').fill('Jhona Gacela')
-    await page.getByLabel('Bio').fill('Corro en Loja')
+    await page.getByLabel('Sobre ti').fill('Corro en Loja')
     await page.getByRole('button', { name: 'Guardar' }).click()
     await expect(page.getByText('Jhona Gacela')).toBeVisible()
     await page.reload()

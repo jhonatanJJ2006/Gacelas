@@ -22,5 +22,5 @@ fun MisReportesScreen(onAtras: () -> Unit) {
     val vm = viewModel(key = "reportes-personales") { c.reportesPersonalesViewModel({ iniciosRutasLoja }, { System.currentTimeMillis() }) }
     val estado by vm.estado.collectAsState()
     val context = LocalContext.current
-    MisReportesContenido(estado, vm::elegir, onAtras, onCompartir = { context.compartir(it) })
+    MisReportesContenido(estado, vm::elegir, onAtras, onCompartir = { context.compartir(it) }, onMover = vm::mover)
 }

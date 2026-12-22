@@ -102,6 +102,12 @@ fun GacelasNavHost(
     if (rutaInicial != null && rutaInicial != inicio) {
         LaunchedEffect(rutaInicial) { nav.navigate(rutaInicial) }
     }
+    // Enlace del correo para crear una contrasena nueva: abre esa pantalla con o sin sesion.
+    val recuperacion by com.gacelas.acceso.RecuperacionPendiente.enlace.collectAsState()
+    LaunchedEffect(recuperacion) {
+        if (recuperacion != null && nav.currentDestination?.route != Destinos.NUEVA_CONTRASENA)
+            runCatching { nav.navigate(Destinos.NUEVA_CONTRASENA) { launchSingleTop = true } }
+    }
     // Destino pedido desde la notificacion de la carrera (abrir carrera en curso o resumen).
     if (sesionActiva != false) {
         val pendiente by com.gacelas.tracking.DestinoPendiente.valor.collectAsState()
@@ -154,6 +160,12 @@ private fun NavGraphBuilder.accesoGraph(nav: NavHostController) {
         )
     }
     composable(Destinos.RECUPERAR_CONTRASENA) { RecuperarContrasenaScreen(onAtras = { nav.atras() }) }
+    composable(Destinos.NUEVA_CONTRASENA) {
+        com.gacelas.acceso.NuevaContrasenaScreen(
+            onListo = nav::entrarApp,
+            onPedirOtro = { nav.navigate(Destinos.RECUPERAR_CONTRASENA) { popUpTo(Destinos.NUEVA_CONTRASENA) { inclusive = true } } },
+        )
+    }
     composable(Destinos.PERMISOS_UBICACION) { PermisosUbicacionScreen(onPermitir = nav::entrarApp, onMasTarde = nav::entrarApp) }
 }
 
@@ -182,7 +194,7 @@ private fun NavGraphBuilder.principalGraph(nav: NavHostController) {
             onAtras = { nav.irAPestana(Destinos.INICIO) }, onCorrerRuta = { nav.ir(Destinos.BUSCADOR_RUTAS) },
         )
     }
-    conBarra(nav, Destinos.COMUNIDAD) { FeedScreen(onEventos = { nav.ir(Destinos.EVENTOS) }, onEnVivo = { nav.ir(Destinos.EN_VIVO) }, onClubes = { nav.ir(Destinos.CLUBES) }, onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onClub = { nav.ir(Destinos.detalleClub(it)) }, onNotificaciones = { nav.ir(Destinos.NOTIFICACIONES) }) }
+    conBarra(nav, Destinos.COMUNIDAD) { FeedScreen(onEventos = { nav.ir(Destinos.EVENTOS) }, onEnVivo = { nav.ir(Destinos.EN_VIVO) }, onClubes = { nav.ir(Destinos.CLUBES) }, onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onClub = { nav.ir(Destinos.detalleClub(it)) }, onNotificaciones = { nav.ir(Destinos.NOTIFICACIONES) }, onCorredores = { nav.ir(Destinos.CORREDORES) }) }
     conBarra(nav, Destinos.EVENTOS) { EventosScreen(onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onClubes = { nav.ir(Destinos.CLUBES) }) }
     conBarra(nav, Destinos.PERFIL) {
         PerfilScreen(
@@ -221,6 +233,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
         val idEvento = entry.arguments?.getString("id") ?: "1"
         DetalleEventoScreen(id = idEvento, onAtras = { nav.atras() }, onEnVivo = { nav.ir(Destinos.eventoEnVivo(idEvento)) })
     }
+    composable(Destinos.CORREDORES) { com.gacelas.comunidad.CorredoresScreen(onAtras = { nav.atras() }) }
     composable(Destinos.CLUBES) { com.gacelas.comunidad.ClubesScreen(onAtras = { nav.atras() }, onClub = { nav.ir(Destinos.detalleClub(it)) }) }
     composable(Destinos.DETALLE_CLUB) { entry ->
         com.gacelas.comunidad.DetalleClubScreen(
@@ -246,7 +259,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
     }
     composable(Destinos.MIS_REPORTES) { com.gacelas.perfil.MisReportesScreen(onAtras = { nav.atras() }) }
     composable(Destinos.EDITAR_PERFIL) { EditarPerfilScreen(onAtras = { nav.atras() }, onGuardar = { nav.atras() }, onAvatar = { nav.ir(Destinos.AVATAR) }) }
-    composable(Destinos.DETALLE_CARRERA) { e -> com.gacelas.perfil.DetalleCarreraScreen(e.arguments?.getString("id").orEmpty(), onAtras = { nav.atras() }) }
+    composable(Destinos.DETALLE_CARRERA) { e -> com.gacelas.perfil.DetalleCarreraScreen(e.arguments?.getString("id").orEmpty(), onAtras = { nav.atras() }, onComparar = { nav.ir(Destinos.COMPARAR) }) }
     composable(Destinos.COMPARAR) { com.gacelas.perfil.CompararCarrerasScreen(onAtras = { nav.atras() }) }
     composable(Destinos.LOGROS) { com.gacelas.social.LogrosScreen(onAtras = { nav.atras() }) }
     composable(Destinos.AVATAR) { Avatar3DScreen(onAtras = { nav.atras() }, onGuardar = { nav.atras() }) }
@@ -286,7 +299,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
             com.gacelas.administracion.domain.AccesoAdmin(com.gacelas.administracion.domain.RolAdmin.Admin), repo, onAtras = { nav.atras() }, demo = true,
         )
     }
-    composable(Destinos.BRUJULA) { com.gacelas.ajustes.BrujulaScreen(onAtras = { nav.atras() }) }
+    composable(Destinos.BRUJULA) { com.gacelas.ajustes.BrujulaScreen(onAtras = { nav.atras() }, onCorrer = { nav.ir(Destinos.CORRER) }) }
     composable(Destinos.MAPAS_OFFLINE) { com.gacelas.ajustes.MapasOfflineScreen(onAtras = { nav.atras() }) }
     composable(Destinos.PRIVACIDAD) {
         PrivacidadUbicacionScreen(
@@ -301,10 +314,10 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
     composable(Destinos.PASOS) { com.gacelas.inicio.PasosScreen(onAtras = { nav.atras() }) }
     composable(Destinos.CLIMA) { com.gacelas.inicio.ClimaScreen(onAtras = { nav.atras() }, onRuta = { nav.ir(Destinos.detalleRuta(it)) }) }
     composable(Destinos.MAPA_SEGURIDAD) { com.gacelas.seguridad.MapaSeguridadScreen(onAtras = { nav.atras() }) }
-    composable(Destinos.MAPA_VIVO) { com.gacelas.vivo.MapaVivoScreen(onAtras = { nav.atras() }, onPrivacidad = { nav.ir(Destinos.PRIVACIDAD) }) }
+    composable(Destinos.MAPA_VIVO) { com.gacelas.vivo.MapaVivoScreen(onAtras = { nav.atras() }, onPrivacidad = { nav.ir(Destinos.PRIVACIDAD) }, onCorrer = { nav.ir(Destinos.CORRER) }) }
     composable(Destinos.CONFIG_NOTIFICACIONES) { ConfiguracionNotificacionesScreen(onAtras = { nav.atras() }) }
     composable(Destinos.NOTIFICACIONES) {
-        NotificacionesScreen(onAtras = { nav.atras() }, onAbrir = { n ->
+        NotificacionesScreen(onAtras = { nav.atras() }, onAjustes = { nav.ir(Destinos.CONFIG_NOTIFICACIONES) }, onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onAbrir = { n ->
             // 058: la notificacion trae su ruta (link, p. ej. /comunidad/eventos/1); si la app no la conoce, se usa el tipo.
             val porEnlace = n.link?.removePrefix("/")?.takeIf { it.isNotBlank() }?.let { ruta -> runCatching { nav.ir(ruta) }.isSuccess } == true
             if (!porEnlace) when (n.tipo) {
