@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MensajeError } from '../../../../shared/ui/ui'
 import { useIdentidad } from '../../application/estado'
+import { BOTON_CLAVE, ENTRADA_CLAVE, Emblema, PantallaClave, TITULO_CLAVE } from './PiezasClave'
 
 export function RecuperarContrasena() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
   const recuperar = useIdentidad((s) => s.recuperarContrasena)
   const [espera, setEspera] = useState(0)
   useEffect(() => {
@@ -23,120 +25,99 @@ export function RecuperarContrasena() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setEnviando(true)
     const r = await recuperar(email)
+    setEnviando(false)
     if (r.ok) {
       setSubmitted(true)
       setEspera(45)
     } else setError(r.error)
   }
 
+  const volver = () => navigate('/inicio-sesion')
+
   if (submitted) {
     return (
-      <div className="w-full min-h-[100dvh] bg-surface flex flex-col">
-        <header className="w-full z-20 px-margin py-2">
+      <PantallaClave onAtras={volver}>
+        <Emblema icono="mark_email_read" tono="menta" />
+        <h1 className={TITULO_CLAVE}>Revisa tu correo</h1>
+        <p className="mt-4 text-[15px] text-c2-muted">Te enviamos el enlace a</p>
+        <p className="font-semibold break-all">{email.trim()}</p>
+        <p className="mt-3 text-[14px] text-c2-muted">
+          Ábrelo desde este teléfono. Si no llega en un minuto, mira en spam.
+        </p>
+        <div className="mt-8 w-full space-y-3">
+          <a href="mailto:" className={BOTON_CLAVE}>
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+              mail
+            </span>
+            Abrir mi correo
+          </a>
           <button
-            onClick={() => navigate('/inicio-sesion')}
-            aria-label="Atrás"
-            className="w-12 h-12 -ml-2 rounded-full flex items-center justify-center text-text-primary"
+            type="button"
+            onClick={() => void reenviar()}
+            disabled={espera > 0}
+            className="w-full h-12 rounded-2xl border border-white/20 bg-white/[0.04] font-semibold text-[14px] disabled:text-c2-muted"
           >
-            <span className="material-symbols-outlined">arrow_back</span>
+            {espera > 0 ? `Reenviar en 0:${String(espera).padStart(2, '0')}` : 'Reenviar el enlace'}
           </button>
-        </header>
-
-        <main className="flex-1 px-6 pb-8 flex flex-col">
-          <div className="flex flex-col items-center gap-4 pt-12 max-w-md mx-auto w-full text-center">
-            <div className="w-24 h-24 rounded-full bg-secondary-600/20 flex items-center justify-center">
-              <span className="material-symbols-outlined text-[48px] text-secondary-500">
-                mark_email_read
-              </span>
-            </div>
-
-            <h1 className="text-text-primary font-headline-lg text-[32px] leading-10">
-              Revisa tu correo
-            </h1>
-            <p className="text-text-secondary text-base">
-              Te hemos enviado un enlace para restablecer tu contraseña a {email}
-            </p>
-            <div className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container text-xs">
-              <span className="text-text-secondary">¿No recibiste el correo?</span>
-              <button
-                onClick={() => void reenviar()}
-                disabled={espera > 0}
-                className="p-1 text-[13px] text-primary-500 font-semibold"
-              >
-                {espera > 0 ? `Reenviar en 0:${String(espera).padStart(2, '0')}` : 'Reenviar'}
-              </button>
-            </div>
-            <MensajeError mensaje={error} />
-
-            <button onClick={() => navigate('/inicio-sesion')} className="boton-c2">
-              Volver al inicio de sesión
-            </button>
-          </div>
-        </main>
-      </div>
+          <MensajeError mensaje={error} />
+          <button
+            type="button"
+            onClick={() => {
+              setSubmitted(false)
+              setError(null)
+            }}
+            className="w-full py-2 text-[14px] font-semibold text-c2-violeta"
+          >
+            Usar otro correo
+          </button>
+        </div>
+      </PantallaClave>
     )
   }
 
   return (
-    <div className="w-full min-h-[100dvh] bg-surface flex flex-col">
-      <header className="w-full z-20 px-margin py-2">
-        <button
-          onClick={() => navigate('/inicio-sesion')}
-          aria-label="Atrás"
-          className="w-12 h-12 -ml-2 rounded-full flex items-center justify-center text-text-primary"
-        >
-          <span className="material-symbols-outlined">arrow_back</span>
-        </button>
-      </header>
-
-      <main className="flex-1 px-6 pb-8 flex flex-col">
-        <div className="flex flex-col gap-5 pt-6 max-w-md mx-auto w-full">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <div className="w-20 h-20 rounded-full bg-primary-600/20 flex items-center justify-center">
-              <span className="material-symbols-outlined text-[40px] text-primary-500">
-                lock_reset
-              </span>
-            </div>
-
-            <h1 className="text-text-primary font-headline-lg text-[32px] leading-10">
-              Recuperar contraseña
-            </h1>
-            <p className="text-text-secondary text-base">
-              Ingresa tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} noValidate className="space-y-5">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-text-primary mb-1.5">
-                Correo electrónico
-              </label>
-              <input
-                type="email"
-                id="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value)
-                  setError(null)
-                }}
-                className="w-full h-14 px-4 text-base bg-surface-container border border-border-subtle rounded-xl text-text-primary placeholder-text-secondary focus:outline-none focus:border-primary-600"
-                placeholder="tu@email.com"
-                required
-              />
-            </div>
-
-            <MensajeError mensaje={error} />
-
-            <button type="submit" className="boton-c2">
-              <span>Enviar enlace</span>
-              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-                arrow_forward
-              </span>
-            </button>
-          </form>
+    <PantallaClave onAtras={volver}>
+      <Emblema icono="lock_reset" />
+      <h1 className={TITULO_CLAVE}>¿Olvidaste tu contraseña?</h1>
+      <p className="mt-4 text-[15px] text-c2-muted">
+        Escribe el correo de tu cuenta y te mandamos un enlace para crear una nueva.
+      </p>
+      <form onSubmit={handleSubmit} noValidate className="mt-8 w-full space-y-5 text-left">
+        <div>
+          <label htmlFor="email" className="block text-[12px] font-semibold text-c2-muted mb-2">
+            Correo electrónico
+          </label>
+          <input
+            type="email"
+            id="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              setError(null)
+            }}
+            className={ENTRADA_CLAVE}
+            placeholder="tu@email.com"
+            required
+          />
         </div>
-      </main>
-    </div>
+        <MensajeError mensaje={error} />
+        <button type="submit" disabled={enviando} className={BOTON_CLAVE}>
+          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+            mail
+          </span>
+          {enviando ? 'Enviando…' : 'Enviar enlace'}
+        </button>
+        <button
+          type="button"
+          onClick={volver}
+          className="w-full py-2 text-center text-[14px] font-semibold text-c2-violeta"
+        >
+          Volver a iniciar sesión
+        </button>
+      </form>
+    </PantallaClave>
   )
 }

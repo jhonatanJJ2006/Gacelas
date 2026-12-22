@@ -7,15 +7,15 @@ import org.junit.Test
 
 class DestinosTest {
     @Test
-    fun hay40PantallasUnicas() {
-        assertEquals(40, Destinos.todas.size)
+    fun hay41PantallasUnicas() {
+        assertEquals(41, Destinos.todas.size)
         assertEquals(Destinos.todas.size, Destinos.todas.toSet().size)
     }
 
     @Test
     fun rutasCoincidenConLaWeb() {
         val web = listOf(
-            "bienvenida", "inicio-sesion", "registro", "recuperar-contrasena", "permisos-ubicacion",
+            "bienvenida", "inicio-sesion", "registro", "recuperar-contrasena", "nueva-contrasena", "permisos-ubicacion",
             "inicio", "rutas", "comunidad", "comunidad/eventos", "perfil",
             "correr", "correr/en-curso", "correr/cronometro", "correr/resumen",
             "rutas/buscar", "rutas/navegacion", "comunidad/eventos/{id}", "comunidad/en-vivo", "comunidad/en-vivo/{id}", "rutas/detalle/{id}", "rutas/crear", "comunidad/clubes", "comunidad/clubes/{id}", "comunidad/eventos/{id}/en-vivo",

@@ -75,6 +75,8 @@ class MainActivity : ComponentActivity() {
     private fun leerDestino(i: Intent?) {
         if (i?.action == Intent.ACTION_VIEW) {
             com.gacelas.perfil.EnlaceSeguir.leer(i.dataString)?.let { com.gacelas.perfil.SeguirPendiente.codigo.value = it }
+            if (com.gacelas.data.remoto.EnlaceRecuperacion.esDeRecuperacion(i.dataString))
+                com.gacelas.acceso.RecuperacionPendiente.enlace.value = i.dataString
             i.data = null
         }
         if (i?.getBooleanExtra(DestinoPendiente.TERMINAR, false) == true) {

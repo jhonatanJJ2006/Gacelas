@@ -230,6 +230,7 @@ private fun RecuperarIos(onAtras: () -> Unit) {
         email = e.email, enviado = e.enviado, error = e.error, onEmail = vm::email,
         onEnviar = vm::enviar,
         onAtras = onAtras,
+        onOtroCorreo = vm::otroCorreo,
     )
 }
 
