@@ -189,6 +189,7 @@ fun RutasAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
                 TarjetaEsc(Modifier.testTag("admin-ruta-${r.id}")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(r.nombre, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, modifier = Modifier.weight(1f))
+                        if (r.oficial) ChipEsc("Oficial", Tono.Menta)
                         if (!r.publica) ChipEsc("Archivada", Tono.Neutro)
                         if (r.dificultad.isNotBlank()) ChipEsc(r.dificultad, Tono.Violeta)
                     }
@@ -218,10 +219,11 @@ private fun EditorRuta(inicial: RutaAdmin, onGuardar: (RutaAdmin) -> Unit, onCan
     var desnivel by remember { mutableStateOf(inicial.desnivelM.toString()) }
     var dificultad by remember { mutableStateOf(inicial.dificultad) }
     var descripcion by remember { mutableStateOf(inicial.descripcion) }
+    var oficial by remember { mutableStateOf(inicial.oficial) }
     var intentado by remember { mutableStateOf(false) }
     val ruta = inicial.copy(
         nombre = nombre, distanciaKm = numero(distancia) ?: 0.0, desnivelM = desnivel.trim().toIntOrNull() ?: -1,
-        dificultad = dificultad, descripcion = descripcion,
+        dificultad = dificultad, descripcion = descripcion, oficial = oficial,
     )
     val errores = validarRuta(ruta)
     Formulario(if (inicial.id.isBlank()) "Nueva ruta" else "Editar ruta", errores, intentado, {
@@ -241,6 +243,19 @@ private fun EditorRuta(inicial: RutaAdmin, onGuardar: (RutaAdmin) -> Unit, onCan
         ErrorCampo(e, "dificultad")
         CampoTexto("Descripción", descripcion, { descripcion = it }, lineas = 3)
         ErrorCampo(e, "descripcion")
+        InterruptorOficial("Ruta oficial de Runcity", "Sale con el sello Oficial y sin autor.", oficial, "admin-ruta-oficial") { oficial = it }
+    }
+}
+
+/** Casilla "oficial" de los editores, igual que en la web. */
+@Composable
+private fun InterruptorOficial(titulo: String, ayuda: String, valor: Boolean, tag: String, onCambio: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = GType.bodyMd, color = Esc.Texto)
+            Text(ayuda, style = GType.bodySm, color = Esc.Texto2)
+        }
+        androidx.compose.material3.Switch(valor, onCambio, Modifier.testTag(tag))
     }
 }
 
@@ -269,6 +284,7 @@ fun EventosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
                     // Flyer: la portada con velo claro y los estados encima.
                     PortadaC2(e.portadaUrl, e.titulo, alto = 120.dp) {
                         Row(Modifier.align(Alignment.BottomStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (e.oficial) ChipEsc("Gacelas oficial", Tono.Violeta)
                             ChipEsc(if (e.publicado) "Publicado" else "Borrador", if (e.publicado) Tono.Menta else Tono.Neutro)
                             ChipEsc(if (e.esPagado) precioAdmin(e.precio, e.moneda) else "Gratis", if (e.esPagado) Tono.Ambar else Tono.Cielo)
                             if (eventoPasado(e, ahora)) ChipEsc("Finalizado", Tono.Neutro)
@@ -303,8 +319,11 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
     var numeroCuenta by remember { mutableStateOf(inicial.pagoNumeroCuenta) }
     var titular by remember { mutableStateOf(inicial.pagoTitular) }
     var identificacion by remember { mutableStateOf(inicial.pagoIdentificacion) }
+    var oficial by remember { mutableStateOf(inicial.oficial) }
+    var fuente by remember { mutableStateOf(inicial.fuenteUrl) }
     var intentado by remember { mutableStateOf(false) }
     val evento = inicial.copy(
+        oficial = oficial, fuenteUrl = if (oficial) fuente else "",
         esPagado = pagado, precio = if (pagado) numero(precio) else null, moneda = moneda.trim().uppercase().ifBlank { "USD" },
         pagoInstrucciones = if (pagado) instrucciones else "",
         pagoBanco = if (pagado) banco else "", pagoTipoCuenta = if (pagado) tipoCuenta else "",
@@ -329,6 +348,10 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
         ErrorCampo(e, "lugar")
         CampoTexto("Distancia (km)", distancia, { distancia = it }, tipo = KeyboardType.Decimal)
         ErrorCampo(e, "distancia")
+        InterruptorOficial("Evento oficial de Gacelas", "Sale primero en la app.", oficial, "admin-evento-oficial") { oficial = it }
+        if (oficial) {
+            CampoTexto("Publicación de origen (opcional)", fuente, { fuente = it.take(300) }, placeholder = "https://www.instagram.com/p/...")
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Evento pagado", style = GType.bodyMd, color = Esc.Texto, modifier = Modifier.weight(1f))
             androidx.compose.material3.Switch(pagado, { pagado = it }, Modifier.testTag("admin-evento-pagado"))

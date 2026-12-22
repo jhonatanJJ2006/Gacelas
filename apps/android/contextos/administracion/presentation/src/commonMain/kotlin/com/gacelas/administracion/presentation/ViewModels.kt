@@ -73,6 +73,9 @@ abstract class SeccionViewModel<T> : ViewModel() {
 
     fun limpiarMensaje() { _mensaje.value = null }
 
+    /** Muestra un aviso de una accion que no pasa por esta seccion (por ejemplo, borrar una publicacion). */
+    fun avisar(texto: String) { _mensaje.value = texto }
+
     /** Recarga sin pasar por "cargando" (refresco periodico); si falla se queda lo anterior. */
     fun refrescar() {
         if (_estado.value !is Carga.Listo) return
