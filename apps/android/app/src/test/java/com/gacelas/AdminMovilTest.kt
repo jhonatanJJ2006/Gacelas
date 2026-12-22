@@ -105,17 +105,22 @@ class AdminMovilTest {
 
     @Test fun barraDeAdminTieneLasNueveSecciones() {
         panel(AccesoAdmin(RolAdmin.Admin))
-        listOf("resumen", "envivo", "moderacion", "usuarios", "rutas", "eventos", "clubes", "reportes", "ajustes").forEach {
+        // Barra flotante como la web: cuatro destinos y Mas; el resto vive en la hoja de Mas.
+        listOf("resumen", "moderacion", "envivo", "eventos", "mas").forEach {
             compose.onNodeWithTag("admin-nav-$it").assertExists()
         }
         captura("menu-admin")
+        compose.onNodeWithTag("admin-nav-mas").performClick()
+        listOf("usuarios", "rutas", "clubes", "reportes", "ajustes").forEach {
+            compose.onNodeWithTag("admin-nav-$it").assertExists()
+        }
     }
 
     @Test fun insigniaDeModeracionUsaElConteoRealDePendientes() {
         // La memoria tiene 2 casos pendientes (r1 y r3).
         panel(AccesoAdmin(RolAdmin.Admin))
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("navc-insignia", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("admin-nav-moderacion").assertContentDescriptionEquals("Moderación, 2 pendientes")
+        compose.onNodeWithTag("admin-nav-moderacion").assertContentDescriptionEquals("Casos, 2 pendientes")
     }
 
     @Test fun sinPendientesNoHayInsignia() {
@@ -127,6 +132,7 @@ class AdminMovilTest {
 
     @Test fun tocarUnDestinoCambiaDeSeccion() {
         panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Dashboard)
+        compose.onNodeWithTag("admin-nav-mas").performClick()
         compose.onNodeWithTag("admin-nav-usuarios").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("admin-usuario-u0").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("admin-usuario-u0").assertIsDisplayed()
@@ -266,4 +272,14 @@ class AdminMovilTest {
     }
     @Test fun usuariosTocaFiltros() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Usuarios); compose.onNodeWithText("Suspendidos").performClick(); compose.waitForIdle(); compose.onNodeWithTag("admin-usuario-u3").assertIsDisplayed(); compose.onNodeWithTag("admin-usuario-u0").assertDoesNotExist() }
     @Test fun ajustesAdmin() { panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Ajustes); captura("versiones-ajustes") }
+
+    @Test fun usuariosTieneRachasYPublicaciones() {
+        panel(AccesoAdmin(RolAdmin.Admin), inicial = SeccionAdmin.Usuarios)
+        compose.onNodeWithText("Rachas").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("rachas-ranking").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("rachas-riesgo").assertExists()
+        compose.onNodeWithText("Publicaciones").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("publicacion-p1").fetchSemanticsNodes().isNotEmpty() }
+        captura("usuarios-publicaciones")
+    }
 }

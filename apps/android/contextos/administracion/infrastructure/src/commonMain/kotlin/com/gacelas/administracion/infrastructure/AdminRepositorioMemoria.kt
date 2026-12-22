@@ -25,6 +25,9 @@ import com.gacelas.administracion.domain.ReporteAdmin
 import com.gacelas.administracion.domain.RolAdmin
 import com.gacelas.administracion.domain.PerfilEditable
 import com.gacelas.administracion.domain.RutaAdmin
+import com.gacelas.administracion.domain.PublicacionAdmin
+import com.gacelas.administracion.domain.RachaAdmin
+import com.gacelas.administracion.domain.RachasAdmin
 import com.gacelas.administracion.domain.UsuarioAdmin
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -95,6 +98,20 @@ open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminR
         ImportacionEcu("2026-11", "incidentes_noviembre_2026.csv", 0, 0, false, "No se pudo leer el archivo", "2026-11-21T09:00:00Z"),
     )
     val moderaciones = mutableListOf<Triple<String, AccionModeracion, String>>()
+    val publicaciones = mutableListOf(
+        PublicacionAdmin("p1", "u0", "Andrea Montaño", "Fondo en Jipiro", "2026-10-31T06:40:00Z", 4.0, 300, 3, null),
+        PublicacionAdmin("p2", "u1", "Kevin Jaramillo", "Tebaida al amanecer", "2026-10-30T06:10:00Z", 5.3, 315, 2, null),
+        PublicacionAdmin("p3", "u2", "Daniela Cueva", "Orillas del Zamora", "2026-10-29T17:30:00Z", 6.6, 330, 1, null),
+    )
+    var rachasDemo = RachasAdmin(
+        vigentes = listOf(
+            RachaAdmin("u1", "Kevin Jaramillo", "kevin.jaramillo", null, 12, 12, "2026-10-30"),
+            RachaAdmin("u0", "Andrea Montaño", "andre.mont", null, 9, 14, "2026-10-31"),
+            RachaAdmin("u2", "Daniela Cueva", "dani.cueva", null, 8, 8, "2026-10-31"),
+            RachaAdmin("u3", "Luis Ordóñez", "luiso.trail", null, 6, 21, "2026-10-31"),
+        ),
+        enRiesgo = listOf(RachaAdmin("u1", "Kevin Jaramillo", "kevin.jaramillo", null, 12, 12, "2026-10-30")),
+    )
 
     private fun revisar() {
         if (fallar) throw IllegalStateException("Sin conexión con el servidor")
@@ -236,4 +253,7 @@ open class AdminRepositorioMemoria(var rol: RolAdmin? = RolAdmin.Admin) : AdminR
     override suspend fun versionesPublicadas(): List<VersionPublicada> { soloAdmin(); return versiones.toList() }
     override suspend fun versionesEnUso(): List<VersionEnUso> { soloAdmin(); return enUso.toList() }
     override suspend fun importacionesEcu(): List<ImportacionEcu> { soloAdmin(); return importaciones.toList() }
+    override suspend fun feed(): List<PublicacionAdmin> { soloAdmin(); return publicaciones.toList() }
+    override suspend fun rachas(): RachasAdmin { soloAdmin(); return rachasDemo }
+    override suspend fun borrarPublicacion(id: String) { soloAdmin(); publicaciones.removeAll { it.id == id } }
 }

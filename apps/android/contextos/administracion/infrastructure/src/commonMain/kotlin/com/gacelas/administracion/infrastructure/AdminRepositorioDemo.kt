@@ -112,13 +112,13 @@ class AdminRepositorioDemo(private val ahora: Instant = Clock.System.now()) : Ad
         eventos += listOf(
             EventoAdmin("e3", "Nocturna Puerta de la Ciudad", "Recorrido urbano de 5 km con luces, para todos los niveles.", dia(2, 19), "Puerta de la Ciudad", 5.0, true),
             EventoAdmin("e2", "Trail Podocarpus", "Salida grupal de montaña.", dia(6, 6, 30), "Cajanuma", 18.0, false),
-            EventoAdmin("e4", "Media Maratón de Loja", "Circuito por la ciudad con hidratación cada 5 km.", dia(20, 6), "Estadio Reina del Cisne", 21.1, true),
+            EventoAdmin("e4", "Media Maratón de Loja", "Circuito por la ciudad con hidratación cada 5 km.", dia(20, 6), "Estadio Reina del Cisne", 21.1, true, oficial = true),
             EventoAdmin("e1", "10K Ciudad de Loja", "Carrera urbana por el centro histórico.", dia(-14, 7), "Parque Central", 10.0, true),
         )
         rutas.clear()
         rutas += listOf(
-            RutaAdmin("loja-jipiro", "Parque Recreacional Jipiro", 3.2, "Fácil"),
-            RutaAdmin("loja-la-tebaida", "Parque Lineal La Tebaida", 4.6, "Fácil"),
+            RutaAdmin("loja-jipiro", "Parque Recreacional Jipiro", 3.2, "Fácil", oficial = true),
+            RutaAdmin("loja-la-tebaida", "Parque Lineal La Tebaida", 4.6, "Fácil", oficial = true),
             RutaAdmin("loja-orillas-zamora", "Orillas del Zamora", 6.1, "Moderada"),
             RutaAdmin("loja-villonaco", "Subida al Villonaco", 9.4, "Difícil"),
             RutaAdmin("loja-pucara", "Parque Pucará Podocarpus", 5.3, "Moderada"),
