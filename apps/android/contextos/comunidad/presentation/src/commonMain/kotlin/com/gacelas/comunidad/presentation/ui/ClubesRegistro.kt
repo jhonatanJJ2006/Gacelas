@@ -120,6 +120,7 @@ fun ClubesContenido(
             selectorPunto = selectorPunto,
             onCancelar = { creando = null },
             onGuardar = { b -> vm.crear(b, onCreado = { creando = null; onClub(it) }, onError = onAviso) },
+            existentes = datos?.first.orEmpty(),
         )
         return
     }
@@ -286,78 +287,6 @@ internal fun TarjetaClub(
                 lleno -> BotonChipC2("Grupo lleno", {}, activo = true)
                 else -> BotonChipC2(if (c.conAprobacion) "Solicitar" else "Unirme", onUnirme, Modifier.testTag("unirme-club"))
             }
-        }
-    }
-}
-
-/** Registro y edicion de comunidades y grupos (mismos campos que la web). */
-@Composable
-fun FormularioClubContenido(
-    titulo: String,
-    inicial: BorradorClub,
-    comunidades: List<Club>,
-    permitirTipo: Boolean,
-    selectorPunto: SelectorPunto?,
-    onCancelar: () -> Unit,
-    onGuardar: (BorradorClub) -> Unit,
-    textoGuardar: String = "Registrar",
-) {
-    var b by remember { mutableStateOf(inicial) }
-    Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
-        EncabezadoAtras(titulo, onCancelar)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (permitirTipo) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Grupo de running", b.tipo == TipoClub.grupo, Modifier.weight(1f)) { b = b.copy(tipo = TipoClub.grupo) }
-                Chip("Comunidad", b.tipo == TipoClub.comunidad, Modifier.weight(1f)) { b = b.copy(tipo = TipoClub.comunidad) }
-            }
-            CampoTexto("Nombre", b.nombre, { b = b.copy(nombre = it.take(60)) }, if (b.tipo == TipoClub.grupo) "Gacelas del Jipiro" else "Runners Loja")
-            CampoTexto("Descripción", b.descripcion, { b = b.copy(descripcion = it.take(500)) }, "¿Quiénes son y cómo entrenan?", lineas = 3)
-            CampoTexto("Ciudad o zona", b.ciudad, { b = b.copy(ciudad = it.take(80)) }, "Loja")
-            CampoTexto("Contacto (opcional)", b.contacto, { b = b.copy(contacto = it.take(200)) }, "@usuario, WhatsApp o web")
-            CampoTexto("Frase (opcional)", b.frase, { b = b.copy(frase = it.take(120)) }, "Corremos juntos cada amanecer")
-            CampoTexto("Enlace (opcional)", b.enlace, { b = b.copy(enlace = it.take(300)) }, "https://instagram.com/tuclub")
-            if (b.tipo == TipoClub.grupo) {
-                if (comunidades.isNotEmpty()) {
-                    Text("Comunidad (opcional)", style = GType.labelMd, color = GColors.TextSecondary)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Chip("Ninguna", b.comunidadId == null) { b = b.copy(comunidadId = null) }
-                        comunidades.forEach { c -> Chip(c.nombre, b.comunidadId == c.id) { b = b.copy(comunidadId = c.id) } }
-                    }
-                }
-                CampoTexto("Punto de encuentro", b.lugarEncuentro, { b = b.copy(lugarEncuentro = it.take(120)) }, "Parque Jipiro, entrada principal")
-                if (selectorPunto != null) Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp)).background(GColors.SurfaceContainer)) {
-                    selectorPunto(b.lat, b.lng) { la, lo -> b = b.copy(lat = la, lng = lo) }
-                }
-                Text(if (b.lat != null) "Punto marcado en el mapa" else "Toca el mapa para marcar el punto", style = GType.bodySm, color = GColors.TextSecondary)
-                Text("Días", style = GType.labelMd, color = GColors.TextSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    DIAS_CORTOS.forEachIndexed { i, d ->
-                        val dia = i + 1
-                        Chip(d, dia in b.dias, Modifier.weight(1f), compacto = true) { b = b.copy(dias = if (dia in b.dias) b.dias - dia else b.dias + dia) }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) { CampoTexto("Hora", b.hora, { b = b.copy(hora = it.take(5)) }, "06:00") }
-                    Box(Modifier.weight(1f)) { CampoTexto("Ritmo (min/km)", b.ritmo, { b = b.copy(ritmo = it.take(5)) }, "6:30") }
-                }
-                Text("Nivel", style = GType.labelMd, color = GColors.TextSecondary)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NivelGrupo.entries.forEach { n -> Chip(n.etiqueta, b.nivel == n) { b = b.copy(nivel = n) } }
-                }
-                CampoTexto("Cupo (opcional)", b.cupo, { b = b.copy(cupo = it.filter(Char::isDigit).take(4)) }, "Sin límite", tipo = KeyboardType.Number)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Privado, con solicitud", color = GColors.TextPrimary)
-                    Text("Apruebas a cada persona antes de que entre", style = GType.bodySm, color = GColors.TextSecondary)
-                }
-                Interruptor(b.conAprobacion) { b = b.copy(conAprobacion = it) }
-            }
-            Text(
-                "Puedes registrar hasta ${LIMITE_CREACION[TipoClub.comunidad]} comunidades y ${LIMITE_CREACION[TipoClub.grupo]} grupos, y $LIMITE_DIARIO por día. Quedas como fundador y administrador.",
-                style = GType.bodySm, color = GColors.TextSecondary,
-            )
-            BotonPrimario(textoGuardar, { onGuardar(b) }, Modifier.testTag("guardar-club"), icono = null)
         }
     }
 }
