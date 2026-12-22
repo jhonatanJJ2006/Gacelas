@@ -237,7 +237,7 @@ private fun Publicaciones(datos: DetalleClub, vm: DetalleClubViewModel, onAviso:
     val ahora = remember { ahoraMs() }
     Column(Modifier.testTag("posts-club"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         datos.posts.forEachIndexed { i, p ->
-            Tarjeta {
+            TarjetaDetalle {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Avatar(p.nombre, i + 3)
                     Spacer(Modifier.width(10.dp))

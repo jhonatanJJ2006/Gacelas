@@ -64,7 +64,9 @@ function ver(uid: string | null) {
 
 describe('detalle de club', () => {
   beforeEach(() => prepararApp())
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
   it('antes de unirte: presentación, próxima salida y solicitar', async () => {
     const unirse = vi.spyOn(clubes, 'unirse').mockResolvedValue(undefined as never)
