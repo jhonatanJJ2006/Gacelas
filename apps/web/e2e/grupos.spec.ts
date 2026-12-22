@@ -4,7 +4,7 @@ test.describe('Grupos y comunidades', () => {
   test('registrar un grupo de running y unirse a otro', async ({ page, supabase }) => {
     await registrarse(page)
     await page.goto('/comunidad/clubes')
-    await expect(page.getByRole('heading', { name: 'Grupos y comunidades' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Clubes' })).toBeVisible()
 
     // Unirse a un grupo existente.
     await page.getByPlaceholder('Buscar por nombre, lugar o ciudad').fill('jipiro')

@@ -83,7 +83,13 @@ class ClubesViewModel(private val fuente: ClubesRepository?) : ViewModel() {
     /** Clubes con aprobacion a los que pedi entrar en esta sesion (quedan pendientes). */
     private val _solicitados = MutableStateFlow<Set<String>>(emptySet())
     val solicitados: StateFlow<Set<String>> = _solicitados.asStateFlow()
-    init { recargar() }
+    /** Km de cada grupo en las ultimas 4 semanas (ranking de grupos). */
+    private val _km = MutableStateFlow<Map<String, Double>>(emptyMap())
+    val km: StateFlow<Map<String, Double>> = _km.asStateFlow()
+    init {
+        recargar()
+        viewModelScope.launch { _km.value = fuente?.let { runCatching { it.kmGrupos(4) }.getOrNull() }.orEmpty() }
+    }
     fun recargar() {
         // Al reintentar tras un error se vuelve a mostrar la carga.
         if (_error.value != null) { _error.value = null; _datos.value = null }
