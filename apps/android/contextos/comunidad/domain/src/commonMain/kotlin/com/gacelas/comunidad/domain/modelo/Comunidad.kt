@@ -206,3 +206,13 @@ fun nivelCorredor(km: Double): String = when {
 data class ComentarioFeed(val id: String, val autorId: String, val autor: String, val texto: String)
 
 enum class FiltroFeed(val etiqueta: String) { Todos("Para ti"), Siguiendo("Siguiendo"), Comunidad("Comunidad"), Mias("Mis carreras") }
+
+/** Corredor que aparece en Buscar corredores (columnas publicas de profiles, igual que la web). */
+data class CorredorPublico(
+    val id: String,
+    val nombre: String,
+    val username: String,
+    val foto: String? = null,
+    val ubicacion: String = "",
+    val frase: String = "",
+)

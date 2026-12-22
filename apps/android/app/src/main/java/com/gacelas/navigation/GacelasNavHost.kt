@@ -182,7 +182,7 @@ private fun NavGraphBuilder.principalGraph(nav: NavHostController) {
             onAtras = { nav.irAPestana(Destinos.INICIO) }, onCorrerRuta = { nav.ir(Destinos.BUSCADOR_RUTAS) },
         )
     }
-    conBarra(nav, Destinos.COMUNIDAD) { FeedScreen(onEventos = { nav.ir(Destinos.EVENTOS) }, onEnVivo = { nav.ir(Destinos.EN_VIVO) }, onClubes = { nav.ir(Destinos.CLUBES) }, onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onClub = { nav.ir(Destinos.detalleClub(it)) }, onNotificaciones = { nav.ir(Destinos.NOTIFICACIONES) }) }
+    conBarra(nav, Destinos.COMUNIDAD) { FeedScreen(onEventos = { nav.ir(Destinos.EVENTOS) }, onEnVivo = { nav.ir(Destinos.EN_VIVO) }, onClubes = { nav.ir(Destinos.CLUBES) }, onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onClub = { nav.ir(Destinos.detalleClub(it)) }, onNotificaciones = { nav.ir(Destinos.NOTIFICACIONES) }, onCorredores = { nav.ir(Destinos.CORREDORES) }) }
     conBarra(nav, Destinos.EVENTOS) { EventosScreen(onEvento = { nav.ir(Destinos.detalleEvento(it)) }, onClubes = { nav.ir(Destinos.CLUBES) }) }
     conBarra(nav, Destinos.PERFIL) {
         PerfilScreen(
@@ -221,6 +221,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
         val idEvento = entry.arguments?.getString("id") ?: "1"
         DetalleEventoScreen(id = idEvento, onAtras = { nav.atras() }, onEnVivo = { nav.ir(Destinos.eventoEnVivo(idEvento)) })
     }
+    composable(Destinos.CORREDORES) { com.gacelas.comunidad.CorredoresScreen(onAtras = { nav.atras() }) }
     composable(Destinos.CLUBES) { com.gacelas.comunidad.ClubesScreen(onAtras = { nav.atras() }, onClub = { nav.ir(Destinos.detalleClub(it)) }) }
     composable(Destinos.DETALLE_CLUB) { entry ->
         com.gacelas.comunidad.DetalleClubScreen(

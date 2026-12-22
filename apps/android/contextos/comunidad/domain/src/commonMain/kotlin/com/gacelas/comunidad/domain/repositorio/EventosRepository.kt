@@ -85,6 +85,8 @@ interface FeedRepository {
     suspend fun alternarSeguir(id: String): Set<String>
     /** Numero de corredores que siguen al usuario. */
     suspend fun seguidores(): Int = 0
+    /** Buscar corredores por nombre o usuario (vacio = sugeridos); sin sesion, lista vacia. */
+    suspend fun buscarCorredores(consulta: String): List<com.gacelas.comunidad.domain.modelo.CorredorPublico> = emptyList()
     /** Compartir (repost) o dejar de compartir una carrera publica. */
     suspend fun alternarCompartida(id: String, activo: Boolean) {}
     /** Sube una foto a una carrera propia (post-images) y devuelve su URL publica. */

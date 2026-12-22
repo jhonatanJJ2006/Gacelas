@@ -1,5 +1,16 @@
 package com.gacelas.perfil
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.ui.unit.sp
 import com.gacelas.ui.movimiento.entradaLista
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.DirectionsWalk
@@ -222,7 +233,7 @@ fun EditarPerfilScreen(onAtras: () -> Unit, onGuardar: () -> Unit, onAvatar: () 
     val p = perfil
     if (p == null) {
         Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
-            EncabezadoAtras("Editar perfil", onAtras)
+            CabeceraPerfilC2("Editar perfil", onAtras)
             Text("Inicia sesión para editar tu perfil.", style = GType.bodyMd, color = GColors.TextSecondary, modifier = Modifier.padding(16.dp))
         }
         return
@@ -255,7 +266,7 @@ fun EditarPerfilScreen(onAtras: () -> Unit, onGuardar: () -> Unit, onAvatar: () 
     val guardar: () -> Unit = {
         when {
             nombre.trim().length < 2 -> error = "Ingresa tu nombre"
-            username.trim().removePrefix("@").length < 3 -> error = "El usuario debe tener al menos 3 caracteres"
+            !Regex("^[a-zA-Z0-9_.]{3,20}$").matches(username.trim().removePrefix("@")) -> error = "El usuario debe tener de 3 a 20 letras, números, punto o guion bajo"
             else -> scope.launch {
                 c.auth.actualizarPerfil(p.copy(nombre = nombre.trim(), username = username.trim().removePrefix("@"), ubicacion = ubicacion.trim(), bio = bio, edad = edad, genero = genero, fotoPath = foto))
                 c.ajustes.actualizar {
@@ -270,66 +281,163 @@ fun EditarPerfilScreen(onAtras: () -> Unit, onGuardar: () -> Unit, onAvatar: () 
             }
         }
     }
-    Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
-        EncabezadoAtras("Editar perfil", onAtras) {
-            Text("Guardar", style = GType.labelLg, color = GColors.Primary500, modifier = Modifier.clickable(onClick = guardar).padding(12.dp))
-        }
+    val usuarioVista = username.trim().removePrefix("@")
+    val usuarioOk = Regex("^[a-zA-Z0-9_.]{3,20}$").matches(usuarioVista)
+    val elegirFoto = { selector.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    Column(Modifier.fillMaxSize().background(GColors.C2Bg)) {
+        CabeceraPerfilC2("Editar perfil", onAtras) { BotonBlancoC2("Guardar", guardar, tag = "guardar-perfil") }
         Pantalla(Modifier.weight(1f).navigationBarsPadding()) {
-            Column(Modifier.fillMaxWidth().clickable { selector.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box {
-                    FotoPerfil(foto, 104.dp)
-                    Box(Modifier.align(Alignment.BottomEnd).size(34.dp).clip(CircleShape).background(GColors.Primary), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.CameraAlt, null, tint = GColors.TextPrimary, modifier = Modifier.size(18.dp))
+            // Vista previa en vivo: asi te ven los demas mientras escribes.
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(Brush.linearGradient(listOf(GColors.C2Morado.copy(alpha = 0.3f), GColors.C2Card)))
+                    .border(1.dp, GColors.C2Violeta.copy(alpha = 0.3f), RoundedCornerShape(24.dp)).padding(18.dp)
+                    .testTag("vista-previa-perfil"),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.clickable(onClick = elegirFoto)) {
+                        FotoPerfil(foto, 92.dp)
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).size(34.dp).clip(CircleShape).background(GColors.C2Bg).border(2.dp, GColors.C2Violeta, CircleShape)
+                                .semantics { contentDescription = "Elegir foto" },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Filled.CameraAlt, null, tint = GColors.TextPrimary, modifier = Modifier.size(18.dp)) }
+                    }
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(
+                            nombre.trim().ifBlank { "Tu nombre" }.uppercase(),
+                            style = GType.headlineXl.copy(fontSize = 26.sp, lineHeight = 28.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal),
+                            color = GColors.TextPrimary,
+                        )
+                        Text(
+                            "@${usuarioVista.ifBlank { "usuario" }}" + (ubicacion.trim().takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                            style = GType.bodySm, color = GColors.C2Muted, maxLines = 1,
+                        )
                     }
                 }
-                Text("Cambiar foto", style = GType.labelLg, color = GColors.Primary500, modifier = Modifier.padding(top = 8.dp))
-            }
-            CampoTexto("Nombre completo", nombre, { nombre = it; error = null })
-            CampoTexto("Nombre de usuario", username, { username = it; error = null })
-            CampoTexto("Ubicación", ubicacion, { ubicacion = it }, trailing = { Icon(Icons.Filled.LocationOn, null, tint = GColors.TextSecondary) })
-            CampoTexto("Bio", bio, { if (it.length <= 150) bio = it }, "Cuéntanos sobre ti...", lineas = 4, ayuda = "${bio.length}/150 caracteres")
-            EtiquetaGrupo("Información adicional")
-            CampoTexto("Edad", edad, { edad = it.filter(Char::isDigit).take(3) }, "25", tipo = KeyboardType.Number)
-            Text("Género", style = GType.labelLg, color = GColors.TextSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Masculino", "Femenino", "Otro").forEach { Pastilla(it, it == genero, { genero = it }) }
-            }
-            Pastilla("Prefiero no decir", genero == "Prefiero no decir", { genero = "Prefiero no decir" })
-            Tarjeta(Modifier.clickable(onClick = onAvatar)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.ViewInAr, null, tint = GColors.Primary500)
-                    Text("  Personalizar avatar 3D", style = GType.labelLg, color = GColors.TextPrimary)
+                    Text(
+                        if (bio.isNotBlank()) "“${bio.trim()}”" else "Escribe algo sobre ti abajo",
+                        style = GType.bodyMd.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = GColors.C2Violeta,
+                        maxLines = 1, modifier = Modifier.weight(1f),
+                    )
+                    Text("Así te ven", style = GType.labelMd, color = GColors.C2Muted,
+                        modifier = Modifier.clip(CircleShape).background(GColors.TextPrimary.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 4.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("Cambiar foto", style = GType.labelLg, color = GColors.C2Violeta, modifier = Modifier.clickable(onClick = elegirFoto).padding(vertical = 4.dp))
+                    if (foto != null) Text("Quitar foto", style = GType.labelLg, color = GColors.C2Muted, modifier = Modifier.clickable { foto = null }.padding(vertical = 4.dp))
                 }
             }
-            EtiquetaGrupo("Datos fisiológicos (Privado)")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) { CampoTexto("Peso (kg)", peso, { peso = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) }, "70", tipo = KeyboardType.Decimal) }
-                Box(Modifier.weight(1f)) { CampoTexto("Altura (cm)", altura, { altura = it.filter(Char::isDigit).take(3) }, "170", tipo = KeyboardType.Number) }
+            TituloC2("Tú")
+            CampoTexto("Nombre completo", nombre, { nombre = it; error = null })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Usuario", style = GType.labelLg, color = GColors.C2Muted, modifier = Modifier.weight(1f))
+                Text(
+                    if (usuarioOk) "Formato válido" else "3 a 20 letras, números, punto o _",
+                    style = GType.bodySm, color = if (usuarioOk) GColors.C2Menta else GColors.PeligroTexto,
+                    modifier = Modifier.testTag("usuario-estado"),
+                )
             }
-            EtiquetaGrupo("Perfil atlético")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("principiante" to "Principiante", "intermedio" to "Intermedio", "avanzado" to "Avanzado").forEach { (k, t) -> Pastilla(t, k == nivel, { nivel = k }) }
+            CampoTexto("Usuario", username, { username = it; error = null }, "@usuario", mostrarEtiqueta = false)
+            CampoTexto("Ciudad", ubicacion, { ubicacion = it }, "Loja", trailing = { Icon(Icons.Filled.LocationOn, null, tint = GColors.C2Muted) })
+            CampoTexto("Sobre ti", bio, { if (it.length <= 150) bio = it }, "Fondos de sábado en Jipiro.", lineas = 3, ayuda = "${bio.length}/150")
+
+            TituloC2("Tu nivel")
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Triple("principiante", "Principiante", "0 a 5 km"), Triple("intermedio", "Intermedio", "5 a 15 km"), Triple("avanzado", "Avanzado", "+15 km"))
+                    .forEachIndexed { i, (k, t, d) ->
+                        val activo = k == nivel
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                                .background(if (activo) GColors.C2Morado.copy(alpha = 0.25f) else GColors.C2Card)
+                                .border(1.dp, if (activo) GColors.C2Violeta else GColors.TextPrimary.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
+                                .selectable(activo, role = Role.RadioButton) { nivel = k }.padding(12.dp).testTag("nivel-$k"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(Modifier.height(20.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+                                (1..3).forEach { b ->
+                                    Box(Modifier.width(5.dp).fillMaxHeight(b / 3f).clip(RoundedCornerShape(2.dp))
+                                        .background(if (b <= i + 1) GColors.C2Violeta else GColors.TextPrimary.copy(alpha = 0.15f)))
+                                }
+                            }
+                            Text(t, style = GType.labelLg, color = GColors.TextPrimary, maxLines = 1)
+                            Text(d, style = GType.bodySm, color = GColors.C2Muted)
+                        }
+                    }
             }
-            Text("Distancia favorita", style = GType.labelLg, color = GColors.TextSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("5K", "10K", "21K", "42K").forEach { d -> Pastilla(d, d == favorita, { favorita = d }) }
+            TituloC2("Distancia favorita")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("5K", "10K", "21K", "42K", "Trail").forEach { d -> ChipC2(d, d == favorita, { favorita = d }) }
             }
-            EtiquetaGrupo("Objetivos")
-            Text("Meta semanal: $metaKm km", style = GType.labelLg, color = GColors.TextPrimary)
-            androidx.compose.material3.Slider(metaKm.toFloat(), { metaKm = it.toInt() }, valueRange = 5f..150f, modifier = Modifier.testTag("meta-km"))
-            Text("Días por semana", style = GType.labelLg, color = GColors.TextSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TituloC2("Meta semanal")
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(GColors.C2Card)
+                    .border(1.dp, GColors.TextPrimary.copy(alpha = 0.1f), RoundedCornerShape(20.dp)).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BotonRedondoPerfil(Icons.Filled.Remove, "Bajar meta de kilometraje") { metaKm = (metaKm - 5).coerceAtLeast(5) }
+                Row(Modifier.weight(1f).testTag("meta-km"), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                    Text("$metaKm", style = GType.headlineXl.copy(fontSize = 34.sp, lineHeight = 36.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal), color = GColors.TextPrimary)
+                    Text(" km por semana", style = GType.bodySm, color = GColors.C2Muted, modifier = Modifier.padding(bottom = 6.dp))
+                }
+                BotonRedondoPerfil(Icons.Filled.Add, "Subir meta de kilometraje") { metaKm = (metaKm + 5).coerceAtMost(150) }
+            }
+            Text("Días que quieres correr cada semana", style = GType.bodySm, color = GColors.C2Muted)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 (1..7).forEach { d ->
                     Box(
-                        Modifier.size(38.dp).clip(CircleShape).background(if (d == dias) GColors.Primary else GColors.SurfaceContainer).clickable { dias = d },
+                        Modifier.size(40.dp).clip(CircleShape)
+                            .background(if (d == dias) DegradadoC2 else Brush.linearGradient(listOf(if (d < dias) GColors.C2Morado.copy(alpha = 0.3f) else GColors.C2Card, if (d < dias) GColors.C2Morado.copy(alpha = 0.3f) else GColors.C2Card)))
+                            .clickable { dias = d }.semantics { contentDescription = "$d días por semana"; selected = d == dias },
                         contentAlignment = Alignment.Center,
-                    ) { Text("$d", style = GType.labelLg, color = GColors.TextPrimary) }
+                    ) { Text("$d", style = GType.labelLg, color = if (d <= dias) GColors.TextPrimary else GColors.C2Muted) }
                 }
             }
-            error?.let { Text(it, style = GType.bodyMd, color = GColors.Danger) }
-            BotonPrimario("Guardar cambios", guardar, icono = null)
+            TarjetaC2 {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(GColors.Alerta.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Lock, null, tint = GColors.Alerta, modifier = Modifier.size(19.dp))
+                    }
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text("Solo para ti", style = GType.labelLg, color = GColors.TextPrimary)
+                        Text("Calcula calorías y zonas; nadie más lo ve", style = GType.bodySm, color = GColors.C2Muted)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) { CampoTexto("Peso (kg)", peso, { peso = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) }, "68", tipo = KeyboardType.Decimal) }
+                    Box(Modifier.weight(1f)) { CampoTexto("Altura (cm)", altura, { altura = it.filter(Char::isDigit).take(3) }, "174", tipo = KeyboardType.Number) }
+                    Box(Modifier.weight(1f)) { CampoTexto("Edad", edad, { edad = it.filter(Char::isDigit).take(3) }, "25", tipo = KeyboardType.Number) }
+                }
+                Text("Género", style = GType.labelLg, color = GColors.C2Muted)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // El valor guardado no cambia (perfiles existentes); solo el texto que se muestra.
+                    listOf("Femenino" to "Mujer", "Masculino" to "Hombre", "Otro" to "Otro", "Prefiero no decir" to "Prefiero no decir")
+                        .forEach { (v, t) -> ChipC2(t, v == genero, { genero = v }) }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(GColors.C2Morado.copy(alpha = 0.2f))
+                    .border(1.dp, GColors.C2Violeta.copy(alpha = 0.4f), RoundedCornerShape(20.dp)).clickable(onClick = onAvatar).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.ViewInAr, null, tint = GColors.C2Violeta)
+                Text("Personalizar tu corredor 3D", style = GType.labelLg, color = GColors.TextPrimary, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                Icon(Icons.Filled.ChevronRight, null, tint = GColors.C2Violeta)
+            }
+            error?.let { Text(it, style = GType.bodyMd, color = GColors.PeligroTexto) }
         }
     }
+}
+
+@Composable
+private fun BotonRedondoPerfil(icono: androidx.compose.ui.graphics.vector.ImageVector, etiqueta: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(GColors.TextPrimary.copy(alpha = 0.08f)).clickable(onClick = onClick)
+            .semantics { contentDescription = etiqueta; role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icono, null, tint = GColors.TextPrimary) }
 }
 
 @Composable
@@ -339,13 +447,8 @@ fun Avatar3DScreen(onAtras: () -> Unit, onGuardar: () -> Unit) {
     val scope = rememberCoroutineScope()
     val ajustes by ajustesState()
     val guardado = ajustes.avatar
-    var equipacion by remember(guardado) { mutableIntStateOf(guardado.equipacion) }
-    var estilo by remember(guardado) { mutableStateOf(guardado.estilo) }
-    var tonoPiel by remember(guardado) { mutableStateOf(guardado.tonoPiel) }
-    var colorShorts by remember(guardado) { mutableStateOf(guardado.colorShorts) }
-    var colorZapatillas by remember(guardado) { mutableStateOf(guardado.colorZapatillas) }
-    // Vista previa en vivo: el corredor se repinta con cada eleccion (RecolorAvatar).
-    val config = guardado.copy(equipacion = equipacion, estilo = estilo, tonoPiel = tonoPiel, colorShorts = colorShorts, colorZapatillas = colorZapatillas)
+    var config by remember(guardado) { mutableStateOf(guardado) }
+    var pestana by rememberSaveable { mutableStateOf("Ropa") }
     val guardar: () -> Unit = {
         scope.launch {
             c.ajustes.actualizar { it.copy(avatar = config) }
@@ -356,72 +459,108 @@ fun Avatar3DScreen(onAtras: () -> Unit, onGuardar: () -> Unit) {
             }
         }
     }
-    Column(Modifier.fillMaxSize().background(com.gacelas.ui.components.Tablero.Fondo)) {
-        EncabezadoAtras("Personalizar Avatar", onAtras) {
-            Text("Guardar", style = GType.labelLg, color = GColors.Primary500, modifier = Modifier.clickable(onClick = guardar).padding(12.dp))
-        }
+    Column(Modifier.fillMaxSize().background(GColors.C2Bg)) {
+        CabeceraPerfilC2("Tu corredor", onAtras) { BotonBlancoC2("Guardar", guardar, tag = "guardar-avatar") }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-            val fondo = com.gacelas.ui.three.RecolorAvatar.EQUIPACIONES.getOrNull(equipacion)?.let { Color(it) } ?: GColors.Primary
-            Box(Modifier.fillMaxWidth().height(360.dp).background(Brush.verticalGradient(listOf(GColors.SurfaceLow, fondo.copy(alpha = 0.22f)))).testTag("avatar-vista")) {
+            Box(
+                Modifier.fillMaxWidth().height(380.dp)
+                    .background(Brush.radialGradient(listOf(GColors.C2Morado.copy(alpha = 0.35f), Color.Transparent)))
+                    .testTag("avatar-vista"),
+            ) {
+                // Vista previa en vivo: el corredor se repinta con cada eleccion (RecolorAvatar).
                 Runner3D(ClipCorredor.Idle, autoRotar = true, camara = Position(0f, 0.3f, 3.6f), avatar = config)
                 Text(
                     "Arrastra para girarlo", style = GType.labelMd, color = GColors.C2Muted,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
                 )
             }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                SelectorColor("Camiseta", Icons.Filled.Palette, com.gacelas.ui.three.RecolorAvatar.EQUIPACIONES, equipacion) { equipacion = it ?: 0 }
-                SelectorColor("Tono de piel", Icons.Filled.Face, listOf<Int?>(null) + com.gacelas.ui.three.RecolorAvatar.TONOS_PIEL, tonoPiel?.plus(1) ?: 0) { tonoPiel = it?.minus(1)?.takeIf { v -> v >= 0 } }
-                SelectorColor("Shorts", Icons.Filled.Checkroom, listOf<Int?>(null) + com.gacelas.ui.three.RecolorAvatar.COLORES_SHORTS, colorShorts?.plus(1) ?: 0) { colorShorts = it?.minus(1)?.takeIf { v -> v >= 0 } }
-                SelectorColor("Zapatillas", Icons.Filled.DirectionsWalk, listOf<Int?>(null) + com.gacelas.ui.three.RecolorAvatar.COLORES_ZAPATILLAS, colorZapatillas?.plus(1) ?: 0) { colorZapatillas = it?.minus(1)?.takeIf { v -> v >= 0 } }
-                EtiquetaGrupo("Estilo de carrera")
-                Text("Cambia cómo se mueve tu corredor en Inicio y aquí.", style = GType.bodySm, color = GColors.C2Muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        Triple("Dinámico", Icons.AutoMirrored.Filled.DirectionsRun, "Listo"),
-                        Triple("Relajado", Icons.Filled.SelfImprovement, "Trote"),
-                        Triple("Veloz", Icons.Filled.Bolt, "Carrera"),
-                    ).forEach { (n, ic, mov) ->
-                        val activo = n == estilo
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (activo) GColors.Primary.copy(alpha = 0.2f) else GColors.SurfaceContainer)
-                                .border(2.dp, if (activo) GColors.Primary else GColors.BorderSubtle, RoundedCornerShape(16.dp)).clickable { estilo = n }.semantics { selected = activo }.padding(12.dp)
-                                .testTag("estilo-$n"),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(ic, null, tint = if (activo) GColors.Primary500 else GColors.TextSecondary)
-                            Text(n, style = GType.labelMd, color = GColors.TextPrimary)
-                            Text(mov, style = GType.bodySm, color = GColors.C2Muted)
+            // Hoja inferior con pestañas, como en la web.
+            Column(
+                Modifier.fillMaxWidth().offset(y = (-12).dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(GColors.C2Card).padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(CircleShape).background(GColors.TextPrimary.copy(alpha = 0.2f)))
+                Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Cuerpo", "Pelo", "Ropa", "Extras").forEach { p ->
+                        val activa = p == pestana
+                        Text(
+                            p, style = GType.labelLg, color = if (activa) Color.Black else GColors.C2Muted,
+                            modifier = Modifier.clip(CircleShape).background(if (activa) Color.White else GColors.C2S2)
+                                .selectable(activa, role = Role.Tab) { pestana = p }.padding(horizontal = 16.dp, vertical = 10.dp)
+                                .testTag("pestana-$p"),
+                        )
+                    }
+                }
+                when (pestana) {
+                    "Cuerpo" -> {
+                        TituloC2("Complexión")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("hombre" to "Hombre", "mujer" to "Mujer").forEach { (k, t) ->
+                                ChipC2(t, (config.complexion ?: "hombre") == k, { config = config.copy(complexion = k) })
+                            }
+                        }
+                        TituloC2("Tono de piel")
+                        FilaMuestras("Tono de piel", com.gacelas.ui.three.RecolorAvatar.TONOS_PIEL, config.tonoPiel) { config = config.copy(tonoPiel = it) }
+                    }
+                    "Pelo" -> {
+                        TituloC2("Peinado")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("corto" to "Corto runner", "coleta" to "Coleta", "rapado" to "Rapado").forEach { (k, t) ->
+                                ChipC2(t, (config.peinado ?: "corto") == k, { config = config.copy(peinado = k) })
+                            }
+                        }
+                        Text("El peinado se guarda y se ve en la web; el modelo de Android aún no lo dibuja.", style = GType.bodySm, color = GColors.C2Muted)
+                    }
+                    "Ropa" -> {
+                        TituloC2("Camiseta")
+                        // EQUIPACIONES empieza con null (original): el indice 0 guardado es el original.
+                        FilaMuestras("Camiseta", com.gacelas.ui.three.RecolorAvatar.EQUIPACIONES.filterNotNull(), config.equipacion.takeIf { it > 0 }?.minus(1)) { config = config.copy(equipacion = it?.plus(1) ?: 0) }
+                        TituloC2("Shorts")
+                        FilaMuestras("Shorts", com.gacelas.ui.three.RecolorAvatar.COLORES_SHORTS, config.colorShorts) { config = config.copy(colorShorts = it) }
+                        TituloC2("Zapatillas")
+                        FilaMuestras("Zapatillas", com.gacelas.ui.three.RecolorAvatar.COLORES_ZAPATILLAS, config.colorZapatillas) { config = config.copy(colorZapatillas = it) }
+                        TituloC2("Estilo al correr")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Dinámico", "Relajado", "Veloz").forEach { n ->
+                                ChipC2(n, n == config.estilo, { config = config.copy(estilo = n) }, Modifier.testTag("estilo-$n"))
+                            }
+                        }
+                    }
+                    else -> TarjetaC2(padding = 4) {
+                        listOf(
+                            Triple("Lentes deportivos", Icons.Filled.Visibility, config.lentes),
+                            Triple("Reloj GPS", Icons.Filled.Watch, config.reloj),
+                            Triple("Audífonos", Icons.Filled.Headphones, config.audifonos),
+                        ).forEach { (t, ic, v) ->
+                            com.gacelas.ui.components.FilaInterruptor(ic, t, checked = v, onChange = { nuevo ->
+                                config = when (t) {
+                                    "Lentes deportivos" -> config.copy(lentes = nuevo)
+                                    "Reloj GPS" -> config.copy(reloj = nuevo)
+                                    else -> config.copy(audifonos = nuevo)
+                                }
+                            }, colorIcono = GColors.C2Violeta)
                         }
                     }
                 }
+                Text("Se ve en tu Inicio y en tu tarjeta para compartir", style = GType.bodySm, color = GColors.C2Muted, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
 }
 
-/** Fila de muestras de color; la primera (null) es el color original del modelo. */
+/** Muestras de color; la primera (null) es el color original del modelo. */
 @Composable
-private fun SelectorColor(titulo: String, icono: androidx.compose.ui.graphics.vector.ImageVector, colores: List<Int?>, elegido: Int, onElegir: (Int?) -> Unit) {
-    Tarjeta(Modifier.testTag("selector-${titulo.lowercase().replace(' ', '-')}")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icono, null, tint = GColors.Primary500)
-            Text("  $titulo", style = GType.titleMd, color = GColors.TextPrimary)
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            colores.forEachIndexed { i, col ->
-                val activo = i == elegido
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape)
-                            .background(if (col == null) Brush.sweepGradient(listOf(GColors.C2Violeta, Color(0xFFDB2777), GColors.C2Violeta)) else Brush.linearGradient(listOf(Color(col), Color(col))))
-                            .border(3.dp, if (activo) GColors.TextPrimary else GColors.BorderSubtle, CircleShape)
-                            .clickable { onElegir(if (col == null && i == 0) null else i) }
-                            .semantics { contentDescription = "$titulo ${if (col == null) "original" else "color ${i + 1}"}"; selected = activo },
-                    )
-                    if (col == null) Text("Original", style = GType.labelMd, color = GColors.TextSecondary)
-                }
-            }
+private fun FilaMuestras(titulo: String, colores: List<Int>, elegido: Int?, onElegir: (Int?) -> Unit) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).testTag("selector-${titulo.lowercase().replace(' ', '-')}"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        MuestraColor(
+            Brush.sweepGradient(listOf(GColors.C2Violeta, Color(0xFFDB2777), GColors.C2Violeta)), elegido == null, "$titulo original",
+        ) { onElegir(null) }
+        colores.forEachIndexed { i, col ->
+            MuestraColor(Brush.linearGradient(listOf(Color(col), Color(col))), elegido == i, "$titulo color ${i + 1}") { onElegir(i) }
         }
     }
 }

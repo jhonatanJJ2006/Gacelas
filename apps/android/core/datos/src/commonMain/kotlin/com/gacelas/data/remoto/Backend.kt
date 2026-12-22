@@ -52,6 +52,11 @@ interface Backend {
      * con marca y clave, las filas estrictamente posteriores (no se salta empates).
      */
     suspend fun selectPagina(consulta: ConsultaPagina): List<JsonObject>
+    /**
+     * Perfiles publicos por nombre o usuario (como la web: ilike en full_name y username), sin el
+     * propio. Texto vacio = los primeros por nombre. Solo columnas publicas.
+     */
+    suspend fun buscarPerfiles(texto: String, excluirId: String, limite: Int = 24): List<JsonObject> = emptyList()
     suspend fun insert(tabla: String, filas: List<JsonObject>)
     suspend fun upsert(tabla: String, filas: List<JsonObject>, onConflict: String): List<JsonObject>
     suspend fun update(tabla: String, valores: JsonObject, filtros: Map<String, String>)
@@ -66,6 +71,9 @@ interface Backend {
 }
 
 /** True si PostgREST rechazo la consulta porque [columna] no existe (SQLSTATE 42703). */
+/** Quita del texto de busqueda los caracteres que cambian el filtro de PostgREST (igual que la web). */
+fun textoBusquedaPerfiles(texto: String): String = texto.trim().replace(Regex("[%,()*]"), "")
+
 fun esColumnaInexistente(mensaje: String?, columna: String): Boolean {
     val m = mensaje.orEmpty().lowercase()
     return columna.lowercase() in m && ("42703" in m || "does not exist" in m || "could not find" in m)
@@ -170,6 +178,21 @@ class SupabaseBackend(url: String, clave: String) : Backend {
         cliente.from(tabla).select {
             filter { filtros.forEach { (k, v) -> eq(k, v) } }
             if (ordenarPor != null) order(ordenarPor, if (descendente) Order.DESCENDING else Order.ASCENDING)
+        }.decodeList<JsonObject>()
+    }
+
+    override suspend fun buscarPerfiles(texto: String, excluirId: String, limite: Int) = remoto {
+        val q = textoBusquedaPerfiles(texto)
+        cliente.from("profiles").select(io.github.jan.supabase.postgrest.query.Columns.list("id", "full_name", "username", "avatar_url", "location", "frase")) {
+            filter {
+                neq("id", excluirId)
+                if (q.isNotEmpty()) or {
+                    ilike("full_name", "%$q%")
+                    ilike("username", "%$q%")
+                }
+            }
+            order("full_name", Order.ASCENDING)
+            limit(limite.toLong())
         }.decodeList<JsonObject>()
     }
 

@@ -102,6 +102,8 @@ fun FeedContenido(
     onEvento: (String) -> Unit = {},
     onClub: (String) -> Unit = {},
     onNotificaciones: (() -> Unit)? = null,
+    /** Abre Buscar corredores; null donde no hay esa pantalla. */
+    onCorredores: (() -> Unit)? = null,
 ) {
     val ajustes by vm.ajustes.collectAsState()
     val m = ajustes.unidadesMetricas
@@ -139,6 +141,7 @@ fun FeedContenido(
                     FiltroFeed.entries.forEach { f ->
                         DropdownMenuItem(text = { Text(f.etiqueta) }, onClick = { vm.filtro(f); enClubes = false; menuFiltro = false })
                     }
+                    if (onCorredores != null) DropdownMenuItem(text = { Text("Buscar corredores") }, onClick = { menuFiltro = false; onCorredores() })
                     DropdownMenuItem(text = { Text("Corredores en vivo") }, onClick = { menuFiltro = false; onEnVivo() })
                     DropdownMenuItem(text = { Text("Eventos") }, onClick = { menuFiltro = false; onEventos() })
                     DropdownMenuItem(text = { Text("Actualizar") }, onClick = { menuFiltro = false; vm.refrescar() })
