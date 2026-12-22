@@ -30,15 +30,20 @@ function carrera(
   parciales: number[],
   extra: Partial<CarreraComparable & { inicioMs: number }> = {}
 ): CarreraComparable & { inicioMs: number } {
-  const resto = extra.segundos ?? 0
+  const { segundos: resto = 0, ...otros } = extra
   return {
     id,
     inicioMs: 0,
     distanciaKm: km,
     segundos: parciales.reduce((s, x) => s + x, 0) + resto,
-    parciales: parciales.map((s, i) => ({ numero: i + 1, distanciaKm: 1, segundos: s, manual: false })),
+    parciales: parciales.map((s, i) => ({
+      numero: i + 1,
+      distanciaKm: 1,
+      segundos: s,
+      manual: false,
+    })),
     puntos: [SALIDA, LLEGADA],
-    ...extra,
+    ...otros,
   }
 }
 

@@ -365,9 +365,7 @@ function Elegir({
             </section>
 
             <section>
-              <h2 className="text-[17px] font-bold text-text-primary mb-2.5 px-1">
-                Compárala con
-              </h2>
+              <h2 className="text-[17px] font-bold text-text-primary mb-2.5 px-1">Compárala con</h2>
               <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="group">
                 {FILTROS.map((f) => {
                   const activo = filtro === f.id
