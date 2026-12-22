@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.gacelas.comunidad.domain.modelo.Evento
 import com.gacelas.comunidad.domain.modelo.FiltroFeed
@@ -52,13 +51,11 @@ import com.gacelas.comunidad.presentation.DetalleEventoViewModel
 import com.gacelas.comunidad.presentation.EventosViewModel
 import com.gacelas.comunidad.presentation.FeedViewModel
 import com.gacelas.correr.TrazadoRuta
-import com.gacelas.shared.nuevoUuid
 import com.gacelas.tracking.Unidades
 import com.gacelas.tracking.formatearMs
 import com.gacelas.tracking.formatearRitmo
 import com.gacelas.ui.components.AvatarCirculo
 import com.gacelas.ui.components.BotonPrimario
-import com.gacelas.ui.components.CampoTexto
 import com.gacelas.ui.components.Metrica
 import com.gacelas.ui.components.Pantalla
 import com.gacelas.ui.components.Pastilla
@@ -451,6 +448,8 @@ fun EventosContenido(
     trazoRuta: (String) -> TrazoEvento? = { null },
     /** Comparte el texto del pase al inscribirse. */
     onCompartir: (String) -> Unit = {},
+    /** Rutas que se pueden elegir al crear un evento. */
+    rutasEvento: List<RutaParaEvento> = emptyList(),
 ) {
     val pestana by vm.pestana.collectAsState()
     var creando by remember { mutableStateOf(clubId != null) }
@@ -598,52 +597,13 @@ fun EventosContenido(
         )
     }
     if (creando) {
-        DialogoCrearEvento(onCerrar = { creando = false }) { base ->
+        CrearEventoC2(rutasEvento, deClub = clubId != null, onCerrar = { creando = false }) { base ->
             val nuevo = base.copy(clubId = clubId)
             vm.crear(nuevo)
             creando = false
             onAviso("Evento creado")
         }
     }
-}
-
-@Composable
-private fun DialogoCrearEvento(onCerrar: () -> Unit, onCrear: (Evento) -> Unit) {
-    var titulo by remember { mutableStateOf("") }
-    var fecha by remember { mutableStateOf("") }
-    var hora by remember { mutableStateOf("06:00") }
-    var cupo by remember { mutableStateOf("") }
-    var tipo by remember { mutableStateOf("grupal") }
-    var lugar by remember { mutableStateOf("") }
-    var km by remember { mutableStateOf("5") }
-    val inicio = remember(fecha, hora) { inicioEvento(fecha, hora) }
-    val valido = titulo.isNotBlank() && inicio != null && lugar.isNotBlank() && km.toIntOrNull() != null
-    com.gacelas.ui.components.DialogoC2(
-        onDismissRequest = onCerrar,
-        title = { Text("Nuevo evento") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CampoTexto("Título", titulo, { titulo = it }, "Fondo del sábado")
-                CampoTexto("Fecha (AAAA-MM-DD)", fecha, { fecha = it.take(10) }, "2026-10-18")
-                CampoTexto("Hora (HH:MM)", hora, { hora = it.take(5) })
-                CampoTexto("Cupo (opcional)", cupo, { cupo = it.filter(Char::isDigit).take(4) }, "Sin límite", tipo = KeyboardType.Number)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("grupal" to "Grupal", "carrera" to "Competencia", "entrenamiento" to "Entreno").forEach { (k, v) -> Pastilla(v, k == tipo, { tipo = k }) }
-                }
-                CampoTexto("Lugar", lugar, { lugar = it }, "Parque Jipiro")
-                CampoTexto("Distancia (km)", km, { km = it.filter(Char::isDigit) }, tipo = KeyboardType.Number)
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = valido, onClick = {
-                val etiqueta = etiquetaFechaEvento(inicio!!)
-                onCrear(Evento("u-${nuevoUuid()}", titulo.trim(), "Evento creado por la comunidad Runcity.", etiqueta, hora.trim(), lugar.trim(), 1, km.toInt(),
-                    creadoPorUsuario = true, inicioMs = inicio, cupo = cupo.toIntOrNull()?.coerceAtLeast(1), tipo = tipo))
-            }) { Text("Crear") }
-        },
-        dismissButton = { com.gacelas.ui.components.BotonModalC2("Cancelar", onCerrar, secundario = true) },
-        containerColor = GColors.BgSecondary,
-    )
 }
 
 /** "SÁB 19 DIC · 06:30" para el rotulo de la portada destacada. */
