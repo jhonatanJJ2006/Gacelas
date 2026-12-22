@@ -44,7 +44,7 @@ describe('perfil', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/nombre/i)
     await userEvent.type(nombre, 'Jhona Gacela')
-    await userEvent.type(screen.getByLabelText('Bio'), 'Corro en Loja')
+    await userEvent.type(screen.getByLabelText('Sobre ti'), 'Corro en Loja')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByText('Jhona Gacela')).toBeInTheDocument()
     expect(screen.getByText('Corro en Loja')).toBeInTheDocument()
@@ -83,7 +83,7 @@ describe('ajustes', () => {
     })
     expect(JSON.parse(localStorage.getItem('gacelas:ajustes')!).unidadesMetricas).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: /Acerca de/ }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('Runcity')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Gacelas')
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar' })
     )
@@ -110,11 +110,22 @@ describe('ajustes', () => {
     )
   })
 
-  it('notificaciones: reto mensual y preferencias de alertas en la bandeja', async () => {
+  it('avisos: los ajustes no se repiten en la bandeja y el engrane lleva a ellos', async () => {
     renderRuta('/notificaciones')
-    expect(await screen.findByTestId('reto-notificacion')).toHaveTextContent('Andino')
-    await userEvent.click(screen.getByRole('switch', { name: 'Eventos del club' }))
-    expect(useIdentidad.getState().ajustes.notifEventos).toBe(false)
+    await screen.findAllByTestId('notificacion')
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Elegir qué avisos recibir' }))
+    expect(await screen.findByRole('switch', { name: /Me gusta/ })).toBeInTheDocument()
+  })
+
+  it('mapas offline en la web explica que la descarga es en Android y enlaza la app', async () => {
+    renderRuta('/ajustes/mapas-offline')
+    expect(await screen.findByText('Sin señal, en Android')).toBeInTheDocument()
+    expect(screen.getByTestId('pasos-offline').querySelectorAll('li')).toHaveLength(3)
+    expect(screen.getByTestId('descargar-app-android')).toHaveAttribute(
+      'href',
+      'https://github.com/jhonatanJJ2006/Gacelas/releases/latest'
+    )
   })
 
   it('privacidad: radios sugeridos y actividades', async () => {

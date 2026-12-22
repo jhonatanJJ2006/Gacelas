@@ -170,58 +170,20 @@ fun EnVivoAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
 
 // ---------- Rutas ----------
 
-@Composable
-fun RutasAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
-    val vm = viewModel { RutasAdminViewModel(repo) }
-    val carga by vm.estado.collectAsState()
-    val mensaje by vm.mensaje.collectAsState()
-    var busqueda by rememberSaveable { mutableStateOf("") }
-    var pagina by rememberSaveable { mutableIntStateOf(0) }
-    var editando by remember { mutableStateOf<RutaAdmin?>(null) }
-    var confirmar by remember { mutableStateOf<RutaAdmin?>(null) }
-    var pendiente by remember { mutableStateOf<Pendiente?>(null) }
-    MarcoAdmin("Rutas", onSalir, mensaje, vm::limpiarMensaje, "Comunidad") {
-        BotonEsc("Nueva ruta", { editando = RutaAdmin("", "", 0.0, DIFICULTADES_RUTA.first()) }, Modifier.fillMaxWidth().testTag("admin-nueva-ruta"))
-        BarraDeshacer(pendiente, { pendiente = null }, { pendiente = null })
-        SegunCarga(carga, vm::recargar) { todas ->
-            val lista = todas.filter { it.id != pendiente?.id && coincideBusqueda(busqueda, it.nombre, it.dificultad, it.descripcion) }
-            ListaCrud(lista, busqueda, { busqueda = it }, "Nombre o dificultad", pagina, { pagina = it }, "No hay rutas con ese criterio") { r ->
-                TarjetaEsc(Modifier.testTag("admin-ruta-${r.id}")) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(r.nombre, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, modifier = Modifier.weight(1f))
-                        if (!r.publica) ChipEsc("Archivada", Tono.Neutro)
-                        if (r.dificultad.isNotBlank()) ChipEsc(r.dificultad, Tono.Violeta)
-                    }
-                    Text("${kmTexto(r.distanciaKm)} km · ${r.desnivelM} m de desnivel", style = GType.bodySm, color = Esc.Texto2)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BotonEsc("Editar", { editando = r }, Modifier.weight(1f), TipoBoton.Secundario)
-                        BotonEsc(if (r.publica) "Archivar" else "Restaurar", { vm.archivar(r) }, Modifier.weight(1f), TipoBoton.Secundario)
-                        BotonEsc("Eliminar", { confirmar = r }, Modifier.weight(1f), TipoBoton.Secundario)
-                    }
-                }
-            }
-        }
-    }
-    editando?.let { inicial -> EditorRuta(inicial, { vm.guardar(it); editando = null }, { editando = null }) }
-    confirmar?.let { r ->
-        Confirmar("Eliminar ruta", "Se eliminará \"${r.nombre}\" para todos. Podrás deshacerlo unos segundos.", "Eliminar", {
-            pendiente = Pendiente(r.id, "Ruta eliminada") { vm.borrar(r) }
-            confirmar = null
-        }) { confirmar = null }
-    }
-}
+// RutasAdmin: ver RutasAdmin.kt
 
 @Composable
-private fun EditorRuta(inicial: RutaAdmin, onGuardar: (RutaAdmin) -> Unit, onCancelar: () -> Unit) {
+internal fun EditorRuta(inicial: RutaAdmin, onGuardar: (RutaAdmin) -> Unit, onCancelar: () -> Unit) {
     var nombre by remember { mutableStateOf(inicial.nombre) }
     var distancia by remember { mutableStateOf(if (inicial.distanciaKm > 0) kmTexto(inicial.distanciaKm) else "") }
     var desnivel by remember { mutableStateOf(inicial.desnivelM.toString()) }
     var dificultad by remember { mutableStateOf(inicial.dificultad) }
     var descripcion by remember { mutableStateOf(inicial.descripcion) }
+    var oficial by remember { mutableStateOf(inicial.oficial) }
     var intentado by remember { mutableStateOf(false) }
     val ruta = inicial.copy(
         nombre = nombre, distanciaKm = numero(distancia) ?: 0.0, desnivelM = desnivel.trim().toIntOrNull() ?: -1,
-        dificultad = dificultad, descripcion = descripcion,
+        dificultad = dificultad, descripcion = descripcion, oficial = oficial,
     )
     val errores = validarRuta(ruta)
     Formulario(if (inicial.id.isBlank()) "Nueva ruta" else "Editar ruta", errores, intentado, {
@@ -241,54 +203,28 @@ private fun EditorRuta(inicial: RutaAdmin, onGuardar: (RutaAdmin) -> Unit, onCan
         ErrorCampo(e, "dificultad")
         CampoTexto("Descripción", descripcion, { descripcion = it }, lineas = 3)
         ErrorCampo(e, "descripcion")
+        InterruptorOficial("Ruta oficial de Runcity", "Sale con el sello Oficial y sin autor.", oficial, "admin-ruta-oficial") { oficial = it }
+    }
+}
+
+/** Casilla "oficial" de los editores, igual que en la web. */
+@Composable
+private fun InterruptorOficial(titulo: String, ayuda: String, valor: Boolean, tag: String, onCambio: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = GType.bodyMd, color = Esc.Texto)
+            Text(ayuda, style = GType.bodySm, color = Esc.Texto2)
+        }
+        androidx.compose.material3.Switch(valor, onCambio, Modifier.testTag(tag))
     }
 }
 
 // ---------- Eventos ----------
 
-@Composable
-fun EventosAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
-    val vm = viewModel { EventosAdminViewModel(repo) }
-    val carga by vm.estado.collectAsState()
-    val mensaje by vm.mensaje.collectAsState()
-    var busqueda by rememberSaveable { mutableStateOf("") }
-    var pagina by rememberSaveable { mutableIntStateOf(0) }
-    var editando by remember { mutableStateOf<EventoAdmin?>(null) }
-    var viendoComprobantes by rememberSaveable { mutableStateOf(false) }
-    if (viendoComprobantes) return ComprobantesAdmin(repo) { viendoComprobantes = false }
-    MarcoAdmin("Eventos", onSalir, mensaje, vm::limpiarMensaje, "Comunidad") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotonEsc("Nuevo evento", { editando = EventoAdmin(null, "") }, Modifier.weight(1f).testTag("admin-nuevo-evento"))
-            BotonEsc("Comprobantes", { viendoComprobantes = true }, Modifier.weight(1f).testTag("admin-comprobantes"), TipoBoton.Secundario)
-        }
-        SegunCarga(carga, vm::recargar) { todos ->
-            val ahora = LocalAhoraAdmin.current()
-            val lista = ordenarEventos(todos, ahora).filter { coincideBusqueda(busqueda, it.titulo, it.lugar) }
-            ListaCrud(lista, busqueda, { busqueda = it }, "Título o lugar", pagina, { pagina = it }, "No hay eventos con ese criterio") { e ->
-                TarjetaEsc(Modifier.testTag("admin-evento-${e.id}")) {
-                    // Flyer: la portada con velo claro y los estados encima.
-                    PortadaC2(e.portadaUrl, e.titulo, alto = 120.dp) {
-                        Row(Modifier.align(Alignment.BottomStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ChipEsc(if (e.publicado) "Publicado" else "Borrador", if (e.publicado) Tono.Menta else Tono.Neutro)
-                            ChipEsc(if (e.esPagado) precioAdmin(e.precio, e.moneda) else "Gratis", if (e.esPagado) Tono.Ambar else Tono.Cielo)
-                            if (eventoPasado(e, ahora)) ChipEsc("Finalizado", Tono.Neutro)
-                        }
-                    }
-                    Text(e.titulo, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto)
-                    Text("${fechaHoraLocal(e.iniciaEn)} · ${e.lugar} · ${kmTexto(e.distanciaKm)} km", style = GType.bodySm, color = Esc.Texto2)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BotonEsc(if (e.publicado) "Despublicar" else "Publicar", { vm.publicar(e) }, Modifier.weight(1f), TipoBoton.Secundario)
-                        BotonEsc("Editar", { editando = e }, Modifier.weight(1f), TipoBoton.Secundario)
-                    }
-                }
-            }
-        }
-    }
-    editando?.let { e -> EditorEvento(e, { vm.guardar(it); editando = null }, { editando = null }) }
-}
+// EventosAdmin: ver EventosAdmin.kt
 
 @Composable
-private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit, onCancelar: () -> Unit) {
+internal fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit, onCancelar: () -> Unit) {
     var titulo by remember { mutableStateOf(inicial.titulo) }
     var descripcion by remember { mutableStateOf(inicial.descripcion) }
     var inicio by remember { mutableStateOf(entradaEvento(inicial.iniciaEn)) }
@@ -303,8 +239,11 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
     var numeroCuenta by remember { mutableStateOf(inicial.pagoNumeroCuenta) }
     var titular by remember { mutableStateOf(inicial.pagoTitular) }
     var identificacion by remember { mutableStateOf(inicial.pagoIdentificacion) }
+    var oficial by remember { mutableStateOf(inicial.oficial) }
+    var fuente by remember { mutableStateOf(inicial.fuenteUrl) }
     var intentado by remember { mutableStateOf(false) }
     val evento = inicial.copy(
+        oficial = oficial, fuenteUrl = if (oficial) fuente else "",
         esPagado = pagado, precio = if (pagado) numero(precio) else null, moneda = moneda.trim().uppercase().ifBlank { "USD" },
         pagoInstrucciones = if (pagado) instrucciones else "",
         pagoBanco = if (pagado) banco else "", pagoTipoCuenta = if (pagado) tipoCuenta else "",
@@ -329,6 +268,10 @@ private fun EditorEvento(inicial: EventoAdmin, onGuardar: (EventoAdmin) -> Unit,
         ErrorCampo(e, "lugar")
         CampoTexto("Distancia (km)", distancia, { distancia = it }, tipo = KeyboardType.Decimal)
         ErrorCampo(e, "distancia")
+        InterruptorOficial("Evento oficial de Gacelas", "Sale primero en la app.", oficial, "admin-evento-oficial") { oficial = it }
+        if (oficial) {
+            CampoTexto("Publicación de origen (opcional)", fuente, { fuente = it.take(300) }, placeholder = "https://www.instagram.com/p/...")
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Evento pagado", style = GType.bodyMd, color = Esc.Texto, modifier = Modifier.weight(1f))
             androidx.compose.material3.Switch(pagado, { pagado = it }, Modifier.testTag("admin-evento-pagado"))
@@ -373,24 +316,33 @@ fun ClubesAdmin(repo: AdminRepositorio, onSalir: () -> Unit) {
     var editando by remember { mutableStateOf<ClubAdmin?>(null) }
     var confirmar by remember { mutableStateOf<ClubAdmin?>(null) }
     var pendiente by remember { mutableStateOf<Pendiente?>(null) }
+    var archivados by rememberSaveable { mutableStateOf(false) }
     MarcoAdmin("Clubes", onSalir, mensaje, vm::limpiarMensaje, "Comunidad") {
+        val todos0 = (carga as? Carga.Listo)?.datos.orEmpty().filter { it.id != pendiente?.id }
+        Text("${todos0.count { !it.archivado }} clubes activos · ${todos0.count { it.archivado }} archivados", style = GType.bodyMd, color = Esc.Texto2)
         BotonEsc("Nuevo club", { editando = ClubAdmin("", "", "") }, Modifier.fillMaxWidth().testTag("admin-nuevo-club"))
         BarraDeshacer(pendiente, { pendiente = null }, { pendiente = null })
+        FiltrosEsc(listOf(false, true), archivados, { a -> if (a) "Archivados ${todos0.count { it.archivado }}" else "Activos ${todos0.count { !it.archivado }}" }, { archivados = it; pagina = 0 })
         SegunCarga(carga, vm::recargar) { todos ->
-            val lista = todos.filter { it.id != pendiente?.id && coincideBusqueda(busqueda, it.nombre, it.descripcion, it.ciudad, it.ubicacion) }
+            val lista = todos.filter { it.id != pendiente?.id && it.archivado == archivados && coincideBusqueda(busqueda, it.nombre, it.descripcion, it.ciudad, it.ubicacion) }
             ListaCrud(lista, busqueda, { busqueda = it }, "Nombre, zona o ciudad", pagina, { pagina = it }, "No hay clubes con ese criterio") { c ->
                 TarjetaEsc(Modifier.testTag("admin-club-${c.id}")) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.nombre, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, modifier = Modifier.weight(1f))
+                    // Como la tarjeta de club de la app: el logo con la inicial, nombre, frase y donde se juntan.
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AvatarEsc(c.nombre, tam = 48)
+                        Column(Modifier.weight(1f)) {
+                            Text(c.nombre, style = GType.bodyMd.copy(fontWeight = FontWeight.ExtraBold), color = Esc.Texto, maxLines = 1)
+                            val linea = c.frase.ifBlank { c.descripcion }
+                            if (linea.isNotBlank()) Text(linea, style = GType.bodySm, color = Esc.Texto2, maxLines = 1)
+                        }
                         if (c.archivado) ChipEsc("Archivado", Tono.Neutro) else ChipEsc("Activo", Tono.Menta)
                     }
-                    if (c.descripcion.isNotBlank()) Text(c.descripcion, style = GType.bodySm, color = Esc.Texto2, maxLines = 2)
-                    val donde = listOf(c.ubicacion, c.ciudad).filter { it.isNotBlank() }.joinToString(" · ")
-                    if (donde.isNotBlank()) Text(donde, style = GType.bodySm, color = Esc.Texto3)
+                    val donde = listOf(c.puntoEncuentro, c.ubicacion, c.ciudad).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                    if (donde.isNotBlank()) Text(donde, style = GType.bodySm, color = Esc.Texto3, maxLines = 1)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BotonEsc("Editar", { editando = c }, Modifier.weight(1f), TipoBoton.Secundario)
+                        BotonEsc("Editar", { editando = c }, Modifier.weight(1f), TipoBoton.Primario)
                         BotonEsc(if (c.archivado) "Restaurar" else "Archivar", { vm.archivar(c) }, Modifier.weight(1f), TipoBoton.Secundario)
-                        BotonEsc("Eliminar", { confirmar = c }, Modifier.weight(1f), TipoBoton.Secundario)
+                        BotonEsc("Eliminar", { confirmar = c }, Modifier.weight(1f), TipoBoton.Peligro)
                     }
                 }
             }

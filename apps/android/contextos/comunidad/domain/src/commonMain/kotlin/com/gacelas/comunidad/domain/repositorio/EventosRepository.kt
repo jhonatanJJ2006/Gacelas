@@ -39,6 +39,8 @@ interface NotificacionesRepository {
 /** Clubes: lista con los mios. La implementa data.SupabaseClubesRepository. */
 interface ClubesRepository {
     suspend fun listar(): Pair<List<Club>, Set<String>>
+    /** Km de los miembros de cada grupo en las ultimas [semanas] (RPC km_grupos, como la web). */
+    suspend fun kmGrupos(semanas: Int): Map<String, Double> = emptyMap()
     suspend fun miId(): String? = null
     suspend fun crear(nombre: String, descripcion: String, ubicacion: String, conAprobacion: Boolean): String = throw UnsupportedOperationException()
     /** Registra una comunidad o grupo; el creador queda como owner (trigger de la base). */
@@ -53,6 +55,8 @@ interface ClubesRepository {
     suspend fun cambiarRol(id: String, usuario: String, rol: RolClub) {}
     suspend fun posts(id: String): List<PostClub> = emptyList()
     suspend fun publicar(id: String, texto: String) {}
+    /** Borra una publicacion del muro (la autora o un admin; la RLS lo comprueba). */
+    suspend fun borrarPost(postId: String) {}
     suspend fun eventos(id: String): List<Evento> = emptyList()
     suspend fun evento(id: String): Evento? = null
     suspend fun estadoEvento(id: String): EstadoEvento? = null
@@ -85,6 +89,8 @@ interface FeedRepository {
     suspend fun alternarSeguir(id: String): Set<String>
     /** Numero de corredores que siguen al usuario. */
     suspend fun seguidores(): Int = 0
+    /** Buscar corredores por nombre o usuario (vacio = sugeridos); sin sesion, lista vacia. */
+    suspend fun buscarCorredores(consulta: String): List<com.gacelas.comunidad.domain.modelo.CorredorPublico> = emptyList()
     /** Compartir (repost) o dejar de compartir una carrera publica. */
     suspend fun alternarCompartida(id: String, activo: Boolean) {}
     /** Sube una foto a una carrera propia (post-images) y devuelve su URL publica. */

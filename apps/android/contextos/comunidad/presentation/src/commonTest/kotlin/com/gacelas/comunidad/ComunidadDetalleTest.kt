@@ -131,6 +131,7 @@ class ComunidadDetalleTest {
             override suspend fun aprobar(id: String, usuario: String) { hechos += "aprobar:$usuario"; miembros[1] = miembros[1].copy(activo = true) }
             override suspend fun cambiarRol(id: String, usuario: String, rol: RolClub) { hechos += "rol:$usuario:$rol" }
             override suspend fun publicar(id: String, texto: String) { hechos += "post:$texto" }
+            override suspend fun borrarPost(postId: String) { hechos += "borrar:$postId" }
             override suspend fun salir(id: String, usuario: String?) { error("sin red") }
         }
         val vm = DetalleClubViewModel("c", fuente)
@@ -143,8 +144,10 @@ class ComunidadDetalleTest {
         vm.escribir("Hola"); vm.publicar { avisos += it }
         assertEquals("", vm.texto.value)
         vm.accionPrincipal { avisos += it }
-        assertEquals(listOf("aprobar:u2", "rol:u2:admin", "post:Hola"), hechos)
-        assertEquals(listOf("Solicitud aprobada", "Rol actualizado", "Publicado", "sin red"), avisos)
+        vm.borrarPost("p1") { avisos += it }
+        vm.expulsar("u2") { avisos += it }
+        assertEquals(listOf("aprobar:u2", "rol:u2:admin", "post:Hola", "borrar:p1"), hechos)
+        assertEquals(listOf("Solicitud aprobada", "Rol actualizado", "Publicado", "sin red", "Publicación borrada", "sin red"), avisos)
         assertNull(DetalleClubViewModel("c", null).estado.value.club)
     }
 
@@ -173,7 +176,17 @@ class ComunidadDetalleTest {
         vm.alternarRepeticion()
         assertEquals(0f, vm.repeticion.value)
         advanceTimeBy(81 * 10)
+        // x4: un minuto de repeticion cada 15 s; en 0,8 s avanza algo mas de 5 %.
         assertTrue((vm.repeticion.value ?: 0f) > 0.05f)
+        assertTrue(vm.reproduciendo.value)
+        vm.alternarPausa()
+        val pausado = vm.repeticion.value
+        advanceTimeBy(500)
+        assertEquals(pausado, vm.repeticion.value)
+        vm.elegirVelocidad(10)
+        assertEquals(10, vm.velocidad.value)
+        vm.buscar(0.5f)
+        assertEquals(0.5f, vm.repeticion.value)
         vm.mover(1f); vm.alternarRepeticion()
         assertEquals(0f, vm.repeticion.value)
         vm.mover(null)

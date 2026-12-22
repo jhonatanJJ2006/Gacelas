@@ -75,8 +75,12 @@ fun DetalleClubScreen(id: String, onAtras: () -> Unit, onEvento: (String) -> Uni
 fun EventoEnVivoScreen(id: String, onAtras: () -> Unit, onCorrer: () -> Unit) {
     val c = contenedor()
     val vm = viewModel(key = "evento-en-vivo-$id") { c.eventoEnVivoViewModel(id) }
+    // Nombre del evento para la cabecera (el mismo que muestra su detalle).
+    val detalle = viewModel(key = "detalle-evento-$id") { c.detalleEventoViewModel(id) }
+    val evento by detalle.evento.collectAsState()
     EventoEnVivoContenido(
         vm, onAtras, onCorrer,
+        titulo = evento.takeIf { it.id == id }?.titulo ?: "Evento en vivo",
         mapa = if (!Mapas.configurado()) null else { trazos, circulos, encuadre ->
             var mapaEvento by remember { mutableStateOf<MapLibreMap?>(null) }
             // Todos los corredores a la vista: se anima al aparecer el primero y cuando cambia cuantos hay (el

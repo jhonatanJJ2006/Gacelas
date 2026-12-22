@@ -147,7 +147,7 @@ describe('rutas', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Carrera' }))
     expect(screen.getByRole('button', { name: 'Carrera' })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(screen.getByRole('button', { name: /ver cronómetro/i }))
-    expect(await screen.findByText('Cronómetro Profesional')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Cronómetro' })).toBeInTheDocument()
   })
 
   it('cerrar la navegacion sin tiempo vuelve a rutas', async () => {

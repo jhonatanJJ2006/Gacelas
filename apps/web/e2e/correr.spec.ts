@@ -74,21 +74,27 @@ test.describe('Correr con GPS simulado', () => {
   test('cronómetro: vueltas, intervalos y metrónomo', async ({ page }) => {
     await page.goto('/correr/cronometro')
     await page.getByRole('button', { name: 'Iniciar' }).click()
-    await page.getByRole('button', { name: /vuelta/i }).click()
-    await expect(page.getByText('Vuelta 1')).toBeVisible()
+    await page.getByRole('button', { name: 'Vuelta', exact: true }).click()
+    await expect(page.getByText('Vuelta 1', { exact: true })).toBeVisible()
 
-    await page.getByRole('button', { name: /fartlek/i }).click()
+    await page.getByRole('tab', { name: 'Intervalos' }).click()
+    await page.getByRole('button', { name: 'Editar' }).click()
     await page.getByRole('button', { name: 'Menos Rondas' }).click()
     await page.getByRole('button', { name: 'Iniciar intervalos' }).click()
-    await expect(page.getByText('Trabajo', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Trabajo' })).toBeVisible()
+    await page.getByRole('button', { name: 'Saltar tramo' }).click()
+    await expect(page.getByRole('heading', { name: 'Descanso' })).toBeVisible()
 
-    await page.getByRole('tab', { name: /metrónomo/i }).click()
+    await page.getByRole('tab', { name: 'Ritmo' }).click()
     await page.getByRole('button', { name: '180' }).click()
     await expect(page.getByTestId('bpm')).toHaveText('180')
-    await page.getByRole('button', { name: 'Iniciar metrónomo' }).click()
-    await expect(page.getByRole('button', { name: 'Detener metrónomo' })).toBeVisible()
+    await page.getByRole('switch', { name: 'Metrónomo' }).click()
+    await expect(page.getByRole('switch', { name: 'Metrónomo' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
     await page.reload()
-    await page.getByRole('tab', { name: /metrónomo/i }).click()
+    await page.getByRole('tab', { name: 'Ritmo' }).click()
     await expect(page.getByTestId('bpm')).toHaveText('180')
   })
 })

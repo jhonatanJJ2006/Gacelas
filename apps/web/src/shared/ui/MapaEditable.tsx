@@ -9,10 +9,34 @@ import { EncuadrarRuta } from './mapa/EncuadrarRuta'
 import { Controles } from './mapa/MapaBase'
 import { useTemaResuelto } from './useTema'
 
-function Linea({ puntos }: { puntos: Coordenada[] }) {
+const SIN_MARCAS: Coordenada[] = []
+
+function Linea({
+  puntos,
+  marcasKm = SIN_MARCAS,
+}: {
+  puntos: Coordenada[]
+  marcasKm?: Coordenada[]
+}) {
   const mapa = useMap()
   useEffect(() => {
     if (!mapa) return
+    const kms = marcasKm.map(
+      (p, i) =>
+        new google.maps.Marker({
+          position: p,
+          map: mapa,
+          label: { text: String(i + 1), color: '#fff', fontSize: '11px', fontWeight: '700' },
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 10,
+            fillColor: '#181c2c',
+            fillOpacity: 1,
+            strokeColor: '#fff',
+            strokeWeight: 1.5,
+          },
+        })
+    )
     const linea = new google.maps.Polyline({
       path: puntos,
       strokeColor: '#A855F7',
@@ -37,8 +61,17 @@ function Linea({ puntos }: { puntos: Coordenada[] }) {
     return () => {
       linea.setMap(null)
       marcas.forEach((m) => m.setMap(null))
+      kms.forEach((m) => m.setMap(null))
     }
-  }, [mapa, puntos])
+  }, [mapa, puntos, marcasKm])
+  return null
+}
+
+function Centrar({ centro }: { centro: Coordenada | null }) {
+  const mapa = useMap()
+  useEffect(() => {
+    if (mapa && centro) mapa.panTo(centro)
+  }, [mapa, centro])
   return null
 }
 
@@ -47,10 +80,16 @@ export function MapaEditable({
   puntos,
   onTocar,
   className = '',
+  marcasKm,
+  centro,
 }: {
   puntos: Coordenada[]
   onTocar: (p: Coordenada) => void
   className?: string
+  /** Puntos de cada kilómetro, con su número. */
+  marcasKm?: Coordenada[]
+  /** Lleva la cámara a este punto cuando cambia (por ejemplo, Mi ubicación). */
+  centro?: Coordenada | null
 }) {
   const clave = claveMapas()
   const tema = useTemaResuelto()
@@ -75,14 +114,14 @@ export function MapaEditable({
           clickableIcons={false}
           gestureHandling="greedy"
           styles={estiloMapa(tema)}
-
           style={{ width: '100%', height: '100%' }}
           onClick={(e: MapMouseEvent) => {
             const ll = e.detail.latLng
             if (ll) onTocar({ lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) })
           }}
         >
-          <Linea puntos={puntos} />
+          <Linea puntos={puntos} marcasKm={marcasKm} />
+          <Centrar centro={centro ?? null} />
           {/* Al abrir una ruta ya trazada (edicion) se muestra entera; los toques nuevos no mueven la camara. */}
           <EncuadrarRuta puntos={puntosIniciales.current} />
         </Map>

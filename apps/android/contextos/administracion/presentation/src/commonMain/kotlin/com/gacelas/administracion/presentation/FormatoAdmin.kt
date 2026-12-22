@@ -50,3 +50,12 @@ internal fun ordenarEventos(lista: List<EventoAdmin>, ahora: Instant): List<Even
     val (pasados, futuros) = lista.partition { eventoPasado(it, ahora) }
     return futuros.sortedBy { ms(it) ?: Instant.DISTANT_FUTURE } + pasados.sortedByDescending { ms(it) }
 }
+
+private val DIAS = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+private val MESES = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+
+/** "Martes, 22 de diciembre" en hora de Loja: el rotulo del Inicio del panel, como en la web. */
+internal fun hoyTexto(ahora: Instant): String {
+    val f = ahora.toLocalDateTime(ZONA_LOJA)
+    return "${DIAS[f.dayOfWeek.ordinal].replaceFirstChar { it.uppercase() }}, ${f.dayOfMonth} de ${MESES[f.monthNumber - 1]}"
+}

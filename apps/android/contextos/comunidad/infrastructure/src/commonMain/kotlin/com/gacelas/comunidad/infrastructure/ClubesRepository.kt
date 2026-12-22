@@ -74,6 +74,13 @@ class SupabaseClubesRepository(private val backend: Backend, val uid: suspend ()
 
     override suspend fun miId() = uid()
 
+    override suspend fun kmGrupos(semanas: Int): Map<String, Double> = runCatching {
+        (backend.rpc("km_grupos", JsonObject(mapOf("p_semanas" to JsonPrimitive(semanas)))) as? JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .mapNotNull { f -> f.texto("club_id")?.let { it to (f.numero("km") ?: 0.0) } }
+            .groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.sum() }
+    }.getOrDefault(emptyMap())
+
     override suspend fun listar(): Pair<List<Club>, Set<String>> {
         val todos = backend.select("clubs", emptyMap(), "members_count", descendente = true).map(::clubDesdeFila)
         val yo = uid()
@@ -131,8 +138,10 @@ class SupabaseClubesRepository(private val backend: Backend, val uid: suspend ()
     override suspend fun posts(id: String): List<PostClub> = runCatching {
         val filas = backend.select("club_posts", mapOf("club_id" to id), "created_at", descendente = true)
         val nombres = filas.mapNotNull { it.texto("user_id") }.distinct().associateWith { nombre(it) }
-        filas.map { PostClub(it.texto("id").orEmpty(), it.texto("user_id").orEmpty(), nombres[it.texto("user_id")] ?: "Corredor", it.texto("body").orEmpty()) }
+        filas.map { PostClub(it.texto("id").orEmpty(), it.texto("user_id").orEmpty(), nombres[it.texto("user_id")] ?: "Corredor", it.texto("body").orEmpty(), it.texto("created_at")?.let(com.gacelas.data.remoto.FechaIso::leer)) }
     }.getOrDefault(emptyList())
+
+    override suspend fun borrarPost(postId: String) { backend.delete("club_posts", mapOf("id" to postId)) }
 
     override suspend fun publicar(id: String, texto: String) {
         val yo = uid() ?: return

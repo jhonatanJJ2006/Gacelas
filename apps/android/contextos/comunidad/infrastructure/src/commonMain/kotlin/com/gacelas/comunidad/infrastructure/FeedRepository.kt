@@ -140,6 +140,21 @@ class SupabaseFeedRepository(
         return url
     }
 
+    override suspend fun buscarCorredores(consulta: String): List<com.gacelas.comunidad.domain.modelo.CorredorPublico> {
+        val yo = uid() ?: return emptyList()
+        return runCatching { backend.buscarPerfiles(consulta, yo) }.getOrDefault(emptyList()).mapNotNull { f ->
+            val id = f.txt("id") ?: return@mapNotNull null
+            com.gacelas.comunidad.domain.modelo.CorredorPublico(
+                id = id,
+                nombre = f.txt("full_name")?.ifBlank { null } ?: f.txt("username")?.ifBlank { null } ?: "Corredor",
+                username = f.txt("username").orEmpty(),
+                foto = f.txt("avatar_url")?.ifBlank { null },
+                ubicacion = f.txt("location").orEmpty(),
+                frase = f.txt("frase").orEmpty(),
+            )
+        }
+    }
+
     override suspend fun seguidores(): Int {
         val yo = uid() ?: return 0
         return runCatching { backend.select("follows", mapOf("following_id" to yo)).size }.getOrDefault(0)

@@ -98,7 +98,7 @@ export interface Ajustes {
   /** Datos fisiologicos privados (solo los ve su dueno en user_settings). */
   pesoKg: number | null
   alturaCm: number | null
-  distanciaFavorita: '5K' | '10K' | '21K' | '42K'
+  distanciaFavorita: '5K' | '10K' | '21K' | '42K' | 'Trail'
   /** Meta de kilometraje semanal. */
   metaKmSemana: number
   /** Compartir la ubicacion en vivo al correr; null = aun no se pregunto (modal la primera vez). */

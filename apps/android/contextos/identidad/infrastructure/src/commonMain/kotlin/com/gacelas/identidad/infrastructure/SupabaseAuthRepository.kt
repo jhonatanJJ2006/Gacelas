@@ -33,6 +33,8 @@ fun perfilDesdeFila(fila: JsonObject?, u: UsuarioRemoto): Perfil {
     )
 }
 
+private const val ENLACE_VENCIDO = "Este enlace ya no sirve. Pide uno nuevo desde Recuperar contraseña."
+
 /** Sesion actual: id de usuario remoto y perfil en cache. */
 @Serializable
 data class SesionRemota(val userId: String, val perfil: Perfil)
@@ -102,6 +104,22 @@ class SupabaseAuthRepository(
         } catch (e: ErrorRemoto) {
             // No se revela si el correo existe; solo se avisa del limite de envios.
             if (e.message.orEmpty().startsWith("Demasiados")) ResultadoAuth.Error(e.message.orEmpty()) else ResultadoAuth.Ok(Perfil(clave, "", ""))
+        }
+    }
+
+    override suspend fun abrirEnlaceRecuperacion(enlace: String): ResultadoAuth = try {
+        backend.abrirEnlaceRecuperacion(enlace)?.let { abrir(it) } ?: ResultadoAuth.Error(ENLACE_VENCIDO)
+    } catch (e: ErrorRemoto) {
+        ResultadoAuth.Error(ENLACE_VENCIDO)
+    }
+
+    override suspend fun cambiarContrasena(password: String): ResultadoAuth {
+        ValidacionAuth.password(password)?.let { return ResultadoAuth.Error(it) }
+        return try {
+            backend.cambiarContrasena(password)
+            valor.flujo.first()?.perfil?.let { ResultadoAuth.Ok(it) } ?: ResultadoAuth.Error(ENLACE_VENCIDO)
+        } catch (e: ErrorRemoto) {
+            ResultadoAuth.Error(e.message.orEmpty())
         }
     }
 

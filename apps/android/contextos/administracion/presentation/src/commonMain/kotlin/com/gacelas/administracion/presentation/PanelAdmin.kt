@@ -2,6 +2,9 @@ package com.gacelas.administracion.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Sos
 import androidx.compose.ui.semantics.semantics
@@ -10,7 +13,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +36,6 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.SpaceDashboard
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,6 +83,8 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
     var seccion by rememberSaveable { mutableStateOf(inicial?.name) }
     // Caso a mostrar al abrir Moderacion desde el Resumen ("Atender siguiente caso").
     var casoFoco by rememberSaveable { mutableStateOf<String?>(null) }
+    // Eventos abre directo en Pagos cuando se llega desde "Revisar" del Inicio.
+    var pagosAlEntrar by rememberSaveable { mutableStateOf(false) }
     when {
         acceso == null -> MarcoAdmin("Administración", onAtras) { Cargando() }
         !acceso.puedeEntrar -> MarcoAdmin("Administración", onAtras) { AccesoDenegado(onAtras) }
@@ -99,16 +102,29 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
             Column(Modifier.fillMaxSize().background(Esc.Fondo).testTag("panel-admin")) {
                 Box(Modifier.weight(1f)) {
                     when (actual) {
-                        SeccionAdmin.Dashboard -> ResumenAdmin(repo, onAtras) { id ->
-                            casoFoco = id
-                            seccion = SeccionAdmin.Moderacion.name
-                        }
+                        SeccionAdmin.Dashboard -> ResumenAdmin(
+                            repo, onAtras,
+                            onAtender = { id ->
+                                casoFoco = id
+                                seccion = SeccionAdmin.Moderacion.name
+                            },
+                            onIr = { d ->
+                                val destino = when (d) {
+                                    DestinoInicio.Moderacion -> SeccionAdmin.Moderacion
+                                    DestinoInicio.EnVivo -> SeccionAdmin.EnVivo
+                                    DestinoInicio.Pagos, DestinoInicio.Eventos -> SeccionAdmin.Eventos
+                                }
+                                pagosAlEntrar = d == DestinoInicio.Pagos
+                                casoFoco = null
+                                if (destino in acceso.secciones) seccion = destino.name
+                            },
+                        )
                         SeccionAdmin.Usuarios -> UsuariosAdmin(repo, onAtras)
                         SeccionAdmin.Moderacion -> ModeracionAdmin(repo, onAtras, casoFoco)
                         SeccionAdmin.Estadisticas -> EstadisticasAdmin(repo, onAtras)
                         SeccionAdmin.EnVivo -> EnVivoAdmin(repo, onAtras)
                         SeccionAdmin.Rutas -> RutasAdmin(repo, onAtras)
-                        SeccionAdmin.Eventos -> EventosAdmin(repo, onAtras)
+                        SeccionAdmin.Eventos -> EventosAdmin(repo, onAtras, pagosAlEntrar) { pagosAlEntrar = false }
                         SeccionAdmin.Clubes -> ClubesAdmin(repo, onAtras)
                         SeccionAdmin.Ajustes -> AjustesAdmin(repo, onAtras)
                     }
@@ -129,6 +145,7 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
                         seleccionado = actual.itemNav().id,
                         onElegir = { id ->
                             casoFoco = null
+                            pagosAlEntrar = false
                             seccion = (acceso.secciones.firstOrNull { it.itemNav().id == id } ?: actual).name
                         },
                     )
@@ -138,58 +155,114 @@ fun PanelAdminContenido(acceso: AccesoAdmin?, repo: AdminRepositorio, onAtras: (
     }
 }
 
+/** Destinos fijos de la barra flotante; el resto va en la hoja Mas. En vivo va al centro. */
+private val PRINCIPALES = listOf("resumen", "moderacion", "envivo", "eventos")
+
 /**
- * Barra de las 9 secciones (paridad con la barra de secciones de la web, #277): desplazable en
- * horizontal para que todas queden a mano en un telefono; la activa se resalta y se lleva a la vista.
+ * Barra flotante del panel, igual que el admin movil de la web: Inicio, Casos, En vivo (al centro,
+ * redondo y con degradado), Eventos y Mas. Mas abre una hoja con el resto de secciones.
  */
 @Composable
 private fun BarraSeccionesAdmin(items: List<ItemNavColapsable>, seleccionado: String, onElegir: (String) -> Unit) {
-    val scroll = androidx.compose.foundation.rememberScrollState()
-    Row(
-        Modifier.fillMaxWidth().background(Esc.Card).navigationBarsPadding().horizontalScroll(scroll)
-            .padding(horizontal = 10.dp, vertical = 8.dp).testTag("admin-nav-barra"),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        items.forEach { item ->
-            val activo = item.id == seleccionado
-            Column(
-                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                    .background(if (activo) Esc.Morado else Color.Transparent)
-                    .clickable { onElegir(item.id) }
-                    .semantics(mergeDescendants = true) {
-                        selected = activo
-                        contentDescription = item.insignia?.takeIf { it > 0 }?.let { item.etiqueta + ", " + it + " pendientes" } ?: item.etiqueta
-                    }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .testTag("admin-nav-" + item.id),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box {
-                    Icon(item.icono, contentDescription = null, tint = if (activo) Color.White else Esc.Texto2, modifier = Modifier.size(22.dp))
-                    val n = item.insignia
-                    if (n != null && n > 0) {
-                        Text(
-                            if (n > 99) "99+" else n.toString(), style = GType.labelMd, color = Color.White,
-                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp).clip(androidx.compose.foundation.shape.CircleShape).background(RojoInsignia).padding(horizontal = 5.dp).testTag("navc-insignia"),
-                        )
-                    }
-                }
-                Text(item.etiqueta, style = GType.labelMd.copy(fontWeight = FontWeight.Bold), color = if (activo) Color.White else Esc.Texto2, maxLines = 1)
+    var hojaMas by rememberSaveable { mutableStateOf(false) }
+    val fijos = PRINCIPALES.mapNotNull { id -> items.firstOrNull { it.id == id } }
+    val resto = items.filter { it.id !in PRINCIPALES }
+    val masActivo = resto.any { it.id == seleccionado }
+    val forma = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(64.dp).clip(forma).background(Esc.Card.copy(alpha = 0.97f))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), forma).testTag("admin-nav-barra"),
+            horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            fijos.forEach { item ->
+                if (item.id == "envivo") BotonCentroVivo(item, item.id == seleccionado) { onElegir(item.id) }
+                else DestinoBarra(item, item.id == seleccionado) { onElegir(item.id) }
+            }
+            if (resto.isNotEmpty()) {
+                DestinoBarra(ItemNavColapsable("mas", "Más", Icons.Filled.Menu), masActivo) { hojaMas = true }
             }
         }
     }
-    // Lleva la seccion activa a la vista al abrir el panel en una seccion del final.
-    LaunchedEffect(seleccionado) {
-        val i = items.indexOfFirst { it.id == seleccionado }
-        if (i > 3) scroll.animateScrollTo(scroll.maxValue * i / maxOf(1, items.size - 1))
+    if (hojaMas) {
+        com.gacelas.ui.components.DialogoC2(
+            onDismissRequest = { hojaMas = false },
+            confirmButton = { com.gacelas.ui.components.BotonModalC2("Cerrar", { hojaMas = false }, secundario = true) },
+            title = { Text("Más secciones") },
+            text = {
+                Column(Modifier.testTag("admin-nav-hoja"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    resto.forEach { item ->
+                        val activo = item.id == seleccionado
+                        Row(
+                            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                .background(if (activo) Esc.Violeta.copy(alpha = 0.16f) else Esc.CardAlta)
+                                .clickable { hojaMas = false; onElegir(item.id) }
+                                .semantics(mergeDescendants = true) { selected = activo; contentDescription = descripcionNav(item) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp).testTag("admin-nav-" + item.id),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(item.icono, null, tint = if (activo) Esc.Violeta else Esc.Texto2, modifier = Modifier.size(22.dp))
+                            Text(item.etiqueta, style = GType.bodyMd.copy(fontWeight = FontWeight.Bold), color = Esc.Texto, modifier = Modifier.weight(1f))
+                            Insignia(item.insignia)
+                        }
+                    }
+                }
+            },
+            containerColor = Esc.Card,
+        )
+    }
+}
+
+private fun descripcionNav(item: ItemNavColapsable) =
+    item.insignia?.takeIf { it > 0 }?.let { item.etiqueta + ", " + it + " pendientes" } ?: item.etiqueta
+
+@Composable
+private fun Insignia(n: Int?) {
+    if (n == null || n <= 0) return
+    Text(
+        if (n > 99) "99+" else n.toString(), style = GType.labelMd, color = Color.White,
+        modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(RojoInsignia).padding(horizontal = 5.dp).testTag("navc-insignia"),
+    )
+}
+
+@Composable
+private fun DestinoBarra(item: ItemNavColapsable, activo: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { selected = activo; contentDescription = descripcionNav(item) }
+            .padding(horizontal = 10.dp, vertical = 6.dp).testTag("admin-nav-" + item.id),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            Icon(item.icono, contentDescription = null, tint = if (activo) Esc.Violeta else Esc.Texto2, modifier = Modifier.size(22.dp))
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp)) { Insignia(item.insignia) }
+        }
+        Text(item.etiqueta, style = GType.labelMd.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = if (activo) Esc.Violeta else Esc.Texto2, maxLines = 1)
+    }
+}
+
+/** En vivo al centro: circulo con degradado violeta a magenta, como el boton de correr de la app. */
+@Composable
+private fun BotonCentroVivo(item: ItemNavColapsable, activo: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFFD946EF))))
+            .then(if (activo) Modifier.border(2.dp, Color.White, androidx.compose.foundation.shape.CircleShape) else Modifier)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { selected = activo; contentDescription = descripcionNav(item) }
+            .testTag("admin-nav-" + item.id),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(item.icono, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+        Box(Modifier.align(Alignment.TopEnd)) { Insignia(item.insignia) }
     }
 }
 
 /** Destino de la barra de cada seccion: una entrada por seccion, en el orden de la web. */
 private fun SeccionAdmin.itemNav(): ItemNavColapsable = when (this) {
-    SeccionAdmin.Dashboard -> ItemNavColapsable("resumen", "Resumen", Icons.Filled.SpaceDashboard)
+    SeccionAdmin.Dashboard -> ItemNavColapsable("resumen", "Inicio", Icons.Filled.Home)
     SeccionAdmin.EnVivo -> ItemNavColapsable("envivo", "En vivo", Icons.Filled.Sos)
-    SeccionAdmin.Moderacion -> ItemNavColapsable("moderacion", "Moderación", Icons.Filled.Flag)
+    SeccionAdmin.Moderacion -> ItemNavColapsable("moderacion", "Casos", Icons.Filled.Flag)
     SeccionAdmin.Usuarios -> ItemNavColapsable("usuarios", "Usuarios", Icons.Filled.Group)
     SeccionAdmin.Rutas -> ItemNavColapsable("rutas", "Rutas", Icons.Filled.Map)
     SeccionAdmin.Eventos -> ItemNavColapsable("eventos", "Eventos", Icons.Filled.Event)
@@ -239,7 +312,7 @@ private val exitos = setOf(
     "Evento guardado", "Ruta eliminada", "Club eliminado", "Ruta guardada", "Ruta archivada", "Ruta restaurada",
     "Club guardado", "Club archivado", "Club restaurado", "Perfil actualizado", "Ajuste guardado", "Versión mínima guardada",
     "Prioridad actualizada", "Plazos guardados", "Respuesta guardada", "Respuesta eliminada", "CSV listo para compartir",
-    "Comprobante rechazado",
+    "Comprobante rechazado", "Publicación borrada",
 )
 
 internal fun mensajeExito(m: String) = m in exitos
