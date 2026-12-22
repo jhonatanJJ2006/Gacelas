@@ -145,7 +145,7 @@ const AjustesPreferencias = lazy(() =>
   }))
 )
 const Brujula = lazy(() =>
-  import('../contexts/identidad/ui/ajustes/Utilidades').then((m) => ({ default: m.Brujula }))
+  import('../contexts/identidad/ui/ajustes/BrujulaC2').then((m) => ({ default: m.Brujula }))
 )
 const MapasOffline = lazy(() =>
   import('../contexts/identidad/ui/ajustes/Utilidades').then((m) => ({ default: m.MapasOffline }))
