@@ -7,8 +7,8 @@ import org.junit.Test
 
 class DestinosTest {
     @Test
-    fun hay41PantallasUnicas() {
-        assertEquals(41, Destinos.todas.size)
+    fun hay42PantallasUnicas() {
+        assertEquals(42, Destinos.todas.size)
         assertEquals(Destinos.todas.size, Destinos.todas.toSet().size)
     }
 
