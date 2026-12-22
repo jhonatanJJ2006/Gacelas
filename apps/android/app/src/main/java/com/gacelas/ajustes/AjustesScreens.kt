@@ -1,5 +1,9 @@
 package com.gacelas.ajustes
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
 import com.gacelas.shared.decimalEs
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.Leaderboard
@@ -108,7 +112,7 @@ fun AjustesPreferenciasScreen(
         a = a, version = com.gacelas.actualizacion.textoVersion(), guardar = guardarAjuste(),
         onAtras = onAtras, onEditarPerfil = onEditarPerfil, onPrivacidad = onPrivacidad, onNotificaciones = onNotificaciones,
         onSoporte = {
-            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:soporte@gacelas.app")).putExtra(Intent.EXTRA_SUBJECT, "Ayuda con Runcity")
+            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:soporte@gacelas.app")).putExtra(Intent.EXTRA_SUBJECT, "Ayuda con Gacelas")
             runCatching { context.startActivity(intent) }.onFailure { context.aviso("No hay app de correo instalada") }
         },
         onCerrarSesion = { scope.launch { c.auth.cerrarSesion(); onCerrarSesion() } },
@@ -133,70 +137,77 @@ private fun CabeceraAjustes(onEditarPerfil: () -> Unit) {
     val perfil by com.gacelas.ui.sesionState()
     val carreras by com.gacelas.ui.carrerasState()
     val km = carreras.sumOf { it.distanciaKm }
+    // La tarjeta entera abre Editar perfil (AjustesContenido pone la flecha).
     Row(verticalAlignment = Alignment.CenterVertically) {
-        com.gacelas.perfil.FotoPerfil(perfil?.fotoPath, 56.dp)
+        com.gacelas.perfil.FotoPerfil(perfil?.fotoPath, 52.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(perfil?.nombre ?: "Corredor", style = GType.titleMd, color = GColors.TextPrimary)
-            com.gacelas.comunidad.presentation.ui.InsigniaNivel(com.gacelas.comunidad.domain.modelo.nivelCorredor(km))
-            perfil?.email?.let { Text(it, style = GType.bodySm, color = GColors.TextSecondary) }
-            Text("Sede Loja • ${com.gacelas.tracking.Unidades.texto(km, true, 1)} km totales", style = GType.bodySm, color = GColors.Secondary500, modifier = Modifier.testTag("ajustes-km"))
+            val usuario = perfil?.username?.takeIf { it.isNotBlank() }?.let { "@$it · " } ?: ""
+            Text(
+                "$usuario${com.gacelas.tracking.Unidades.texto(km, true, 1)} km · Editar perfil",
+                style = GType.bodySm, color = GColors.C2Violeta, modifier = Modifier.testTag("ajustes-km"),
+            )
         }
-        TextButton(onClick = onEditarPerfil) { Text("Editar perfil", color = GColors.Primary) }
     }
 }
 
 private fun Visibilidad.titulo() = when (this) { Visibilidad.Publico -> "Todos"; Visibilidad.Seguidores -> "Seguidores"; Visibilidad.Privado -> "Solo yo" }
 private fun Visibilidad.descripcion() = when (this) {
-    Visibilidad.Publico -> "Cualquiera puede ver tu perfil y actividades públicas"
-    Visibilidad.Seguidores -> "Solo seguidores aceptados pueden ver tus actividades"
-    Visibilidad.Privado -> "Solo tú puedes ver tus actividades"
+    Visibilidad.Publico -> "Cualquiera ve tu perfil y tus carreras"
+    Visibilidad.Seguidores -> "Solo seguidores aceptados ven tus carreras"
+    Visibilidad.Privado -> "Nadie más ve tus carreras"
 }
+private fun Visibilidad.icono() = when (this) { Visibilidad.Publico -> Icons.Filled.Public; Visibilidad.Seguidores -> Icons.Filled.Group; Visibilidad.Privado -> Icons.Filled.Lock }
 
-/** Fila C2 sin icono con interruptor (figma-proto). */
 @Composable
-private fun FilaC2(titulo: String, descripcion: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun TarjetaVisibilidad(v: Visibilidad, activa: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(18.dp)
+    Column(
+        modifier.clip(forma).background(if (activa) GColors.C2Morado.copy(alpha = 0.22f) else GColors.C2Card)
+            .border(if (activa) 1.5.dp else 1.dp, if (activa) GColors.C2Violeta else GColors.TextPrimary.copy(alpha = 0.08f), forma)
+            .clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 8.dp)
+            .comoOpcion(activa).testTag("visibilidad-${v.name.lowercase()}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(titulo, style = GType.labelLg, color = GColors.TextPrimary)
-            descripcion?.let { Text(it, style = GType.bodySm, color = GColors.C2Muted) }
-        }
-        com.gacelas.ui.components.Interruptor(checked, onChange)
+        Icon(v.icono(), contentDescription = null, tint = if (activa) GColors.C2Violeta else GColors.C2Muted)
+        Text(v.titulo(), style = GType.labelLg, color = if (activa) GColors.TextPrimary else GColors.C2Muted, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
-@Composable
-private fun GrupoC2(titulo: String, contenido: @Composable () -> Unit) {
-    EtiquetaGrupo(titulo)
-    Column(Modifier.fillMaxWidth().background(GColors.C2Card)) { contenido() }
-}
+private fun Modifier.comoOpcion(activa: Boolean) = this.then(
+    Modifier.semantics { selected = activa; role = androidx.compose.ui.semantics.Role.RadioButton },
+)
 
 @Composable
-private fun Divisor() = androidx.compose.material3.HorizontalDivider(color = GColors.C2Linea)
+private fun Divisor() = DivisorC2()
 
 @Composable
 private fun MapaZonaOculta(activa: Boolean, radio: Int) {
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(150.dp).background(GColors.C2S2).testTag("zona-oculta-mapa")) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(14.dp)).background(GColors.C2S2).testTag("zona-oculta-mapa")) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val calle = GColors.C2Linea
             listOf(0.15f, 0.45f, 0.75f, 1f).forEach { y -> drawLine(calle, androidx.compose.ui.geometry.Offset(0f, size.height * y), androidx.compose.ui.geometry.Offset(size.width, size.height * y - 40f), 12f) }
             listOf(0.12f, 0.4f, 0.65f, 0.88f).forEach { x -> drawLine(calle, androidx.compose.ui.geometry.Offset(size.width * x, 0f), androidx.compose.ui.geometry.Offset(size.width * x + 40f, size.height), 10f) }
-            val casa = androidx.compose.ui.geometry.Offset(size.width * 0.2f, size.height * 0.4f)
-            if (activa) drawCircle(GColors.C2Morado.copy(alpha = 0.2f), size.height * 0.28f, casa)
+            val casa = androidx.compose.ui.geometry.Offset(size.width * 0.3f, size.height * 0.5f)
+            // El circulo crece con el radio elegido (100 m a 1 km).
+            val r = size.height * (0.16f + 0.3f * ((radio - 100).coerceIn(0, 900) / 900f))
+            if (activa) {
+                drawCircle(GColors.C2Morado.copy(alpha = 0.22f), r, casa)
+                drawCircle(GColors.C2Violeta, r, casa, style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
+            }
             val ruta = androidx.compose.ui.graphics.Path().apply {
                 moveTo(casa.x, casa.y)
-                cubicTo(size.width * 0.25f, size.height * 0.8f, size.width * 0.5f, size.height * 0.85f, size.width * 0.7f, size.height * 0.7f)
-                cubicTo(size.width * 0.85f, size.height * 0.55f, size.width * 0.8f, size.height * 0.2f, size.width * 0.6f, size.height * 0.15f)
+                cubicTo(size.width * 0.35f, size.height * 0.85f, size.width * 0.55f, size.height * 0.9f, size.width * 0.72f, size.height * 0.7f)
+                cubicTo(size.width * 0.88f, size.height * 0.5f, size.width * 0.82f, size.height * 0.2f, size.width * 0.62f, size.height * 0.15f)
             }
             drawPath(ruta, GColors.C2Violeta, style = androidx.compose.ui.graphics.drawscope.Stroke(8f))
             drawCircle(GColors.C2Morado, 12f, casa)
-            drawCircle(androidx.compose.ui.graphics.Color(0xFF68DBA9), 12f, androidx.compose.ui.geometry.Offset(size.width * 0.6f, size.height * 0.15f))
+            drawCircle(GColors.C2Menta, 12f, androidx.compose.ui.geometry.Offset(size.width * 0.62f, size.height * 0.15f))
         }
         if (activa) Text(
-            "CASA · ${if (radio >= 1000) "${radio / 1000} KM" else "$radio M"}", style = GType.labelMd,
-            color = GColors.BgPrimary, modifier = Modifier.padding(10.dp).background(GColors.C2Violeta).padding(horizontal = 10.dp, vertical = 4.dp),
+            "Tu casa · ${if (radio >= 1000) "${radio / 1000} km" else "$radio m"}", style = GType.labelMd,
+            color = GColors.TextPrimary,
+            modifier = Modifier.padding(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(GColors.C2Bg.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }
@@ -209,60 +220,86 @@ fun PrivacidadUbicacionScreen(onAtras: () -> Unit, onLegal: (Boolean) -> Unit = 
     val guardar = guardarAjuste()
     var radio by remember(a.radioHogarM) { mutableStateOf(a.radioHogarM.toFloat()) }
     PantallaConEncabezado("Privacidad", onAtras) {
-        Tarjeta(fondo = GColors.C2Card, borde = null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("ZONA OCULTA", style = GType.labelMd, color = GColors.C2Violeta, modifier = Modifier.weight(1f))
-                com.gacelas.ui.components.Interruptor(a.ocultarHogar) { v -> guardar { it.copy(ocultarHogar = v) } }
+        SeccionC2("Quién ve tus carreras") {
+            Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Visibilidad.entries.forEach { v ->
+                    TarjetaVisibilidad(v, v == a.visibilidad, Modifier.weight(1f)) { guardar { it.copy(visibilidad = v) } }
+                }
             }
-            MapaZonaOculta(a.ocultarHogar, radio.roundToInt())
-            Text(
-                if (a.ocultarHogar) "Ocultamos el inicio y fin de tus carreras dentro de este radio." else "Activa la zona oculta para no revelar dónde vives.",
-                style = GType.bodySm, color = GColors.C2Muted,
-            )
-            if (a.ocultarHogar) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(200, 500, 1000).forEach { r ->
-                        androidx.compose.foundation.layout.Box(Modifier.testTag("radio-$r")) {
-                            com.gacelas.ui.components.Pastilla(if (r >= 1000) "1 KM" else "$r M", a.radioHogarM == r, { guardar { it.copy(radioHogarM = r) } })
+            Text(a.visibilidad.descripcion(), style = GType.bodySm, color = GColors.C2Muted, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
+        }
+        SeccionC2("Zona oculta") {
+            FilaInterruptor(Icons.Filled.Home, "Ocultar ubicación de casa", "Ocultamos el inicio y fin de tus carreras", checked = a.ocultarHogar,
+                onChange = { v -> guardar { it.copy(ocultarHogar = v) } }, colorIcono = TonoAjuste.violeta)
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                MapaZonaOculta(a.ocultarHogar, radio.roundToInt())
+                if (a.ocultarHogar) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(200, 500, 1000).forEach { r ->
+                            androidx.compose.foundation.layout.Box(Modifier.testTag("radio-$r")) {
+                                com.gacelas.ui.components.Pastilla(if (r >= 1000) "1 km" else "$r m", a.radioHogarM == r, { guardar { it.copy(radioHogarM = r) } })
+                            }
                         }
                     }
+                    Row {
+                        Text("Radio de protección", style = GType.bodyMd, color = GColors.C2Muted, modifier = Modifier.weight(1f))
+                        Text("${radio.roundToInt()} m", style = GType.labelLg, color = GColors.C2Violeta)
+                    }
+                    Slider(
+                        value = radio, onValueChange = { radio = (it / 50f).roundToInt() * 50f }, valueRange = 100f..1000f, steps = 17,
+                        onValueChangeFinished = { guardar { it.copy(radioHogarM = radio.roundToInt()) } },
+                        colors = SliderDefaults.colors(thumbColor = GColors.C2Morado, activeTrackColor = GColors.C2Morado, inactiveTrackColor = GColors.C2Linea),
+                    )
+                } else {
+                    Text("Actívala para no revelar dónde vives.", style = GType.bodySm, color = GColors.C2Muted)
                 }
-                Row {
-                    Text("Radio de protección", style = GType.bodyMd, color = GColors.C2Muted, modifier = Modifier.weight(1f))
-                    Text("${radio.roundToInt()}m", style = GType.labelLg, color = GColors.C2Violeta)
-                }
-                Slider(
-                    value = radio, onValueChange = { radio = (it / 50f).roundToInt() * 50f }, valueRange = 100f..1000f, steps = 17,
-                    onValueChangeFinished = { guardar { it.copy(radioHogarM = radio.roundToInt()) } },
-                    colors = SliderDefaults.colors(thumbColor = GColors.C2Morado, activeTrackColor = GColors.C2Morado, inactiveTrackColor = GColors.C2Linea),
-                )
             }
         }
-        EtiquetaGrupo("Quién ve tus carreras")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Visibilidad.entries.forEach { v ->
-                com.gacelas.ui.components.Pastilla(v.titulo().uppercase(), v == a.visibilidad, { guardar { it.copy(visibilidad = v) } })
-            }
-        }
-        Text(a.visibilidad.descripcion(), style = GType.bodySm, color = GColors.C2Muted)
-        GrupoC2("Actividad") {
-            FilaC2("Aparecer en rankings", "Top semanal de distancia y altimetría de Loja", a.aparecerRankings) { v -> guardar { it.copy(aparecerRankings = v) } }
-            Divisor()
-            FilaC2("Ocultar datos biométricos", "Pulsaciones y cadencia fuera de los resúmenes públicos", a.ocultarBiometricos) { v -> guardar { it.copy(ocultarBiometricos = v) } }
-            Divisor()
-            FilaC2("Ubicación precisa", "GPS de alta precisión durante las carreras", a.ubicacionPrecisa) { v -> guardar { it.copy(ubicacionPrecisa = v) } }
-            Divisor()
-            FilaC2("Compartir en vivo al correr", "Tus seguidores ven tu posición mientras corres (la zona de casa se oculta)", a.compartirEnVivo == true) { v ->
+        SeccionC2("Al correr") {
+            FilaInterruptor(Icons.Filled.Sensors, "Compartir en vivo al correr", "Tus seguidores ven tu posición; la zona de casa se oculta", checked = a.compartirEnVivo == true, onChange = { v ->
                 guardar { it.copy(compartirEnVivo = v) }
                 scopePriv.launch { contenedorPriv.consentimientos.registrar(com.gacelas.legal.TipoConsentimiento.UbicacionVisible, v) }
-            }
+            }, colorIcono = TonoAjuste.menta)
             Divisor()
-            FilaC2("Alertas de zona", "Vibra y avisa al acercarte a menos de 200 m de un reporte de inseguridad reciente", a.alertasZona) { v ->
-                guardar { it.copy(alertasZona = v) }
-            }
+            FilaInterruptor(Icons.Filled.MyLocation, "Ubicación precisa", "GPS de alta precisión durante las carreras", checked = a.ubicacionPrecisa,
+                onChange = { v -> guardar { it.copy(ubicacionPrecisa = v) } }, colorIcono = TonoAjuste.cielo)
+            Divisor()
+            FilaInterruptor(Icons.Filled.Leaderboard, "Aparecer en rankings", "Top semanal de distancia y altimetría de Loja", checked = a.aparecerRankings,
+                onChange = { v -> guardar { it.copy(aparecerRankings = v) } }, colorIcono = TonoAjuste.ambar)
+            Divisor()
+            FilaInterruptor(Icons.Filled.MonitorHeart, "Ocultar datos biométricos", "Pulsaciones y cadencia fuera de los resúmenes públicos", checked = a.ocultarBiometricos,
+                onChange = { v -> guardar { it.copy(ocultarBiometricos = v) } }, colorIcono = TonoAjuste.rosa)
+            Divisor()
+            FilaInterruptor(Icons.Filled.Shield, "Alertas de zona", "Avisa a menos de 200 m de un reporte de inseguridad reciente", checked = a.alertasZona,
+                onChange = { v -> guardar { it.copy(alertasZona = v) } }, colorIcono = TonoAjuste.indigo)
         }
         com.gacelas.seguridad.ContactosEmergenciaC2(a.contactosEmergencia) { lista -> guardar { it.copy(contactosEmergencia = lista) } }
         com.gacelas.legal.SeccionConsentimientos(onLegal, onCuentaEliminada)
+    }
+}
+
+/** Ejemplo de cómo se ve un aviso de Gacelas en el teléfono. */
+@Composable
+private fun EjemploAviso() {
+    val forma = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(forma).background(GColors.C2Card).border(1.dp, GColors.TextPrimary.copy(alpha = 0.08f), forma)
+            .padding(14.dp).testTag("ejemplo-aviso"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(GColors.C2Morado, androidx.compose.ui.graphics.Color(0xFFD946EF)))),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Sensors, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White) }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("GACELAS", style = GType.labelMd, color = GColors.C2Muted, modifier = Modifier.weight(1f))
+                Text("ahora", style = GType.bodySm, color = GColors.C2Muted)
+            }
+            Text("Ana está corriendo en vivo", style = GType.labelLg, color = GColors.TextPrimary)
+            Text("5,2 km por el Parque Jipiro · Toca para seguirla", style = GType.bodySm, color = GColors.C2Muted)
+        }
     }
 }
 
@@ -273,29 +310,31 @@ fun ConfiguracionNotificacionesScreen(onAtras: () -> Unit) {
     val sistema by com.gacelas.core.notificaciones.notificacionesPermitidasState()
     val activar = com.gacelas.core.notificaciones.rememberActivarNotificaciones()
     PantallaConEncabezado("Notificaciones", onAtras) {
-        GrupoC2("En este teléfono") {
+        EjemploAviso()
+        SeccionC2("En este teléfono") {
             // Refleja el estado REAL de Android (permiso + canal), no un ajuste guardado.
-            FilaC2("Notificaciones de Runcity", if (sistema) "Activadas en Android" else "Bloqueadas en Android: no verás la carrera en la barra", sistema) { activar() }
+            FilaInterruptor(Icons.Filled.Notifications, "Notificaciones de Gacelas",
+                if (sistema) "Activadas en Android" else "Bloqueadas en Android: no verás la carrera en la barra",
+                checked = sistema, onChange = { activar() }, colorIcono = TonoAjuste.violeta)
         }
         if (!sistema) com.gacelas.core.notificaciones.AvisoNotificacionesBloqueadas(
-            "Android tiene bloqueadas las notificaciones de Runcity. Actívalas para ver el tiempo y la distancia de tu carrera y los avisos de la comunidad.",
+            "Android tiene bloqueadas las notificaciones de Gacelas. Actívalas para ver el tiempo y la distancia de tu carrera y los avisos de la comunidad.",
             activar,
         )
-        GrupoC2("Push") {
-            FilaC2("Me gusta", null, a.notifLikes) { v -> g { it.copy(notifLikes = v) } }
+        SeccionC2("Avisos de la comunidad") {
+            FilaInterruptor(Icons.Filled.Sensors, "Amigos en vivo", "Cuando alguien te comparte su carrera", checked = a.notifEnVivo, onChange = { v -> g { it.copy(notifEnVivo = v) } }, colorIcono = TonoAjuste.menta)
             Divisor()
-            FilaC2("Comentarios", null, a.notifComentarios) { v -> g { it.copy(notifComentarios = v) } }
+            FilaInterruptor(Icons.Filled.Favorite, "Me gusta", "Se agrupan para no llenarte de avisos", checked = a.notifLikes, onChange = { v -> g { it.copy(notifLikes = v) } }, colorIcono = TonoAjuste.rosa)
             Divisor()
-            FilaC2("Nuevos seguidores", null, a.notifSeguidores) { v -> g { it.copy(notifSeguidores = v) } }
+            FilaInterruptor(Icons.AutoMirrored.Filled.Chat, "Comentarios", checked = a.notifComentarios, onChange = { v -> g { it.copy(notifComentarios = v) } }, colorIcono = TonoAjuste.cielo)
             Divisor()
-            FilaC2("Amigos en vivo", "Cuando alguien te comparte su carrera", a.notifEnVivo) { v -> g { it.copy(notifEnVivo = v) } }
+            FilaInterruptor(Icons.Filled.PersonAdd, "Nuevos seguidores", checked = a.notifSeguidores, onChange = { v -> g { it.copy(notifSeguidores = v) } }, colorIcono = TonoAjuste.violeta)
             Divisor()
-            FilaC2("Eventos y clubes", null, a.notifEventos) { v -> g { it.copy(notifEventos = v) } }
+            FilaInterruptor(Icons.Filled.Event, "Eventos y clubes", "Salidas de tus grupos y carreras de Loja", checked = a.notifEventos, onChange = { v -> g { it.copy(notifEventos = v) } }, colorIcono = TonoAjuste.ambar)
         }
-        GrupoC2("Correo") {
-            FilaC2("Resumen semanal", "Tu actividad de la semana, cada lunes", a.notifEmail) { v -> g { it.copy(notifEmail = v) } }
+        SeccionC2("Por correo") {
+            FilaInterruptor(Icons.Filled.Mail, "Resumen semanal", "Tu actividad de la semana, cada lunes", checked = a.notifEmail, onChange = { v -> g { it.copy(notifEmail = v) } }, colorIcono = TonoAjuste.gris)
         }
-        Text("Los me gusta se agrupan para evitar avisos excesivos.", style = GType.bodySm, color = GColors.C2Muted)
     }
 }
 
