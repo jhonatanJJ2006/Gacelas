@@ -301,7 +301,7 @@ private fun NavGraphBuilder.secundariasGraph(nav: NavHostController) {
     composable(Destinos.PASOS) { com.gacelas.inicio.PasosScreen(onAtras = { nav.atras() }) }
     composable(Destinos.CLIMA) { com.gacelas.inicio.ClimaScreen(onAtras = { nav.atras() }, onRuta = { nav.ir(Destinos.detalleRuta(it)) }) }
     composable(Destinos.MAPA_SEGURIDAD) { com.gacelas.seguridad.MapaSeguridadScreen(onAtras = { nav.atras() }) }
-    composable(Destinos.MAPA_VIVO) { com.gacelas.vivo.MapaVivoScreen(onAtras = { nav.atras() }, onPrivacidad = { nav.ir(Destinos.PRIVACIDAD) }) }
+    composable(Destinos.MAPA_VIVO) { com.gacelas.vivo.MapaVivoScreen(onAtras = { nav.atras() }, onPrivacidad = { nav.ir(Destinos.PRIVACIDAD) }, onCorrer = { nav.ir(Destinos.CORRER) }) }
     composable(Destinos.CONFIG_NOTIFICACIONES) { ConfiguracionNotificacionesScreen(onAtras = { nav.atras() }) }
     composable(Destinos.NOTIFICACIONES) {
         NotificacionesScreen(onAtras = { nav.atras() }, onAbrir = { n ->
