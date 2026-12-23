@@ -1071,28 +1071,6 @@ export type Database = {
           tipo: string | null
         }
         ComputedFields: never
-        Insert: {
-          confirmaciones?: number | null
-          descripcion?: never
-          estado?: string | null
-          fotos?: string[] | null
-          id?: string | null
-          lat?: never
-          lng?: never
-          ocurrido_hora?: never
-          tipo?: string | null
-        }
-        Update: {
-          confirmaciones?: number | null
-          descripcion?: never
-          estado?: string | null
-          fotos?: string[] | null
-          id?: string | null
-          lat?: never
-          lng?: never
-          ocurrido_hora?: never
-          tipo?: string | null
-        }
         Relationships: []
       }
       incidentes_usuario: {

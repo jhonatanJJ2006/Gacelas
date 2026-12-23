@@ -48,6 +48,7 @@ Todas las tablas tienen Row Level Security activo.
 - `profiles`: lectura publica (nombre y usuario para el feed); cada uno edita solo el suyo.
 - `routes` publicas y `events`: lectura publica (sin sesion tambien).
 - `post_likes` y `post_comments`: lectura para usuarios con sesion.
+- `incidentes_publicos`: desde la migracion 063 es `security_invoker` y lee de `seguridad.incidentes_publicos_filas()`, una funcion SECURITY DEFINER con la proyeccion anonima. Asi cualquiera puede leer los incidentes recientes sin datos personales, pero nadie puede cambiarlos ni borrarlos por la vista. Antes la vista corria con los permisos de `postgres` y era actualizable.
 - `spatial_ref_sys` (la crea PostGIS en `public`): desde la migracion 062 tiene RLS con una sola politica de lectura y anon y authenticated no pueden escribir en ella. PostGIS la lee con el rol de quien consulta, por eso la lectura sigue abierta. En la imagen `supabase/postgres` del CI la tabla es de `supabase_admin` y `postgres` no puede cambiarla, asi que 062 solo deja un WARNING; en el proyecto real puede pasar lo mismo. Si aparece ese WARNING, el aviso `rls_disabled_in_public` del asesor de seguridad sigue abierto: hay que pedir a soporte de Supabase que activen RLS en esa tabla y quiten la escritura a anon y authenticated.
 
 ## Esquemas por contexto (F7)
