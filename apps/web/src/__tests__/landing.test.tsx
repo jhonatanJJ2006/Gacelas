@@ -71,6 +71,7 @@ describe('landing publica en /', () => {
     expect(screen.getAllByText(/colaboradores de OpenStreetMap/).length).toBeGreaterThanOrEqual(2)
     expect(screen.getByTestId('landing-mapa-vivo')).toHaveAttribute('role', 'img')
     expect(screen.getByText(/ECU 911, licencia CC-BY/)).toBeInTheDocument()
+    expect(screen.getByText(/Todos los derechos reservados/)).toBeInTheDocument()
   })
 
   it('la ilustracion tiene una descripcion accesible', async () => {
