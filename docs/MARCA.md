@@ -92,9 +92,9 @@ Eso deja los cuadros PNG. Los MP4 se codifican con `-preset veryslow -g 60 -bf 0
 Como en las apps de streaming, el video se decodifica por hardware y nada compite con el mientras corre:
 
 - El MP4 H.264 va primero en `index.html` (los moviles lo decodifican en la GPU; VP9 queda de respaldo). Se renderiza desde `escena_F` (skia, 1080 x 1920) y se codifica con `-profile:v main -level 3.2 -crf 17 -g 60 -bf 0 -movflags +faststart`: un cuadro clave por segundo, sin B-frames y el indice al principio, asi empieza en cuanto llegan los primeros bytes.
-- `src/app/main.tsx` no monta React hasta el evento `runcity:intro-fin` (`esperarFinIntro` en `src/shared/lib/intro.ts`): durante los 3 s no hay render de React, ni escena 3D, ni peticiones de datos en el hilo principal. El bundle se descarga y evalua en paralelo.
+- `src/app/main.tsx` monta React enseguida, debajo de la intro, igual que Android (hasta el 29 de diciembre de 2026 esperaba al evento `runcity:intro-fin`; Lighthouse no veia contenido y no podia calcular el LCP). El service worker se registra 5 s despues del fin de la intro (`esperarFinIntro`), para que su descarga del modelo 3D y de los chunks no compita con la primera carga.
 - La espera del primer cuadro sube de 1 s a 2,5 s (`ESPERA_PRIMER_CUADRO_MS`); antes en redes lentas la intro se cortaba antes de empezar. El tope de seguridad cuenta desde que empieza el video.
-- Si el controlador no llegara a cargar, `esperarFinIntro` monta la app igual a los 7,5 s.
+- Si el controlador no llegara a cargar, `esperarFinIntro` resuelve igual a los 7,5 s.
 
 El primer y el ultimo cuadro son el fondo de marca `#0C1322`, igual que el SplashScreen, `windowBackground` y el theme-color de la web.
 

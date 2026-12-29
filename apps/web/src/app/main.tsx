@@ -9,14 +9,14 @@ import { activarVistaPreviaSiCorresponde } from './modoVistaPrevia'
 
 activarVistaPreviaSiCorresponde()
 
-// Como en las apps de streaming: mientras corre la intro no se monta React ni la escena 3D, asi el
-// hilo principal y la GPU quedan libres para el video. El bundle ya se descargo y evaluo en paralelo.
-void esperarFinIntro().then(() =>
-  ReactDOM.createRoot(document.getElementById('root')!).render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>
-  )
+// La app se monta enseguida, debajo de la intro (igual que en Android, docs/MARCA.md): el video se
+// decodifica por hardware y asi la pantalla ya esta pintada cuando la intro termina. Antes se
+// esperaba al fin de la intro y Lighthouse no veia ningun contenido (sin LCP): la nota de
+// rendimiento salia en error.
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
 )
 
 cerrarTecladoAlTocarFuera()
@@ -40,7 +40,11 @@ async function guardarRecursosCargados() {
     .map((u) => u.href)
   // Las fuentes de Google se piden solo cuando se usan: se leen del CSS para guardarlas todas.
   for (const l of Array.from(
-    document.querySelectorAll<HTMLLinkElement>('link[href^="https://fonts.googleapis.com"]')
+    // Solo las hojas de estilo: el preconnect al mismo origen no es un CSS y pedirlo con CORS falla
+    // (error en la consola que Lighthouse resta en Buenas practicas).
+    document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="stylesheet"][href^="https://fonts.googleapis.com"]'
+    )
   )) {
     const css = await fetch(l.href, { mode: 'cors' })
       .then((r) => r.text())
@@ -57,13 +61,26 @@ async function guardarRecursosCargados() {
   )
 }
 
+/** Espera tras la intro antes de registrar el service worker (ver abajo). */
+const ESPERA_SW_MS = 5_000
+
 // Sin red: el service worker sirve la app y el modelo 3D guardados en la primera visita.
+// Al instalarse descarga el modelo 3D y todos los chunks (varios MB): se registra cuando la
+// intro termino y la pantalla ya se pinto, para no competir por la red con la primera carga
+// (en 4G lento retrasaba el primer pintado varios segundos, medido con Lighthouse).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
+  const registrar = () =>
     navigator.serviceWorker
       .register('/sw.js')
       .then(() => navigator.serviceWorker.ready)
       .then(guardarRecursosCargados)
       .catch(() => undefined)
+  window.addEventListener('load', () => {
+    void esperarFinIntro().then(() =>
+      setTimeout(() => {
+        if ('requestIdleCallback' in window) requestIdleCallback(registrar, { timeout: 10_000 })
+        else registrar()
+      }, ESPERA_SW_MS)
+    )
   })
 }
