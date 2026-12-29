@@ -36,6 +36,8 @@
   --c-c2-muted: 168 176 194;
   --c-c2-violeta: 192 132 252;
   --c-c2-morado: 168 85 247;
+  /* Morado para fondos con texto blanco pequeno (contraste 6.9:1, WCAG AA). */
+  --c-c2-morado-fuerte: 126 34 206;
   --c-c2-menta: 104 219 169;
   --c-c2-cielo: 150 204 255;
   --c-c2-peligro: 190 24 93;
@@ -95,6 +97,7 @@
   --c-c2-muted: 79 76 97;
   --c-c2-violeta: 122 32 182;
   --c-c2-morado: 123 33 202;
+  --c-c2-morado-fuerte: 126 34 206;
   --c-c2-menta: 9 113 79;
   --c-c2-cielo: 18 87 165;
   --c-c2-peligro: 167 27 57;
@@ -953,6 +956,9 @@ a:active > .material-symbols-outlined {
 }
 .material-symbols-outlined {
   transition: scale var(--mov-corto) var(--mov-entrar);
+  /* La fuente se pide con grosor fijo 400 (index.html): pesa 465 KB en vez de 1.1 MB. Sin esto,
+     dentro de un texto en negrita el navegador engrosaria el icono de forma artificial. */
+  font-weight: 400;
 }
 
 @media (prefers-reduced-motion: reduce) {
