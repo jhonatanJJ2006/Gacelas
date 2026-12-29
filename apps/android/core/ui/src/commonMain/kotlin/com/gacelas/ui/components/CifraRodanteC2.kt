@@ -4,13 +4,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.using
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
@@ -76,4 +74,4 @@ private fun rodar(escala: Float): ContentTransform =
     else (slideInVertically(MovimientoC2.spec(MovimientoC2.LARGO, escala, MovimientoC2.Entrar)) { it } +
         fadeIn(MovimientoC2.spec(MovimientoC2.MEDIO, escala))) togetherWith
         (slideOutVertically(MovimientoC2.spec(MovimientoC2.LARGO, escala, MovimientoC2.Entrar)) { -it } +
-            fadeOut(MovimientoC2.spec(MovimientoC2.CORTO, escala, MovimientoC2.Salir))) using SizeTransform(clip = true)
+            fadeOut(MovimientoC2.spec(MovimientoC2.CORTO, escala, MovimientoC2.Salir)))
