@@ -285,7 +285,7 @@ export function Eventos() {
               setTipo(null)
               setSoloGacelas(false)
             }}
-            className={`h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap ${tipo === null && !soloGacelas ? 'bg-c2-morado text-white' : 'border border-c2-linea text-c2-muted hover:text-text-primary'}`}
+            className={`h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap ${tipo === null && !soloGacelas ? 'bg-c2-morado-fuerte text-white' : 'border border-c2-linea text-c2-muted hover:text-text-primary'}`}
           >
             Todos
           </button>

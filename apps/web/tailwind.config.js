@@ -15,6 +15,7 @@ export default {
           violeta: 'rgb(var(--c-c2-violeta) / <alpha-value>)',
           'sobre-violeta': 'rgb(var(--c-on-violeta) / <alpha-value>)',
           morado: 'rgb(var(--c-c2-morado) / <alpha-value>)',
+          'morado-fuerte': 'rgb(var(--c-c2-morado-fuerte) / <alpha-value>)',
           menta: 'rgb(var(--c-c2-menta) / <alpha-value>)',
           'sobre-menta': 'rgb(var(--c-on-menta) / <alpha-value>)',
           cielo: 'rgb(var(--c-c2-cielo) / <alpha-value>)',
