@@ -11,7 +11,9 @@ import { FotoPerfil } from '../perfil/Perfil'
 import { FilaAjuste, FilaEnlace, PantallaAjustes, Seccion } from './Comunes'
 
 /** Version de la app: la misma de Android (versionName en apps/android/app/build.gradle.kts). */
-export const VERSION_APP = '1.3.0'
+import { VERSION_APP } from './version'
+
+export { VERSION_APP }
 
 const OPCIONES_TEMA: { valor: ModoTema; texto: string; icono: string }[] = [
   { valor: 'claro', texto: 'Claro', icono: 'light_mode' },

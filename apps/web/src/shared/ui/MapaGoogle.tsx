@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { haversineM, type PosicionVivo } from '../lib/geo'
 import { rumboReciente, tieneMapIdPropio, tramosPorRitmo } from '../lib/mapaEstilo'
 import { type Coordenada } from '../lib/mapas'
 import { combinar, useRumboSensor } from '../lib/rumbo'
 import { type PaddingMapa } from '../lib/encuadre'
-import { Corredor3DHtml } from './mapa/Corredor3DHtml'
-import { Corredor3DMapa } from './mapa/Corredor3DMapa'
 import { EncuadrarRuta } from './mapa/EncuadrarRuta'
 import {
   BotonSeguir,
@@ -16,6 +14,15 @@ import {
   RutaPlan,
   SeguirCamara,
 } from './mapa/MapaBase'
+
+// El corredor 3D (three.js y el modelo GLB, varios MB) se carga solo cuando se dibuja: sin esto
+// cualquier pantalla con mapa (Bienvenida, SOS, rutas, eventos) descargaba three.js al abrir.
+const Corredor3DHtml = lazy(() =>
+  import('./mapa/Corredor3DHtml').then((m) => ({ default: m.Corredor3DHtml }))
+)
+const Corredor3DMapa = lazy(() =>
+  import('./mapa/Corredor3DMapa').then((m) => ({ default: m.Corredor3DMapa }))
+)
 
 type PuntoMapa = Coordenada & { tiempoMs?: number }
 
@@ -108,7 +115,9 @@ export function MapaGoogle({
       rumboVista={seguir && siguiendo ? rumbo : null}
       encima={
         seguir && ultimo && modo3d && !vector && siguiendo ? (
-          <Corredor3DHtml pos={ultimo} rumbo={0} ritmoSegKm={ritmoSegKm} fijo />
+          <Suspense fallback={null}>
+            <Corredor3DHtml pos={ultimo} rumbo={0} ritmoSegKm={ritmoSegKm} fijo />
+          </Suspense>
         ) : null
       }
     >
@@ -121,7 +130,9 @@ export function MapaGoogle({
       {seguir &&
         ultimo &&
         (con3d && vector ? (
-          <Corredor3DMapa pos={ultimo} rumbo={rumbo} ritmoSegKm={ritmoSegKm} onFallo={fallo3d} />
+          <Suspense fallback={null}>
+            <Corredor3DMapa pos={ultimo} rumbo={rumbo} ritmoSegKm={ritmoSegKm} onFallo={fallo3d} />
+          </Suspense>
         ) : modo3d && siguiendo ? null : (
           <Puck pos={ultimo} rumbo={rumbo} precisionM={posicion?.precisionM ?? null} />
         ))}
