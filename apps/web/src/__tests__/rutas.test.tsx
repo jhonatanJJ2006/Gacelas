@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { descartarCarrera, tracker } from '../contexts/actividad/application/carreraStore'
@@ -124,7 +124,8 @@ describe('rutas', () => {
       await screen.findByRole('heading', { name: 'Ir al inicio de la ruta' })
     ).toBeInTheDocument()
     expect(screen.getByText('Ruta Universitaria Directa')).toBeInTheDocument()
-    expect(gps.geo.watchPosition).toHaveBeenCalled()
+    // El GPS se pide en un efecto, que puede correr un instante despues de pintar la pantalla.
+    await waitFor(() => expect(gps.geo.watchPosition).toHaveBeenCalled())
     expect(tracker.estado.fase).toBe('inactiva')
     // A unos 880 m al sur del inicio en linea recta, pero 1,5 km por las calles: indica el
     // camino y hacia donde empezar a caminar.
