@@ -117,8 +117,9 @@ describe('Eventos pagados y comprobantes', () => {
     expect(within(visor).getByTestId('vista-corredor')).toHaveTextContent(/Pago rechazado/)
     fireEvent.click(within(visor).getByTestId('rechazar-pago'))
     expect(await screen.findByTestId('aviso-pago')).toHaveTextContent(/rechazado. Se le notificó/)
-    const siguiente = await screen.findByTestId('visor-comprobante')
-    expect(await within(siguiente).findByTestId('visor-pdf')).toBeInTheDocument()
+    // El siguiente comprobante (PDF) abre un visor nuevo: se busca en la pantalla y no dentro
+    // del visor anterior, que React Router 7 reemplaza en una transición.
+    expect(await screen.findByTestId('visor-pdf')).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'a' })
     expect(await screen.findByTestId('aviso-pago')).toHaveTextContent(/aprobado. Se le notificó/)
   })
