@@ -129,7 +129,11 @@ export function Registro() {
                 Usa mínimo 8 caracteres con letras y números
                 {password && (fuerza >= 3 ? ' • Segura' : ' • Débil')}
               </p>
-              <div className="flex gap-1 mt-3" aria-label={`Fuerza de la clave ${fuerza} de 4`}>
+              <div
+                className="flex gap-1 mt-3"
+                role="img"
+                aria-label={`Fuerza de la clave ${fuerza} de 4`}
+              >
                 {[0, 1, 2, 3].map((i) => (
                   <span
                     key={i}

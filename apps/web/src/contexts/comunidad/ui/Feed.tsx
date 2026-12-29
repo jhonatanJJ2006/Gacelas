@@ -705,7 +705,7 @@ export function Feed() {
                       {post.comentarios + locales.length > 0 && (
                         <button
                           onClick={() => abrirComentarios(post)}
-                          className="mt-1 text-[13px] text-c2-muted"
+                          className="mt-1 min-h-6 py-0.5 text-[13px] text-c2-muted"
                         >
                           Ver{' '}
                           {post.comentarios + locales.length === 1

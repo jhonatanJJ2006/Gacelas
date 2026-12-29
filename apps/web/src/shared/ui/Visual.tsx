@@ -525,7 +525,8 @@ export const iniciales = (n: string) =>
     .map((p) => p[0]!.toUpperCase())
     .join('') || 'R'
 
-const COLORES_AVATAR = ['#7B1FA2', '#0E9F6E', '#2563EB', '#DB2777', '#D97706', '#0891B2']
+// Tonos con contraste de al menos 4.5:1 con el texto blanco de las iniciales (WCAG AA).
+const COLORES_AVATAR = ['#7B1FA2', '#047857', '#2563EB', '#BE185D', '#B45309', '#0E7490']
 
 /** Avatar circular con iniciales, color estable por nombre. */
 export function AvatarIniciales({
