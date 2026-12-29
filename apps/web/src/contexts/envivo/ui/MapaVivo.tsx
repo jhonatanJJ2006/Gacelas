@@ -215,16 +215,21 @@ export function MapaVivo({
             >
               <span className="material-symbols-outlined">arrow_back</span>
             </Link>
-            <h1
+            <div
               className="flex items-center gap-2 h-11 px-4 rounded-full bg-c2-bg/80 backdrop-blur border border-white/10"
               data-testid="titulo-en-vivo"
             >
               <span className="w-2.5 h-2.5 rounded-full bg-c2-peligro animate-pulse" aria-hidden />
-              <span className="font-display text-[22px] leading-none uppercase text-text-primary">
+              <h1 className="font-display text-[22px] leading-none uppercase text-text-primary">
                 En vivo
+              </h1>
+              <span className="text-sm text-c2-muted">
+                <span aria-hidden="true">· </span>
+                <span className="sr-only">, </span>
+                {mostrados.length}
+                <span className="sr-only"> en el mapa</span>
               </span>
-              <span className="text-sm text-c2-muted">· {mostrados.length}</span>
-            </h1>
+            </div>
           </div>
           <div
             role="group"

@@ -27,12 +27,15 @@ export function PaginaSOS() {
         <p className="font-display italic text-[14px] tracking-[0.2em] text-c2-violeta">RUNCITY</p>
         {a === undefined && (
           <div className="space-y-3" aria-busy="true" data-testid="sos-cargando">
+            <h1 className="sr-only">Alerta SOS</h1>
             <div className="h-9 w-2/3 bg-text-primary/10 animate-pulse" />
             <div className="h-[340px] bg-text-primary/10 animate-pulse" />
           </div>
         )}
         {a === null && (
-          <p data-testid="sos-no-existe">Este enlace de SOS no existe o ya no es válido.</p>
+          <h1 data-testid="sos-no-existe" className="text-base font-normal">
+            Este enlace de SOS no existe o ya no es válido.
+          </h1>
         )}
         {a && (
           <>
