@@ -1,5 +1,6 @@
 package com.gacelas.comunidad
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -164,15 +165,17 @@ private fun FilaCorredor(c: CorredorPublico, sigo: Boolean, onSeguir: () -> Unit
             Text("@${c.username}" + (c.ubicacion.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
             if (c.frase.isNotBlank()) Text("“${c.frase}”", style = GType.bodySm.copy(fontStyle = FontStyle.Italic), color = GColors.C2Muted, maxLines = 1)
         }
-        Text(
-            if (sigo) "Siguiendo" else "Seguir", style = GType.labelLg.copy(fontSize = 14.sp), color = if (sigo) GColors.TextPrimary else Color.White,
-            modifier = Modifier.clip(CircleShape)
+        Box(
+            modifier = Modifier.widthIn(min = 124.dp).clip(CircleShape)
                 .background(if (sigo) Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)) else com.gacelas.perfil.DegradadoC2)
                 .then(if (sigo) Modifier.border(1.dp, GColors.TextPrimary.copy(alpha = 0.2f), CircleShape) else Modifier)
                 .clickable(onClick = onSeguir)
                 .semantics { contentDescription = "${if (sigo) "Dejar de seguir" else "Seguir"} a ${c.nombre}"; selected = sigo }
                 .padding(horizontal = 16.dp, vertical = 9.dp).testTag("seguir-${c.id}"),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            com.gacelas.ui.components.EtiquetaSeguirC2(sigo, GType.labelLg.copy(fontSize = 14.sp), if (sigo) GColors.TextPrimary else Color.White)
+        }
         Box {
             Box(
                 Modifier.size(36.dp).clip(CircleShape).clickable { menu = true }.semantics { contentDescription = "Más opciones de ${c.nombre}" },

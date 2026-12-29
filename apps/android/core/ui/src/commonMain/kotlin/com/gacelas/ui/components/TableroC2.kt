@@ -1,5 +1,6 @@
 package com.gacelas.ui.components
 
+import com.gacelas.ui.movimiento.mantenerParaConfirmar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -261,9 +262,15 @@ fun BotonTablero(texto: String, onClick: () -> Unit, modifier: Modifier = Modifi
 
 /** Boton cuadrado con icono y etiqueta debajo (Bloquear, Terminar, Voz). */
 @Composable
-fun BotonCuadroTablero(etiqueta: String, icono: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tag: String? = null, descripcion: String = etiqueta, ancho: Dp = 72.dp, alto: Dp = 60.dp, color: Color = GColors.TextPrimary) {
+fun BotonCuadroTablero(
+    etiqueta: String, icono: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tag: String? = null, descripcion: String = etiqueta,
+    ancho: Dp = 72.dp, alto: Dp = 60.dp, color: Color = GColors.TextPrimary,
+    /** Si no es null, mantener presionado 1,2 s lo llama (con un relleno que crece); el toque corto sigue siendo [onClick]. */
+    onMantener: (() -> Unit)? = null,
+) {
     Column(
         modifier.width(ancho).height(alto).clip(RoundedCornerShape(18.dp)).background(GColors.TextPrimary.copy(alpha = 0.07f))
+            .mantenerParaConfirmar(onMantener, GColors.C2Peligro.copy(alpha = 0.45f))
             .clickable(onClickLabel = descripcion, role = Role.Button, onClick = onClick).then(if (tag != null) Modifier.testTag(tag) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {

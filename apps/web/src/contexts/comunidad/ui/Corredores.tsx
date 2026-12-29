@@ -7,6 +7,7 @@ import type { CorredorPublico } from '../../../shared/kernel/comunidad'
 import { yaReportado } from '../../moderacion/api'
 import { useComunidad } from '../application/estado'
 import { ModalReporte } from './Social'
+import { EtiquetaSeguir } from '../../../shared/ui/EtiquetaSeguir'
 
 type Filtro = 'Todos' | 'En Loja' | 'Siguiendo'
 const FILTROS: Filtro[] = ['Todos', 'En Loja', 'Siguiendo']
@@ -165,13 +166,13 @@ export function Corredores() {
                       onClick={() => void alternarSeguir(c.id)}
                       aria-pressed={sigo}
                       aria-label={`${sigo ? 'Dejar de seguir' : 'Seguir'} a ${c.nombre}`}
-                      className={`h-10 px-4 shrink-0 rounded-full text-sm font-semibold transition-colors ${
+                      className={`h-10 px-4 min-w-[8.5rem] shrink-0 rounded-full text-sm font-semibold transition-colors ${
                         sigo
                           ? 'bg-transparent text-text-primary border border-white/20'
                           : 'bg-gradient-to-r from-c2-morado to-fuchsia-500 text-white'
                       }`}
                     >
-                      {sigo ? 'Siguiendo' : 'Seguir'}
+                      <EtiquetaSeguir sigo={sigo} />
                     </button>
                     <button
                       onClick={() => setMenu(menu === c.id ? null : c.id)}

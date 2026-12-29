@@ -204,7 +204,7 @@ fun FeedContenido(
                                         Text(nombre, style = GType.labelLg, color = GColors.TextPrimary, maxLines = 1)
                                         Text(handle(nombre), style = GType.bodySm, color = GColors.C2Muted, maxLines = 1)
                                     }
-                                    com.gacelas.ui.components.BotonChipC2(if (sigo) "Siguiendo" else "Seguir", { vm.alternarSeguir(id) }, activo = sigo)
+                                    com.gacelas.ui.components.BotonChipSeguirC2(sigo, { vm.alternarSeguir(id) })
                                 }
                             }
                         }

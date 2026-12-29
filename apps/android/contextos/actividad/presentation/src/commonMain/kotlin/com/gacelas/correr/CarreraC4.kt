@@ -50,6 +50,9 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -168,6 +171,10 @@ fun ContenidoCarreraC4(
     var modalPausa by rememberSaveable { mutableStateOf(false) }
     var gpsAvisado by rememberSaveable { mutableStateOf(false) }
     val gpsDebil = (e.ultimaPrecisionM ?: 0f) > 50f && !e.pausada
+    // Paso desde la cuenta regresiva: el tiempo llega volando desde el centro (PuenteCronometroC2).
+    val escalaMov = com.gacelas.ui.movimiento.Mov.escala
+    var puente by remember { mutableStateOf(com.gacelas.ui.movimiento.PuenteCronometroC2.tomar() && escalaMov > 0f) }
+    var destinoTiempo by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     ManejarAtras { if (panel) panel = false else onAtras() }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(K1.Fondo).testTag("pantalla-carrera")) {
@@ -218,7 +225,8 @@ fun ContenidoCarreraC4(
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             if (sos != null) Box(Modifier.padding(start = 14.dp, bottom = 10.dp).testTag("zona-sos")) { sos() }
             HojaMetricasC4(e, m, bajo, objetivo, onBloquear = { bloqueo = true }, onPausa = { if (!e.pausada) modalPausa = true; onPausa() }, onTerminar = { modalFin = true },
-                enVivo = enVivo, vozActiva = vozActiva, onVoz = onVoz, onCrono = { panel = true })
+                enVivo = enVivo, vozActiva = vozActiva, onVoz = onVoz, onCrono = { panel = true }, onTerminarYa = onStop,
+                ocultarTiempo = puente, onPosicionTiempo = if (puente) ({ r: androidx.compose.ui.geometry.Rect -> destinoTiempo = r }) else null)
         }
 
         if (bloqueo) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
@@ -237,6 +245,9 @@ fun ContenidoCarreraC4(
         ) {
             PanelCronometro(e, m, bajo, onVuelta, onCerrar = { panel = false }, Modifier.width(maxWidth * 0.85f), onCronometroCompleto)
         }
+        if (puente) com.gacelas.ui.movimiento.CapaPuenteCronometroC2(
+            destinoTiempo, textoTiempoHoja(e), estiloCifraHoja(if (bajo) 26 else 28), GColors.TextPrimary,
+        ) { puente = false }
     }
     val resumen: @Composable () -> Unit = {
         com.gacelas.ui.components.ResumenModalC2(listOf(
@@ -276,6 +287,11 @@ private fun HojaMetricasC4(
     e: EstadoCarrera, m: Boolean, bajo: Boolean, objetivo: ObjetivoCarrera?,
     onBloquear: () -> Unit, onPausa: () -> Unit, onTerminar: () -> Unit,
     enVivo: Boolean = false, vozActiva: Boolean = false, onVoz: (() -> Unit)? = null, onCrono: () -> Unit = {},
+    /** Mantener Terminar 1,2 s termina y guarda sin el aviso; el toque corto sigue abriendolo. */
+    onTerminarYa: (() -> Unit)? = null,
+    /** Mientras vuela el tiempo desde la cuenta regresiva, el de la hoja espera oculto. */
+    ocultarTiempo: Boolean = false,
+    onPosicionTiempo: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
     var expandida by rememberSaveable { mutableStateOf(false) }
     val espacio = if (bajo) 6.dp else 8.dp
@@ -299,13 +315,16 @@ private fun HojaMetricasC4(
         // corriendo y dejar libre casi todo el mapa.
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Bottom) {
             CifraHoja(if (e.pausada) "En pausa" else "Distancia", Unidades.texto(e.distanciaKm, m).replace('.', ','), if (m) "km" else "mi",
-                GColors.TextPrimary, if (bajo) 38 else 46, Modifier.weight(1.4f), tag = "distancia", grande = true)
+                GColors.TextPrimary, if (bajo) 38 else 46, Modifier.weight(1.4f), tag = "distancia", grande = true, rodante = true)
             SeparadorCifras()
             CifraHoja("Ritmo", formatearRitmo(Unidades.ritmo(e.ritmoActualSegKm ?: e.ritmoPromedioSegKm, m)), Unidades.etiquetaRitmo(m),
                 GColorsC2.Menta, cifra + 4, Modifier.weight(1f), tag = "chip-Ritmo")
             SeparadorCifras()
-            CifraHoja("Tiempo", if (e.segundos < 3600) formatearMs(e.segundos) else e.tiempoTexto, "",
-                GColors.TextPrimary, cifra + 4, Modifier.weight(1f), tag = "chip-Tiempo")
+            CifraHoja("Tiempo", textoTiempoHoja(e), "",
+                GColors.TextPrimary, cifra + 4, Modifier.weight(1f), tag = "chip-Tiempo",
+                valorModifier = Modifier
+                    .then(if (onPosicionTiempo != null) Modifier.onGloballyPositioned { onPosicionTiempo(it.boundsInRoot()) } else Modifier)
+                    .graphicsLayer { alpha = if (ocultarTiempo) 0f else 1f })
         }
         if (objetivo != null && objetivo.activo) objetivo.progreso(e)?.let {
             com.gacelas.ui.components.BarraProgresoTablero(it, Modifier.testTag("objetivo-carrera"), color = GColorsC2.Violeta, fondo = GColors.TextPrimary.copy(alpha = 0.12f))
@@ -341,7 +360,7 @@ private fun HojaMetricasC4(
             com.gacelas.ui.components.BotonTablero(if (e.pausada) "Reanudar" else "Pausar", onPausa, Modifier.weight(1f), icono = if (e.pausada) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                 alto = 54.dp, tag = "boton-pausa")
             com.gacelas.ui.components.BotonCuadroTablero("Terminar", Icons.Filled.Flag, onTerminar, tag = "boton-stop", descripcion = "Terminar carrera", alto = 54.dp,
-                color = if (e.pausada) Color(0xFFFDA4AF) else GColors.TextPrimary)
+                color = if (e.pausada) Color(0xFFFDA4AF) else GColors.TextPrimary, onMantener = onTerminarYa)
         }
     }
 }
@@ -351,19 +370,33 @@ private fun HojaMetricasC4(
  * [grande] usa el texto ajustable para que la distancia quepa aunque tenga muchos digitos.
  */
 @Composable
-private fun CifraHoja(rotulo: String, valor: String, unidad: String, color: Color, tamano: Int, modifier: Modifier, tag: String, grande: Boolean = false) {
+private fun CifraHoja(
+    rotulo: String, valor: String, unidad: String, color: Color, tamano: Int, modifier: Modifier, tag: String, grande: Boolean = false,
+    /** Los digitos que cambian ruedan (CifraRodanteC2); solo para la distancia. */
+    rodante: Boolean = false,
+    valorModifier: Modifier = Modifier,
+) {
     Column(modifier.padding(horizontal = 6.dp)) {
         Text(rotulo.uppercase(), style = etiqueta.copy(fontWeight = FontWeight.ExtraBold), color = GColorsC2.Muted, maxLines = 1)
         Row(verticalAlignment = Alignment.Bottom) {
-            val estilo = TextStyle(fontFamily = num, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.Black,
-                fontSize = tamano.sp, lineHeight = (tamano + 2).sp)
-            if (grande) com.gacelas.ui.components.TextoAjustableC2(valor, estilo, color, Modifier.weight(1f, fill = false).testTag(tag), minimo = 0.6f)
-            else Text(valor, style = estilo, color = color, maxLines = 1, modifier = Modifier.testTag(tag))
+            val estilo = estiloCifraHoja(tamano)
+            if (rodante) com.gacelas.ui.components.CifraRodanteC2(valor, estilo, color, Modifier.weight(1f, fill = false).testTag(tag), minimo = 0.6f)
+            else if (grande) com.gacelas.ui.components.TextoAjustableC2(valor, estilo, color, Modifier.weight(1f, fill = false).testTag(tag), minimo = 0.6f)
+            else Text(valor, style = estilo, color = color, maxLines = 1, modifier = valorModifier.testTag(tag))
             if (unidad.isNotEmpty()) Text(" $unidad", style = TextStyle(fontFamily = Inter, fontSize = 11.sp, fontWeight = FontWeight.Bold), color = GColorsC2.Muted,
                 maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
         }
     }
 }
+
+/** Letra de las cifras de la hoja (tambien la usa el vuelo del tiempo desde la cuenta regresiva). */
+private fun estiloCifraHoja(tamano: Int) = TextStyle(
+    fontFamily = num, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.Black,
+    fontSize = tamano.sp, lineHeight = (tamano + 2).sp,
+)
+
+/** Tiempo como lo muestra la hoja: m:ss la primera hora, h:mm:ss despues. */
+private fun textoTiempoHoja(e: EstadoCarrera) = if (e.segundos < 3600) formatearMs(e.segundos) else e.tiempoTexto
 
 /** Linea fina entre las cifras de la hoja. */
 @Composable
