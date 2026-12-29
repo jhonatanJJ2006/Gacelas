@@ -295,6 +295,7 @@ export function CarreraEnCurso() {
       e.segundos < 3600 ? formatearHms(e.segundos).slice(3) : formatearHms(e.segundos)
     return (
       <div className="fixed inset-0 bg-c2-bg z-40 overflow-hidden" data-testid="carrera-mapa">
+        <h1 className="sr-only">Carrera en curso</h1>
         <MapaGoogle
           puntos={e.puntos}
           posicion={e.posicion}
@@ -484,6 +485,7 @@ export function CarreraEnCurso() {
   return (
     <div className="w-full min-h-screen bg-surface flex flex-col">
       <div className="relative flex-1 bg-surface-container-low">
+        <h1 className="sr-only">Carrera en curso</h1>
         <div className="absolute inset-0 bg-gradient-to-b from-surface-container-low via-surface to-surface"></div>
 
         {barra}

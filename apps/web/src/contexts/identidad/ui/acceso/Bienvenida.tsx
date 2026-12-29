@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { VERSION_APP } from '../ajustes/AjustesPreferencias'
+import { VERSION_APP } from '../ajustes/version'
 import {
   BotonC4,
   ChipC4,

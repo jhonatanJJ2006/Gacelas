@@ -30,11 +30,31 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('maplibre-gl')) return 'maplibre'
-          if (id.includes('node_modules/three') || id.includes('@react-three')) return 'three'
-          if (id.includes('@supabase/supabase-js')) return 'supabase'
-          if (id.includes('@vis.gl/react-google-maps') || id.includes('@googlemaps')) return 'mapas'
+        // Grupos de librerias grandes. React (y el ayudante de precarga de Vite) va en su propio
+        // grupo con mas prioridad: con el antiguo manualChunks quedaba dentro de three o de mapas,
+        // y todas las pantallas descargaban three.js (unos 1 MB comprimido) y Google Maps al abrir.
+        // Cada grupo arrastra sus dependencias (valor por defecto); sin eso se formaban ciclos
+        // entre chunks y el de mapas fallaba al cargar.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(react|react-dom|scheduler)[\\/]|preload-helper/,
+              priority: 30,
+            },
+            { name: 'maplibre', test: /maplibre-gl/, priority: 20 },
+            {
+              name: 'three',
+              test: /node_modules[\\/](\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?(three|@react-three)[\\/]/,
+              priority: 20,
+            },
+            { name: 'supabase', test: /@supabase[\\/]/, priority: 20 },
+            {
+              name: 'mapas',
+              test: /@vis\.gl[\\/]react-google-maps|@googlemaps[\\/]/,
+              priority: 20,
+            },
+          ],
         },
       },
     },

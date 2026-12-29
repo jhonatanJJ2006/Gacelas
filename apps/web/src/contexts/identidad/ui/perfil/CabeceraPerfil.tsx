@@ -342,6 +342,7 @@ export function SemanaPerfil({
                         ? 'border-text-primary'
                         : 'border-c2-linea'
                   }`}
+                  role="img"
                   aria-label={corrio ? `${d}: corriste` : d}
                 >
                   {corrio && (

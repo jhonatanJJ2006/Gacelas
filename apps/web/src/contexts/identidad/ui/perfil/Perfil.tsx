@@ -13,32 +13,9 @@ import { LogrosPerfil } from './LogrosPerfil'
 import { carrerasConRecord, type Periodo } from './perfilVista'
 import { ResumenPerfil } from './ResumenPerfil'
 
-export function FotoPerfil({
-  foto,
-  nombre,
-  className = 'w-20 h-20',
-}: {
-  foto: string | null | undefined
-  nombre: string
-  className?: string
-}) {
-  if (foto)
-    return (
-      <img
-        src={foto}
-        alt="Foto de perfil"
-        className={`${className} rounded-full object-cover border-2 border-primary-600`}
-      />
-    )
-  return (
-    <div
-      className={`${className} rounded-full bg-gradient-to-br from-primary-600 to-primary-400 border-2 border-primary-600 flex items-center justify-center text-on-primary text-2xl font-bold`}
-      aria-label="Foto de perfil"
-    >
-      {nombre.charAt(0).toUpperCase()}
-    </div>
-  )
-}
+import { FotoPerfil } from './FotoPerfil'
+
+export { FotoPerfil }
 
 const PESTANAS = ['Resumen', 'Carreras', 'Logros'] as const
 type Pestana = (typeof PESTANAS)[number]

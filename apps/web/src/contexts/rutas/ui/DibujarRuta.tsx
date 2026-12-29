@@ -200,7 +200,10 @@ export function DibujarRuta() {
         >
           <span className="material-symbols-outlined">close</span>
         </button>
-        <p className="mt-6 text-text-secondary">Inicia sesión para dibujar y publicar rutas.</p>
+        <h1 className="mt-6 font-display italic uppercase text-[24px] leading-none text-white">
+          Dibujar ruta
+        </h1>
+        <p className="mt-3 text-text-secondary">Inicia sesión para dibujar y publicar rutas.</p>
       </main>
     )
 

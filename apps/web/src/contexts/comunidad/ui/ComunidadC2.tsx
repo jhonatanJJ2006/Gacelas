@@ -643,7 +643,7 @@ export function BloqueSemana({
                     <button
                       onClick={() => onSeguir(c)}
                       aria-pressed={sigo}
-                      className={`mt-2 w-full h-8 rounded-full text-[12.5px] font-bold transition-colors ${sigo ? 'border border-c2-linea text-c2-muted' : 'bg-c2-violeta text-white'}`}
+                      className={`mt-2 w-full h-8 rounded-full text-[12.5px] font-bold transition-colors ${sigo ? 'border border-c2-linea text-c2-muted' : 'bg-c2-violeta text-c2-sobre-violeta'}`}
                     >
                       <EtiquetaSeguir sigo={sigo} iconoClase="text-[16px]" />
                     </button>
@@ -775,7 +775,7 @@ export function PestanaClubes({
                 <button
                   onClick={() => onAlternar(e.id)}
                   aria-pressed={voy}
-                  className={`h-8 px-3.5 rounded-full text-[12.5px] font-bold shrink-0 ${voy ? 'bg-c2-menta/15 text-c2-menta border border-c2-menta/50' : 'bg-c2-violeta text-white'}`}
+                  className={`h-8 px-3.5 rounded-full text-[12.5px] font-bold shrink-0 ${voy ? 'bg-c2-menta/15 text-c2-menta border border-c2-menta/50' : 'bg-c2-violeta text-c2-sobre-violeta'}`}
                 >
                   {voy ? 'Asistiré' : 'Asistir'}
                 </button>
