@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { useIdentidad } from '../contexts/identidad/api'
 import { AppLayout } from './AppLayout'
 import NoEncontrado from './NoEncontrado'
+import { MetaRuta } from './MetaRuta'
 import { guardarDestino, tomarDestino } from '../shared/lib/destino'
 import { cargar } from './estado'
 import { ShellEscritorio } from './ShellEscritorio'
@@ -246,6 +247,7 @@ export function AppRoutes() {
   return (
     <Suspense fallback={<LoadingFallback />}>
       <TemaDocumento />
+      <MetaRuta />
       <Routes>
         <Route element={<SoloInvitados />}>
           <Route path="/" element={<RaizPublica />} />

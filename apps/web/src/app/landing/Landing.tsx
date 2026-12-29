@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { URL_ANDROID } from '../../shared/lib/enlaces'
 import { Link } from 'react-router-dom'
 import { LogoGacelas } from '../../shared/ui/LogoGacelas'
@@ -9,8 +9,6 @@ import { MAPAS_LANDING } from './mapasLanding'
  * (docs/DESIGN.md, SYSTEM.md, BUSINESS_RULES.md, RUTAS-LOJA.md, LEGAL.md) y lleva a las
  * pantallas de acceso. Es una pagina normal, sin modales.
  */
-
-const TITULO = 'Runcity: corre con la manada de Loja'
 
 const FOCO =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface'
@@ -223,7 +221,7 @@ function Cabecera() {
     <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
       <Link
         to="/"
-        aria-label="Runcity, inicio"
+        aria-label="Runcity, Loja, Ecuador, inicio"
         className={`shrink-0 whitespace-nowrap rounded-lg ${FOCO}`}
       >
         <LogoGacelas tam={36} />
@@ -245,7 +243,6 @@ function Cabecera() {
       <div className="flex shrink-0 items-center gap-3 sm:gap-5">
         <Link
           to="/inicio-sesion"
-          aria-label="Iniciar sesión"
           className={`rounded py-2 text-sm font-semibold text-text-primary hover:text-primary-400 ${FOCO}`}
         >
           <span className="sm:hidden">Entrar</span>
@@ -527,14 +524,6 @@ function Pie() {
 }
 
 export function Landing() {
-  useEffect(() => {
-    const anterior = document.title
-    document.title = TITULO
-    return () => {
-      document.title = anterior
-    }
-  }, [])
-
   return (
     <div className="min-h-screen bg-surface text-text-primary" data-testid="landing">
       <a

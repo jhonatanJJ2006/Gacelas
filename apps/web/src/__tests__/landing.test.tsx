@@ -125,13 +125,11 @@ describe('landing publica en /', () => {
     expect(await screen.findByTestId('landing')).toBeInTheDocument()
   })
 
-  it('pone el titulo de la pestana y lo devuelve al salir', async () => {
+  it('pone el titulo de la pestana de la portada', async () => {
     document.title = 'Runcity'
-    const { unmount } = renderRuta('/')
+    renderRuta('/')
     await screen.findByTestId('landing')
     await waitFor(() => expect(document.title).toBe('Runcity: corre con la manada de Loja'))
-    unmount()
-    expect(document.title).toBe('Runcity')
   })
 
   it('crear cuenta lleva al formulario de registro', async () => {
