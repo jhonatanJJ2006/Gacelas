@@ -193,6 +193,16 @@ Fuente unica: `core/ui/.../movimiento/MovimientoC2.kt` (Android e iOS) y
 - Cifras de estadisticas (Inicio, Perfil, resumen, panel de administracion): cuentan desde 0 con
   `CifraTextoAnimada` / `textoContado` (Android) y `Contador` / `CifraTexto` (web). Conservan el
   formato ya calculado (unidades, decimales, coma) y no animan tiempos ni ritmos (`5:30`) ni millares.
+- Distancia de la carrera en curso: los digitos que cambian ruedan hacia arriba (`CifraRodanteC2` en
+  Android, `CifraRodante` en web); el tiempo y el ritmo no se animan.
+- Cuenta regresiva a cronometro: al cerrar desde el "¡YA!", el morado sigue un instante sobre la
+  carrera y el tiempo vuela desde el centro hasta su sitio en la hoja en 450 ms
+  (`PuenteCronometroC2`, `shared/lib/puenteCronometro.ts`).
+- Seguir / Siguiendo: el + se vuelve visto con un rebote y el texto cambia con un fundido corto
+  (`EtiquetaSeguirC2`, `EtiquetaSeguir`). El boton no cambia de ancho en web (ancho minimo).
+- Terminar carrera: mantener presionado 1,2 s termina y guarda sin el aviso, con un relleno que
+  crece y vibracion al completar; el toque corto sigue abriendo el aviso (`mantenerParaConfirmar`,
+  `useMantener`).
 - Listas (rutas, feed, eventos, clubes, notificaciones, actividades, ranking, logros): entrada
   escalonada. En Android, `entradaLista` anima solo los primeros elementos para que un scroll no
   los haga reaparecer; en web, clase `mov-escalon` con `style="--i: n"` (`estiloEscalon`).

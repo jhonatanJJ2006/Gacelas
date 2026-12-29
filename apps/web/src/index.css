@@ -986,3 +986,83 @@ a:active > .material-symbols-outlined {
     animation: none;
   }
 }
+
+/*
+ * Seguir que se vuelve Siguiendo (shared/ui/EtiquetaSeguir.tsx): el + se vuelve visto con un rebote
+ * y el texto entra con un fundido corto.
+ */
+@keyframes mov-seguir-icono {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes mov-seguir-texto {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.mov-seguir-icono {
+  display: inline-block;
+  animation: mov-seguir-icono 300ms var(--mov-entrar) both;
+}
+.mov-seguir-texto {
+  display: inline-block;
+  animation: mov-seguir-texto var(--mov-medio) var(--mov-entrar) both;
+}
+
+/*
+ * Cifras que ruedan (shared/ui/CifraRodante.tsx): cada digito es una ventana de 1,1 em sobre una
+ * columna 0-9 y un 0 extra para seguir rodando de 9 a 0. Solo transform.
+ */
+.rueda {
+  display: inline-block;
+  height: 1.1em;
+  overflow: hidden;
+  vertical-align: bottom;
+  font-variant-numeric: tabular-nums;
+}
+.rueda-col {
+  display: block;
+  transition: transform 450ms var(--mov-entrar);
+}
+.rueda-col::before {
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0';
+  display: block;
+  white-space: pre;
+  line-height: 1.1em;
+}
+.rueda-txt::before {
+  content: attr(data-c);
+  display: inline-block;
+  line-height: 1.1em;
+  white-space: pre;
+}
+
+/* Mantener para terminar (shared/ui/useMantener.ts): relleno que crece mientras se mantiene. */
+.mantener-relleno {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: rgb(var(--c-c2-peligro) / 0.45);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mov-seguir-icono,
+  .mov-seguir-texto {
+    animation: none;
+  }
+  .rueda-col {
+    transition: none;
+  }
+}

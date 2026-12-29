@@ -8,6 +8,8 @@ import { BotonReportarMapa, BotonVolverMapa } from '../../../shared/ui/BotonesMa
 import { BotonRedondoMapa } from '../../../shared/ui/carrera/BannerGiro'
 import { ChipHoja, DatoHoja, HojaCarrera } from '../../../shared/ui/carrera/HojaCarrera'
 import { ModalC2, ResumenModal } from '../../../shared/ui/modales'
+import { CifraRodante } from '../../../shared/ui/CifraRodante'
+import { useMantener } from '../../../shared/ui/useMantener'
 import { TrazadoRuta } from '../../../shared/ui/TrazadoRuta'
 import { BotonTexto, Dialogo } from '../../../shared/ui/ui'
 import { useIdentidad } from '../../identidad/api'
@@ -43,6 +45,9 @@ export function CarreraEnCurso() {
   const [recentrar, setRecentrar] = useState(0)
   const [reportando, setReportando] = useState(false)
   const [hojaAbierta, setHojaAbierta] = useState(false)
+  // Mantener Terminar 1,2 s termina y guarda sin el aviso (el toque corto sigue abriendolo).
+  const terminarRef = useRef<() => void>(() => undefined)
+  const mantenerFin = useMantener(() => terminarRef.current())
   const permisoBrujula = usePermisoBrujula()
   const sesion = useIdentidad((s) => s.sesion)
   const vivo = useCompartirEnVivo()
@@ -116,6 +121,7 @@ export function CarreraEnCurso() {
     finalizarCarrera()
     navigate('/correr/resumen')
   }
+  terminarRef.current = terminar
 
   const precision = e.ultimaPrecisionM ?? null
   const gpsDebil = precision != null && precision > 50 && !pausada
@@ -363,6 +369,7 @@ export function CarreraEnCurso() {
           onBloquear={() => setBloqueo(true)}
           onPausa={() => tracker.alternarPausa()}
           onTerminar={() => setModalFin(true)}
+          onTerminarYa={terminar}
           sobreHoja={<BotonSOS posicion={ultimoGps} />}
         >
           <div className="grid grid-cols-3 gap-2">
@@ -515,7 +522,7 @@ export function CarreraEnCurso() {
               className="font-metric-huge text-metric-huge text-primary leading-none"
               data-testid="distancia"
             >
-              {Unidades.texto(e.distanciaKm, m)}
+              <CifraRodante texto={Unidades.texto(e.distanciaKm, m)} />
             </div>
             <div className="font-headline-sm text-headline-sm text-text-secondary uppercase tracking-wider">
               {m ? 'Kilómetros' : 'Millas'}
@@ -585,10 +592,14 @@ export function CarreraEnCurso() {
             <div className="text-center">
               <button
                 onClick={() => setModalFin(true)}
+                {...mantenerFin.props}
                 aria-label="Terminar carrera"
-                className="w-full h-16 rounded-2xl bg-danger/15 border border-danger/40 text-danger flex items-center justify-center gap-2 font-semibold"
+                title="Mantén presionado para terminar y guardar"
+                className="relative overflow-hidden w-full h-16 rounded-2xl bg-danger/15 border border-danger/40 text-danger flex items-center justify-center gap-2 font-semibold select-none [-webkit-touch-callout:none]"
               >
-                <span className="material-symbols-outlined">stop_circle</span>Terminar
+                <span ref={mantenerFin.relleno} className="mantener-relleno" aria-hidden="true" />
+                <span className="relative material-symbols-outlined">stop_circle</span>
+                <span className="relative">Terminar</span>
               </button>
             </div>
             <div className="text-center">
