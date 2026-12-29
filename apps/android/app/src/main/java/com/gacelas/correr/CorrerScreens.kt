@@ -804,7 +804,16 @@ internal fun CuentaRegresivaC2(total: Int, origen: Offset? = null, onTerminar: (
     DisposableEffect(Unit) { onDispose { sonido.liberar() } }
     val terminar by androidx.compose.runtime.rememberUpdatedState(onTerminar)
     val terminado = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-    val cerrar = remember { { if (terminado.compareAndSet(false, true)) terminar() } }
+    // Desde el "¡YA!", la pantalla de carrera recibe el tiempo volando desde el centro (PuenteCronometroC2).
+    val enYa = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val cerrar = remember {
+        {
+            if (terminado.compareAndSet(false, true)) {
+                if (enYa.get() && mover) com.gacelas.ui.movimiento.PuenteCronometroC2.marcar()
+                terminar()
+            }
+        }
+    }
     // Reloj unico de la cuenta (ms desde que empezo el 3) y avance del circulo de entrada (0 a 1).
     val reloj = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val revelado = remember { androidx.compose.runtime.mutableFloatStateOf(if (mover && origen != null) 0f else 1f) }
@@ -840,6 +849,7 @@ internal fun CuentaRegresivaC2(total: Int, origen: Offset? = null, onTerminar: (
     }
 
     val ya = n <= 0
+    androidx.compose.runtime.SideEffect { enYa.set(ya) }
     // Avance de la onda morada del "¡YA!" (0 a 1), leido solo al dibujar.
     val ondaYa = {
         if (!ya) 0f else if (!mover) 1f

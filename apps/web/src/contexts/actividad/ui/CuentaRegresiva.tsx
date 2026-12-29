@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import { iniciarPuenteCronometro } from '../../../shared/lib/puenteCronometro'
 import { sonarSilbato, sonarTic, vibrarCuenta } from './sonidoCuenta'
 
 /** Duracion de cada numero y del "YA" final, en ms. */
@@ -54,7 +55,9 @@ export interface OrigenCuenta {
  * cubre la pantalla desde el centro. Todo va con CSS (sin re-render por fotograma): los numeros
  * cambian con un temporizador medido desde el inicio y cada animacion dura su segundo exacto.
  * Tic y vibracion corta por numero; silbato y vibracion larga al arrancar. La capa va en un portal
- * sobre el body. Con "reducir movimiento" no hay circulo ni onda y los numeros cambian sin animar.
+ * sobre el body. Al cerrar desde el "¡YA!", el tiempo de la carrera llega volando desde el centro
+ * (shared/lib/puenteCronometro.ts). Con "reducir movimiento" no hay circulo, onda ni vuelo y los
+ * numeros cambian sin animar.
  */
 export function CuentaRegresiva({
   total,
@@ -70,9 +73,12 @@ export function CuentaRegresiva({
   const terminar = useRef(onTerminar)
   terminar.current = onTerminar
   const terminado = useRef(false)
+  const enYa = useRef(false)
   const cerrar = useRef(() => {
     if (terminado.current) return
     terminado.current = true
+    // Desde el "¡YA!", la capa morada sigue un instante y el tiempo vuela a su sitio en la carrera.
+    if (enYa.current) iniciarPuenteCronometro()
     terminar.current()
   }).current
 
@@ -107,6 +113,7 @@ export function CuentaRegresiva({
   }, [total, cerrar])
 
   const ya = n <= 0
+  enYa.current = ya
   const hechos = total - n
   // Variables del circulo de entrada y duracion de la subida de la banda (todo el conteo).
   const estilo = {

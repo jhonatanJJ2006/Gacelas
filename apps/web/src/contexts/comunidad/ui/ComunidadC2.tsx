@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Evento, Ruta } from '../../../mocks/data'
 import { formatearMs, formatearRitmo, Unidades, type PuntoGps } from '../../../shared/lib/geo'
+import { EtiquetaSeguir } from '../../../shared/ui/EtiquetaSeguir'
 import { Portada } from '../../../shared/ui/Portada'
 import type { SesionEnVivo } from '../../actividad/api'
 import { clubes, proximaSalida, textoSalida, urlPublica, type Club } from '../../eventos/api'
@@ -642,9 +643,9 @@ export function BloqueSemana({
                     <button
                       onClick={() => onSeguir(c)}
                       aria-pressed={sigo}
-                      className={`mt-2 w-full h-8 rounded-full text-[12.5px] font-bold ${sigo ? 'border border-c2-linea text-c2-muted' : 'bg-c2-violeta text-c2-sobre-violeta'}`}
+                      className={`mt-2 w-full h-8 rounded-full text-[12.5px] font-bold transition-colors ${sigo ? 'border border-c2-linea text-c2-muted' : 'bg-c2-violeta text-c2-sobre-violeta'}`}
                     >
-                      {sigo ? 'Siguiendo' : 'Seguir'}
+                      <EtiquetaSeguir sigo={sigo} iconoClase="text-[16px]" />
                     </button>
                   </div>
                 </li>

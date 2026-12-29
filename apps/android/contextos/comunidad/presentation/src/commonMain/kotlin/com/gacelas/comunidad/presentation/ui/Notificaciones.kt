@@ -289,7 +289,7 @@ private fun FilaAviso(a: AvisoVista, indice: Int, siguiendo: Set<String>, onSegu
                     val actor = n.actorId
                     if (actor != null && onSeguir != null) {
                         val ya = actor in siguiendo
-                        PildoraAviso(if (ya) "Siguiendo" else "Seguir", destacada = false, tag = "seguir-aviso", apagada = ya) {
+                        PildoraAviso(if (ya) "Siguiendo" else "Seguir", destacada = false, tag = "seguir-aviso", apagada = ya, seguir = ya) {
                             if (!ya) onSeguir(actor)
                             onMarcar()
                         }
@@ -305,20 +305,24 @@ private fun FilaAviso(a: AvisoVista, indice: Int, siguiendo: Set<String>, onSegu
 }
 
 @Composable
-private fun PildoraAviso(texto: String, destacada: Boolean, tag: String, apagada: Boolean = false, onClick: () -> Unit) {
+private fun PildoraAviso(
+    texto: String, destacada: Boolean, tag: String, apagada: Boolean = false,
+    /** Si no es null, la pildora es Seguir / Siguiendo y el cambio se anima (EtiquetaSeguirC2). */
+    seguir: Boolean? = null,
+    onClick: () -> Unit,
+) {
     Box(
         Modifier.padding(start = 8.dp).height(36.dp).clip(CircleShape).background(if (destacada) Color.White else GColors.C2S2)
             .clickable(enabled = !apagada, onClick = onClick).padding(horizontal = 16.dp).testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            texto, style = GType.labelLg.copy(fontWeight = FontWeight.Bold),
-            color = when {
-                apagada -> GColors.C2Muted
-                destacada -> GColors.C2Bg
-                else -> GColors.TextPrimary
-            },
-        )
+        val color = when {
+            apagada -> GColors.C2Muted
+            destacada -> GColors.C2Bg
+            else -> GColors.TextPrimary
+        }
+        if (seguir != null) com.gacelas.ui.components.EtiquetaSeguirC2(seguir, GType.labelLg.copy(fontWeight = FontWeight.Bold), color)
+        else Text(texto, style = GType.labelLg.copy(fontWeight = FontWeight.Bold), color = color)
     }
 }
 

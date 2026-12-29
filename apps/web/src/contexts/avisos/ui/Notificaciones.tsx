@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { eventosMock, type Notificacion } from '../../../mocks/data'
 import { estiloEscalon } from '../../../shared/lib/movimiento'
+import { EtiquetaSeguir } from '../../../shared/ui/EtiquetaSeguir'
 import { useComunidad } from '../../comunidad/api'
 import { unirEventos, useEventos } from '../../eventos/api'
 import { useIdentidad } from '../../identidad/api'
@@ -324,9 +325,9 @@ export function Notificaciones() {
                           aria-label={
                             sigueYa ? `Ya sigues a ${n.usuario}` : `Seguir a ${n.usuario}`
                           }
-                          className="shrink-0 h-9 px-4 rounded-full bg-c2-s2 text-[14px] font-bold text-text-primary disabled:text-c2-muted"
+                          className="shrink-0 h-9 px-4 min-w-[8.5rem] rounded-full bg-c2-s2 text-[14px] font-bold text-text-primary disabled:text-c2-muted"
                         >
-                          {sigueYa ? 'Siguiendo' : 'Seguir'}
+                          <EtiquetaSeguir sigo={sigueYa} iconoClase="text-[17px]" />
                         </button>
                       )}
                       {!a.leida && (

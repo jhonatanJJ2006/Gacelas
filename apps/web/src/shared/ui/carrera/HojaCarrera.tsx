@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { CifraRodante } from '../CifraRodante'
+import { useMantener } from '../useMantener'
 
 /**
  * Hoja de datos de la carrera sobre el mapa (opcion A del rediseno). Plegada muestra solo lo que
@@ -17,6 +19,7 @@ export function HojaCarrera({
   onBloquear,
   onPausa,
   onTerminar,
+  onTerminarYa,
   sobreHoja,
   children,
 }: {
@@ -32,12 +35,18 @@ export function HojaCarrera({
   onBloquear: () => void
   onPausa: () => void
   onTerminar: () => void
+  /**
+   * Mantener presionado Terminar 1,2 s termina y guarda sin pasar por el aviso (un toque corto sigue
+   * abriendo el aviso con sus opciones). Sin esta funcion, Terminar solo responde al toque.
+   */
+  onTerminarYa?: () => void
   /** Boton que flota sobre la esquina izquierda de la hoja (por ejemplo SOS). */
   sobreHoja?: ReactNode
   /** Datos y ajustes que se ven con la hoja desplegada. */
   children?: ReactNode
 }) {
   const abierta = expandida || pausada
+  const mantener = useMantener(onTerminarYa)
   return (
     <section
       aria-label="Datos de la carrera"
@@ -66,7 +75,7 @@ export function HojaCarrera({
       )}
       <div className="grid grid-cols-[1.4fr_auto_1fr_auto_0.8fr] items-start gap-3">
         <Cifra etiqueta="Distancia" testId="distancia" unidad={unidad} grande>
-          {distancia}
+          <CifraRodante texto={distancia} />
         </Cifra>
         <span className="mt-3 h-[52px] w-px bg-text-primary/10" aria-hidden="true" />
         <Cifra etiqueta="Ritmo" testId="ritmo" unidad="/km" color="text-c2-menta">
@@ -118,11 +127,14 @@ export function HojaCarrera({
             <button
               type="button"
               onClick={onTerminar}
+              {...mantener.props}
               aria-label="Terminar carrera"
+              title={onTerminarYa ? 'Mantén presionado para terminar y guardar' : undefined}
               data-testid="boton-stop"
-              className="w-[42%] h-14 rounded-[16px] bg-c2-peligro/15 border border-c2-peligro/70 text-rose-300 text-[16px] font-semibold flex items-center justify-center active:scale-[0.98] transition-transform"
+              className="relative overflow-hidden w-[42%] h-14 rounded-[16px] bg-c2-peligro/15 border border-c2-peligro/70 text-rose-300 text-[16px] font-semibold flex items-center justify-center active:scale-[0.98] transition-transform select-none [-webkit-touch-callout:none]"
             >
-              Terminar
+              <span ref={mantener.relleno} className="mantener-relleno" aria-hidden="true" />
+              <span className="relative">Terminar</span>
             </button>
           </>
         ) : (
@@ -175,11 +187,14 @@ export function HojaCarrera({
               <button
                 type="button"
                 onClick={onTerminar}
+                {...mantener.props}
                 aria-label="Terminar carrera"
+                title={onTerminarYa ? 'Mantén presionado para terminar y guardar' : undefined}
                 data-testid="boton-stop"
-                className="w-14 h-14 shrink-0 rounded-[16px] bg-c2-s2 border border-text-primary/10 text-text-primary flex items-center justify-center active:scale-95 transition-transform"
+                className="relative overflow-hidden w-14 h-14 shrink-0 rounded-[16px] bg-c2-s2 border border-text-primary/10 text-text-primary flex items-center justify-center active:scale-95 transition-transform select-none [-webkit-touch-callout:none]"
               >
-                <span className="material-symbols-outlined" aria-hidden="true">
+                <span ref={mantener.relleno} className="mantener-relleno" aria-hidden="true" />
+                <span className="relative material-symbols-outlined" aria-hidden="true">
                   flag
                 </span>
               </button>

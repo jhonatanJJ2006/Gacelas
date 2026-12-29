@@ -422,7 +422,7 @@ fun BloqueSemana(
                             Text(primerNombre(c.nombre), style = GType.labelLg.copy(fontWeight = FontWeight.Bold), color = GColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${dec1(c.km)} km esta semana", style = GType.bodySm.copy(fontSize = 11.sp), color = GColors.C2Muted, maxLines = 1)
                             Spacer(Modifier.height(8.dp))
-                            BotonChipC2(if (sigo) "Siguiendo" else "Seguir", { onSeguir(c) }, Modifier.fillMaxWidth(), activo = sigo)
+                            com.gacelas.ui.components.BotonChipSeguirC2(sigo, { onSeguir(c) }, Modifier.fillMaxWidth())
                         }
                     }
                 }
