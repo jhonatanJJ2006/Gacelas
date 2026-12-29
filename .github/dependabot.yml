@@ -117,6 +117,14 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@types/react-dom'
         update-types: ['version-update:semver-major']
+      # TypeScript 7 rompe el lint: typescript-eslint todavía no lo soporta. Se retoma
+      # cuando typescript-eslint lo soporte.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Tailwind 4 es una migración aparte: el plugin de PostCSS pasa a @tailwindcss/postcss,
+      # deja de leer tailwind.config.js y renombra utilidades.
+      - dependency-name: tailwindcss
+        update-types: ['version-update:semver-major']
 
   # Actions usadas en .github/workflows.
   - package-ecosystem: github-actions

@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { instalarGpsFalso, prepararApp, renderRuta } from '../test/utils'
@@ -11,6 +11,22 @@ const girar = (rumbo: number) =>
     window.dispatchEvent(e)
   })
 
+/**
+ * Abre la brujula y espera a que escuche el sensor: el oyente se pone en un efecto, que puede
+ * correr un instante despues de que aparece la pantalla.
+ */
+async function abrirBrujula() {
+  const escuchar = vi.spyOn(window, 'addEventListener')
+  renderRuta('/ajustes/brujula')
+  await screen.findByTestId('buscando-brujula')
+  await waitFor(() =>
+    expect(escuchar.mock.calls.some(([tipo]) => String(tipo).startsWith('deviceorientation'))).toBe(
+      true
+    )
+  )
+  escuchar.mockRestore()
+}
+
 describe('brujula', () => {
   beforeEach(() => {
     prepararApp()
@@ -22,8 +38,8 @@ describe('brujula', () => {
   })
 
   it('muestra el rumbo, fija una direccion y dice cuanto girar', async () => {
-    renderRuta('/ajustes/brujula')
-    expect(await screen.findByTestId('buscando-brujula')).toBeInTheDocument()
+    await abrirBrujula()
+    expect(screen.getByTestId('buscando-brujula')).toBeInTheDocument()
     girar(248)
     expect(screen.getByTestId('rumbo')).toHaveTextContent('248° O')
     expect(screen.queryByText('La lectura está imprecisa')).not.toBeInTheDocument()
@@ -39,8 +55,7 @@ describe('brujula', () => {
   })
 
   it('pide la ubicacion solo al tocar y muestra altitud y posicion', async () => {
-    renderRuta('/ajustes/brujula')
-    await screen.findByTestId('buscando-brujula')
+    await abrirBrujula()
     girar(10)
     expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Usar mi ubicación' }))
